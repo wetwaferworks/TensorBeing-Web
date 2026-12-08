@@ -426,3 +426,56 @@ body.watch .catinroom{width:12.5%}
   .cat-tail,.cat-zzz text,.cat-hearts path,.cat-pounce .catstage,.cat-run .catstage,
   .cat-knead .cat-paw-l,.cat-knead .cat-paw-r,.cat-bob .catstage{animation:none}
 }
+
+/* ---- JD in the room: the front door and the embodied visitor ----
+   JD enters by knocking; the pet chooses whether to answer. His avatar
+   is the only one in the room driven live by a person. The spawn system
+   is generic (see VISITORS in app.js): a second embodied visitor can be
+   added by configuration later. */
+.door{cursor:pointer}
+.door .door-glow{transition:opacity .18s ease}
+.door:hover .door-glow,.door:focus-visible .door-glow{opacity:.22}
+.door.knockpending .door-glow{opacity:.3;animation:doorPulse 1.6s ease-in-out infinite}
+@keyframes doorPulse{0%,100%{opacity:.14}50%{opacity:.38}}
+.door.knocking{transform-box:fill-box;transform-origin:center;animation:doorShake .45s ease-in-out 2}
+@keyframes doorShake{0%,100%{transform:translateX(0)}25%{transform:translateX(-2.5px)}75%{transform:translateX(2.5px)}}
+.doorcaption{position:absolute;left:39%;top:13.5%;transform:translateX(-50%);z-index:4;
+  background:#FFF7E6;color:#33240F;border:2px solid #33240F;border-radius:12px;
+  padding:4px 10px;font-size:13px;font-weight:700;white-space:nowrap;
+  box-shadow:0 4px 10px rgba(0,0,0,.35)}
+.doorcaption::after{content:'';position:absolute;left:50%;top:100%;transform:translateX(-50%);
+  border:6px solid transparent;border-top-color:#33240F;border-bottom:0}
+.doorcaption[hidden]{display:none}
+
+.jdinroom{position:absolute;width:11.5%;z-index:3;transform:translate(-50%,-90%);
+  transition:left 1.5s ease-in-out,top 1.5s ease-in-out}
+.jdinroom[hidden]{display:none}
+.jdinroom svg{display:block;width:100%;height:auto}
+.jdinroom.face-left .jdstage{transform:scaleX(-1)}
+.jdplate-svg{fill:#241335;font-size:11px;font-weight:800;text-anchor:middle;
+  font-family:ui-rounded,'Trebuchet MS',system-ui,sans-serif;letter-spacing:.06em}
+.jdcaption{position:absolute;left:50%;bottom:100%;transform:translateX(-50%);margin-bottom:6px;
+  background:#FFF7E6;color:#33240F;border:2px solid #33240F;border-radius:12px;
+  padding:5px 10px;font-size:13px;line-height:1.35;min-width:90px;max-width:210px;
+  text-align:center;box-shadow:0 4px 10px rgba(0,0,0,.35);z-index:4}
+.jdcaption::after{content:'';position:absolute;left:50%;top:100%;transform:translateX(-50%);
+  border:6px solid transparent;border-top-color:#33240F;border-bottom:0}
+.jdcaption[hidden]{display:none}
+
+.jdbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:10px;
+  background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:10px 12px}
+.jdbar[hidden]{display:none}
+.jdbar [hidden]{display:none!important}
+.jdstatus{font-size:13.5px;color:var(--text);flex:1 1 260px}
+.jdform{display:flex;gap:8px;flex:2 1 320px}
+.jdform input{flex:1;min-width:0}
+
+.msg.jd{align-self:flex-end;background:#FFD93C;color:#241335;font-weight:700;
+  border-radius:14px 14px 4px 14px;border:2px solid #B8860B}
+
+body.watch .jdbar{display:none}
+@media(max-width:899px){.jdinroom{width:16%}.doorcaption{font-size:12px}}
+@media (prefers-reduced-motion: reduce){
+  .jdinroom{transition:none}
+  .door.knocking,.door.knockpending .door-glow{animation:none}
+}
