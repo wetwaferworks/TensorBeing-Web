@@ -23,9 +23,10 @@
   <section class="about">
     <h2 class="display">About this site, honestly</h2>
     <p><b>What this is:</b> the browser edition of Tensor Pets, now arranged as the pet's
-    room: a top-down Stardew-style room with named places in it. Hover the room's left
-    edge for the pet's <b>Status</b>, the right edge for its <b>State</b> (on touch
-    screens, tap the tabs). Click the furniture to send the pet there: the
+    room: a top-down Stardew-style room with named places in it. The pet's
+    <b>Status</b> rail stands on the room's left and its <b>State</b> rail on the
+    right, each scrolling on its own (on narrow screens they stack below the room,
+    behind their tabs). Click the furniture to send the pet there: the
     <b>closet</b>, the <b>mirror</b>, the <b>meditation cushion</b>, the
     <b>contemplation desk</b>, the <b>computer desk</b>, and the <b>cat's
     corner</b>: her bed, her feeding bowl and her litter box. Below the room sit the chat,
@@ -179,8 +180,9 @@
         <button class="btn ghost" type="button" id="knockBtn">Knock on the door</button>
       </div>
     </div>
-    <p class="dim small roomhint">Hover the left edge for <b>Status</b>, the right edge
-    for <b>State</b>; tap the tabs on a touch screen. Click the closet, the mirror, the
+    <p class="dim small roomhint">The <b>Status</b> rail stands on the left and the
+    <b>State</b> rail on the right, each scrolling on its own; on narrow screens they
+    stack below the room, behind their tabs. Click the closet, the mirror, the
     cushion, the contemplation desk or the computer desk to send the pet over. Click
     the cat's bowl, litter box, bed or toy box to send the pet to help <span class="catNameText">Miso</span>, the
     Chief Purring Officer (a scripted companion); click her scratching post,
@@ -190,6 +192,73 @@
     turns the room into a clean stage with a caption bar, for watching or streaming. The <b>Knock on
     the door</b> button is how JD visits in person: the pet chooses whether to answer it.</p>
 
+    <div class="roomshell">
+
+      <!-- Status rail (left of the room) -->
+      <div class="popzone left" id="popStatus">
+        <button class="poptab" type="button" id="statusTab" aria-expanded="false" aria-controls="statusPanel">Status</button>
+        <div class="popout" id="statusPanel" role="region" aria-labelledby="h-pet">
+          <h2 class="display" id="h-pet">Your Tensor Pet</h2>
+          <div class="petname-display display" id="petNameDisplay">Glimmo</div>
+          <div class="feeling-line" id="petFeeling">feeling calm most of all</div>
+
+          <label class="flabel" for="nameInput">Pet name</label>
+          <input type="text" id="nameInput" maxlength="24" value="Glimmo">
+
+          <label class="flabel">Body color</label>
+          <div class="swatches" id="swatches"></div>
+
+          <div class="row2">
+            <div>
+              <label class="flabel" for="shapeSel">Shape</label>
+              <select id="shapeSel">
+                <option value="orb">Orb</option>
+                <option value="blob">Blob</option>
+                <option value="imp">Imp</option>
+              </select>
+            </div>
+            <div>
+              <label class="flabel" for="accSel">Accessory</label>
+              <select id="accSel">
+                <option value="none">None</option>
+                <option value="cape">Cape</option>
+                <option value="santa">Santa hat</option>
+                <option value="leaf">Leaf sprout</option>
+                <option value="star">Star buddy</option>
+              </select>
+            </div>
+          </div>
+          <p class="dim small" style="margin-top:14px">The pet's face is the prototype's, kept,
+          and still drawn from the demo state in this page: the room moves it around, but the
+          wasm engine session live in this page does not drive the face, and its
+          <span class="mono">interpret</span> op still refuses (no transformer forward in wasm
+          yet). What the engine does hold is the pet's self-image record:</p>
+
+          <h3 class="display">Self-image (avatar record) <span class="badge real">real · wasm engine</span></h3>
+          <div id="avatarBox" class="engresult">engine: not loaded yet</div>
+          <div class="dlrow">
+            <button class="btn ghost" type="button" id="avatarProposeBtn" disabled>Propose the default self-image</button>
+            <button class="btn ghost" type="button" id="avatarDecideBtn" disabled>Decide the proposed self-image</button>
+          </div>
+          <p class="dim small" style="margin-top:10px">Honest labels: <b>Propose</b> asks the
+          engine to hold the anthropomorphic default record as PROPOSED only (event 25);
+          nothing is the pet's self-image until <b>Decide</b> runs, which validates the
+          record and seals the decision into the engine journal (event 26). Until a record
+          is decided, the engine fails closed: no placeholder face, no invented default.
+          The record lives in the engine session only; reloading the page starts a new
+          session with no record held.</p>
+
+          <h3 class="display">The closet rail <span class="badge demo">demo</span></h3>
+          <p class="dim small">Outfits to browse, drawn from this page's demo state. Picking
+          one dresses the demo face in the room (color, shape, accessory above are the same
+          controls); it does <b>not</b> change the engine's self-image record, because the
+          bridge cannot propose a custom record yet. The decided record's garment count is
+          in the mirror, not on this rail.</p>
+          <div class="outfitrail" id="outfitRail"></div>
+        </div>
+      </div>
+
+      <div class="roomcenter">
     <div class="room" id="room">
      <div class="roomscene">
       <svg class="roomsvg" viewBox="0 0 640 480" preserveAspectRatio="none" aria-hidden="true">
@@ -457,72 +526,28 @@
         <div class="jdstage" id="jdStage" title="JD, in the room: a guest in the pet's home, controlled live by JD himself"></div>
       </div>
      </div>
+    </div>
 
-      <!-- Status pop-out (left edge) -->
-      <div class="popzone left" id="popStatus">
-        <button class="poptab" type="button" id="statusTab" aria-expanded="false" aria-controls="statusPanel">Status</button>
-        <div class="popout" id="statusPanel" role="region" aria-labelledby="h-pet">
-          <h2 class="display" id="h-pet">Your Tensor Pet</h2>
-          <div class="petname-display display" id="petNameDisplay">Glimmo</div>
-          <div class="feeling-line" id="petFeeling">feeling calm most of all</div>
+    <div class="roomlogwrap">
+      <div class="roomlogtitle">What it's been up to
+        <span class="dim xs">(this visit · the narration is presentation; the engine calls and seals it names are real)</span></div>
+      <ul class="roomlog" id="roomLog"></ul>
+    </div>
 
-          <label class="flabel" for="nameInput">Pet name</label>
-          <input type="text" id="nameInput" maxlength="24" value="Glimmo">
-
-          <label class="flabel">Body color</label>
-          <div class="swatches" id="swatches"></div>
-
-          <div class="row2">
-            <div>
-              <label class="flabel" for="shapeSel">Shape</label>
-              <select id="shapeSel">
-                <option value="orb">Orb</option>
-                <option value="blob">Blob</option>
-                <option value="imp">Imp</option>
-              </select>
-            </div>
-            <div>
-              <label class="flabel" for="accSel">Accessory</label>
-              <select id="accSel">
-                <option value="none">None</option>
-                <option value="cape">Cape</option>
-                <option value="santa">Santa hat</option>
-                <option value="leaf">Leaf sprout</option>
-                <option value="star">Star buddy</option>
-              </select>
-            </div>
-          </div>
-          <p class="dim small" style="margin-top:14px">The pet's face is the prototype's, kept,
-          and still drawn from the demo state in this page: the room moves it around, but the
-          wasm engine session live in this page does not drive the face, and its
-          <span class="mono">interpret</span> op still refuses (no transformer forward in wasm
-          yet). What the engine does hold is the pet's self-image record:</p>
-
-          <h3 class="display">Self-image (avatar record) <span class="badge real">real · wasm engine</span></h3>
-          <div id="avatarBox" class="engresult">engine: not loaded yet</div>
-          <div class="dlrow">
-            <button class="btn ghost" type="button" id="avatarProposeBtn" disabled>Propose the default self-image</button>
-            <button class="btn ghost" type="button" id="avatarDecideBtn" disabled>Decide the proposed self-image</button>
-          </div>
-          <p class="dim small" style="margin-top:10px">Honest labels: <b>Propose</b> asks the
-          engine to hold the anthropomorphic default record as PROPOSED only (event 25);
-          nothing is the pet's self-image until <b>Decide</b> runs, which validates the
-          record and seals the decision into the engine journal (event 26). Until a record
-          is decided, the engine fails closed: no placeholder face, no invented default.
-          The record lives in the engine session only; reloading the page starts a new
-          session with no record held.</p>
-
-          <h3 class="display">The closet rail <span class="badge demo">demo</span></h3>
-          <p class="dim small">Outfits to browse, drawn from this page's demo state. Picking
-          one dresses the demo face in the room (color, shape, accessory above are the same
-          controls); it does <b>not</b> change the engine's self-image record, because the
-          bridge cannot propose a custom record yet. The decided record's garment count is
-          in the mirror, not on this rail.</p>
-          <div class="outfitrail" id="outfitRail"></div>
-        </div>
+    <div class="jdbar" id="jdBar" hidden>
+      <span class="jdstatus" id="jdStatus"></span>
+      <form class="jdform" id="jdForm" hidden>
+        <label class="sr-only" for="jdInput">Say something, standing in the room</label>
+        <input type="text" id="jdInput" maxlength="240" autocomplete="off"
+               placeholder="Say something, standing in the room...">
+        <button class="btn" type="submit">Say it</button>
+      </form>
+      <button class="btn ghost" type="button" id="jdLeaveBtn" hidden>Step out</button>
+      <button class="btn ghost" type="button" id="jdAwayBtn" hidden>Step away from the door</button>
+    </div>
       </div>
 
-      <!-- State pop-out (right edge) -->
+      <!-- State rail (right of the room) -->
       <div class="popzone right" id="popState">
         <button class="poptab" type="button" id="stateTab" aria-expanded="false" aria-controls="statePanel">State</button>
         <div class="popout" id="statePanel" role="region" aria-labelledby="h-state">
@@ -579,24 +604,6 @@
           the code, and it may keep the name she has; no visitor ever names her.</p>
         </div>
       </div>
-    </div>
-
-    <div class="roomlogwrap">
-      <div class="roomlogtitle">What it's been up to
-        <span class="dim xs">(this visit · the narration is presentation; the engine calls and seals it names are real)</span></div>
-      <ul class="roomlog" id="roomLog"></ul>
-    </div>
-
-    <div class="jdbar" id="jdBar" hidden>
-      <span class="jdstatus" id="jdStatus"></span>
-      <form class="jdform" id="jdForm" hidden>
-        <label class="sr-only" for="jdInput">Say something, standing in the room</label>
-        <input type="text" id="jdInput" maxlength="240" autocomplete="off"
-               placeholder="Say something, standing in the room...">
-        <button class="btn" type="submit">Say it</button>
-      </form>
-      <button class="btn ghost" type="button" id="jdLeaveBtn" hidden>Step out</button>
-      <button class="btn ghost" type="button" id="jdAwayBtn" hidden>Step away from the door</button>
     </div>
 
     <div class="watchbar" id="watchBar" hidden>
