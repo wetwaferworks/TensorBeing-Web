@@ -70,6 +70,11 @@ function defaultCat(){
 function defaultState(){
   return {
     petName:'Glimmo', color:'#A970FF', accessory:'none', shape:'orb',
+    /* The staged wardrobe selections (Modular Body Brief section 6).
+     * They become the WORN layers only when a self-image is decided
+     * through the engine bridge; before that the character wears the
+     * labeled bootstrap set (see wornOutfit). */
+    wardrobe: defaultWardrobe(),
     emotions:freshEmotions(),
     pillars: JSON.parse(JSON.stringify(PILLAR_DEFAULTS)),
     messages:[{id:1, from:'pet', text:'Hello! I am your tensor pet. My replies are scripted for now; the converter down the page is a working demo, and my journal is real.'}],
@@ -96,6 +101,10 @@ function loadPersisted(){
       var parsed = JSON.parse(raw);
       if (parsed && typeof parsed === 'object' && parsed.emotions) {
         state = Object.assign(defaultState(), parsed);
+        if (!state.wardrobe || typeof state.wardrobe !== 'object') state.wardrobe = defaultWardrobe();
+        ['hair','shirt','pants','shoes','hat'].forEach(function(k){
+          if (typeof state.wardrobe[k] !== 'string') state.wardrobe[k] = defaultWardrobe()[k];
+        });
         if (!state.cat || typeof state.cat.hunger !== 'number') state.cat = defaultCat();
         if (typeof state.cat.nameSince !== 'number') state.cat.nameSince = Date.now();
         if (typeof state.cat.renames !== 'number') state.cat.renames = 0;
@@ -235,76 +244,934 @@ function exportXlog(){
   roomLog('exported the experiment event log (' + (state.xlog || []).length + ' events) as JSON');
 }
 
+/* ================= Modular character body =================
+   Gizmo's Modular Character Body System, Implementation Brief v0.1
+   (Dec 8, 2026), built for this page. The circular placeholder is
+   retired: the pet is a small humanoid pixel-art character on a
+   32x48 canvas, composited from separate layers over shared anchors:
+   head, torso, left arm, right arm, left leg, right leg, plus face,
+   hair/headwear, upper clothing, lower clothing, footwear, and
+   accessories. ALL artwork is original to Tensorpets and authored
+   here as code-defined pixel maps; there are no external art assets
+   and no copied sprites.
+
+   The harness determines the activity. The environment executes the
+   activity. The body represents the activity. The ledger records the
+   activity. Concretely, in this page:
+
+   - Poses and clips are driven ONLY by the room's existing activity
+     machinery (travel, visitStation, the ponder/rest beats, the
+     sleep cycle, cat care, the door). The renderer never invents a
+     cognitive state (Brief section 4's closing rule): it reads the
+     current activity, posture, and the authoritative emotion state,
+     and represents them. It never writes emotion state (section 5).
+   - Animation is deterministic (section 8): the frame is a pure
+     function of (clip, tick); the tick advances on a fixed interval
+     and is skipped while the tab is hidden (section 9). No inference
+     runs per frame; rendering is one cached composite blitted to a
+     Canvas 2D, recomposited only when its key changes.
+   - AvatarState (section 7) mirrors the harness's body/animation
+     state, with the native AnimState field names (clip, frame, tick,
+     position, facing, posture) kept identical for cross-compatibilty
+     with the C harness, per JD's pipeline rule.
+
+   BOOTSTRAP (Brief section 6 + JD's ruling, Dec 8 2026): body and
+   animation state live inside the harness; when the engine session
+   opens and no DECIDED body state exists, the harness bootstraps a
+   standing idle at the home position with appearance UNDECIDED, and
+   the renderer represents THAT state. The native AnimState port has
+   not landed in this page's engine build yet, so the bootstrap
+   record here is the interim PAGE-LAYER bootstrap, labeled as such
+   wherever it is shown. While UNDECIDED, the character wears the
+   fixed neutral bootstrap clothing set; the wardrobe selections in
+   the Status panel are staged, and become the worn layers only when
+   a Propose/Decide through the real engine bridge seals a decided
+   self-image for this session. The mirror fails closed exactly as
+   before: no decided record, no invented self-image. */
+
+/* ---- tunables ---- */
+var BODY_TICK_MS = 180;         /* one deterministic animation tick */
+var BODY_W = 32, BODY_H = 48;   /* the brief's base sprite canvas */
+
+/* ---- pixel helpers ---- */
+function bodyShade(hex, f){
+  var n = parseInt(hex.slice(1), 16);
+  var r = Math.min(255, Math.max(0, Math.round(((n >> 16) & 255) * f)));
+  var g = Math.min(255, Math.max(0, Math.round(((n >> 8) & 255) * f)));
+  var b = Math.min(255, Math.max(0, Math.round((n & 255) * f)));
+  return 'rgb(' + r + ',' + g + ',' + b + ')';
+}
+function bodyDrawMap(ctx, map, ox, oy, pal){
+  if (!map) return;
+  for (var y = 0; y < map.length; y++) {
+    var row = map[y];
+    for (var x = 0; x < row.length; x++) {
+      var c = pal[row[x]];
+      if (c) { ctx.fillStyle = c; ctx.fillRect(ox + x, oy + y, 1, 1); }
+    }
+  }
+}
+function bodyRect(ctx, x, y, w, h, color){ ctx.fillStyle = color; ctx.fillRect(x, y, w, h); }
+
+/* ---- wardrobe data ---- */
+var HAIR_STYLES = ['tuft', 'bob', 'long', 'mohawk', 'bun', 'bald'];
+var HAIR_COLORS = { tuft:'#8A5A33', bob:'#5B3A22', long:'#3E2A18', mohawk:'#B03A5B', bun:'#2E2A26', bald:'#8A5A33' };
+var SHIRT_STYLES = ['tee', 'hoodie', 'sweater', 'dress', 'overalls'];
+var PANTS_STYLES = ['jeans', 'slacks', 'shorts'];
+var SHOE_STYLES = ['canvas', 'sneakers', 'boots', 'bare'];
+var HAT_STYLES = ['none', 'cap', 'beanie', 'santa'];
+function defaultWardrobe(){ return { hair:'bob', shirt:'tee', pants:'jeans', shoes:'canvas', hat:'none' }; }
+/* The bootstrap clothing set: fixed, neutral, and labeled. It is what
+ * the character wears while its appearance is UNDECIDED. */
+var BOOTSTRAP_OUTFIT = { hair:'tuft', shirt:'bootstrap', pants:'bootstrap', shoes:'canvas', hat:'none' };
+/* The decided appearance snapshot for this engine session, or null.
+ * The engine record lives in the session only (a page reload starts
+ * a new session with no record held), so this is a page variable,
+ * never persisted. */
+var bodyDecided = null;
+function bodyConfirmed(){ return !!bodyDecided; }
+function wornOutfit(){
+  if (!bodyDecided) return BOOTSTRAP_OUTFIT;
+  var w = state.wardrobe || defaultWardrobe();
+  return { hair:w.hair, shirt:w.shirt, pants:w.pants, shoes:w.shoes, hat:w.hat };
+}
+function shirtColorOf(style){
+  if (style === 'sweater') return '#F3E5CF';
+  if (style === 'bootstrap') return '#8E8EA3';
+  return state.color; /* tee, hoodie, dress, overalls wear the pet's own color */
+}
+function pantsColorOf(style){
+  if (style === 'jeans') return '#3E5C9B';
+  if (style === 'slacks') return '#4A3A5E';
+  if (style === 'shorts') return '#7A4A2B';
+  return '#6E6E85'; /* bootstrap */
+}
+function shoeColorOf(style){
+  if (style === 'sneakers') return '#FF6B9D';
+  if (style === 'boots') return '#6E452A';
+  if (style === 'bare') return '#F4C79B';
+  return '#FFF6E8'; /* canvas */
+}
+function hatColorOf(style){
+  if (style === 'cap') return '#4CC9F0';
+  if (style === 'beanie') return '#B03A5B';
+  return '#D64545'; /* santa */
+}
+
+/* ---- sprite maps (original, authored for Tensorpets) ----
+   Canvas 32x48. Head 16x13 at (8,3); torso 12x11 at (10,16); arms
+   3 wide at (7,17) and (22,17); legs 4 wide at (11,27) and (17,27).
+   '.' is transparent; palette letters resolve in bodyPal(). */
+var SPR = {
+  headFront: [
+    "....KKKKKKKK....",
+    "..KKSSSSSSSSKK..",
+    ".KSSSSSSSSSSSSK.",
+    "KSSSSSSSSSSSSSSK",
+    "KSSSSSSSSSSSSSSK",
+    "KSSSSSSSSSSSSSSK",
+    "KSSSSSSSSSSSSSSK",
+    "KSSSSSSSSSSSSSSK",
+    "KSSSSSSSSSSSSSSK",
+    "KSSSSSSSSSSSSSSK",
+    ".KSSSSSSSSSSSSK.",
+    "..KKSSSSSSSSKK..",
+    "....KKKKKKKK...."
+  ],
+  headBackHair: [ /* for bob/long hair seen from behind: all hair */
+    "....KKKKKKKK....",
+    "..KKHHHHHHHHKK..",
+    ".KHHHHHHHHHHHHK.",
+    "KHHHHHHHHHHHHHHK",
+    "KHHHHHHHHHHHHHHK",
+    "KHHHHHHHHHHHHHHK",
+    "KHHHHHHHHHHHHHHK",
+    "KHHHHHHHHHHHHHHK",
+    "KHHHHHHHHHHHHHHK",
+    "KHHHHHHHHHHHHHHK",
+    "KHHHHHHHHHHHHHHK",
+    ".KHHHHHHHHHHHHK.",
+    "..KKHHHHHHHHKK.."
+  ],
+  headSide: [ /* profile, facing left; the nose is the left bump */
+    "....KKKKKKK...",
+    "..KKSSSSSSSK..",
+    ".KSSSSSSSSSSK.",
+    "KSSSSSSSSSSSK.",
+    "KSSSSSSSSSSSK.",
+    "SSSSSSSSSSSSK.",
+    "KSSSSSSSSSSSK.",
+    "KSSSSSSSSSSSK.",
+    "KSSSSSSSSSSSK.",
+    ".KSSSSSSSSSSK.",
+    ".KSSSSSSSSSSK.",
+    "..KKSSSSSSSK..",
+    "....KKKKKKK..."
+  ],
+  hairTuft: [
+    "....HHHHHHHH....",
+    "..HHHHHHHHHHHH..",
+    "..HHHHHHHHHHHH..",
+    "...HHH....HHH..."
+  ],
+  hairBob: [
+    "....HHHHHHHH....",
+    "..HHHHHHHHHHHH..",
+    ".HHHHHHHHHHHHHH.",
+    "HHHHHHHHHHHHHHHH",
+    "HHH..........HHH",
+    "HHH..........HHH",
+    "HHH..........HHH",
+    "HHH..........HHH",
+    "HHH..........HHH"
+  ],
+  hairLong: [
+    "....HHHHHHHH....",
+    "..HHHHHHHHHHHH..",
+    ".HHHHHHHHHHHHHH.",
+    "HHHHHHHHHHHHHHHH",
+    "HHH..........HHH",
+    "HHH..........HHH",
+    "HHH..........HHH",
+    "HHH..........HHH",
+    "HHH..........HHH",
+    "HHH..........HHH",
+    "HHH..........HHH",
+    "HHH..........HHH"
+  ],
+  hairMohawk: [
+    ".....HHHHHH.....",
+    ".....HHHHHH.....",
+    ".....HHHHHH.....",
+    ".....HHHHHH....."
+  ],
+  hairBun: [
+    ".....KKKKKK.....",
+    "....KHHHHHHK....",
+    "....HHHHHHHH....",
+    "..HHHHHHHHHHHH..",
+    "..HHHHHHHHHHHH..",
+    "...HHH....HHH..."
+  ],
+  hairSideTuft: [
+    "....HHHHHHH...",
+    "..HHHHHHHHHK..",
+    "..HHHHHHHH...."
+  ],
+  hairSideBob: [
+    "....HHHHHHH...",
+    "..HHHHHHHHHK..",
+    ".HHHHHHHHHHK..",
+    "HHHHHHHHHHHK..",
+    "HHHH.......K..",
+    "HHHH..........",
+    "HHHH..........",
+    "HHHH..........",
+    "HHHH.........."
+  ],
+  hairSideLong: [
+    "....HHHHHHH...",
+    "..HHHHHHHHHK..",
+    ".HHHHHHHHHHK..",
+    "HHHHHHHHHHHK..",
+    "HHHH.......K..",
+    "HHHH..........",
+    "HHHH..........",
+    "HHHH..........",
+    "HHHH..........",
+    "HHHH..........",
+    "HHHH..........",
+    "HHHH.........."
+  ],
+  hairSideMohawk: [
+    ".....HHHHH....",
+    ".....HHHHH....",
+    ".....HHHHH...."
+  ],
+  hairSideBun: [
+    ".......KKKK...",
+    "..HHHHHHHHHK..",
+    "..HHHHHHHH....",
+    "...HHH........"
+  ],
+  hatCap: [
+    "....AAAAAAAA....",
+    "..AAAAAAAAAAAA..",
+    "..AAAAAAAAAAAA..",
+    ".AAAAAAAAAAAAAA.",
+    "AAAAAAAAAAAAAAAA"
+  ],
+  hatBeanie: [
+    "....AAAAAAAA....",
+    "..AAAAAAAAAAAA..",
+    "..AAAAAAAAAAAA..",
+    "..AAAAAAAAAAAA..",
+    "..WWWWWWWWWWWW.."
+  ],
+  hatSanta: [
+    ".....AAAAAAAA...",
+    "....AAAAAAAAAA..",
+    "...AAAAAAAAWW...",
+    "..AAAAAAAAAAAA..",
+    "..WWWWWWWWWWWW.."
+  ],
+  torso: [
+    "..TTTTTTTT..",
+    ".TTTTTTTTTT.",
+    "TTTTTTTTTTTT",
+    "TTTTTTTTTTTT",
+    "TTTTTTTTTTTT",
+    "TTTTTTTTTTTT",
+    "TTTTTTTTTTTT",
+    "TTTTTTTTTTTT",
+    "TTTTTTTTTTTT",
+    "TTTTTTTTTTTT",
+    ".TTTTTTTTTT."
+  ],
+  dress: [
+    "..TTTTTTTT..",
+    ".TTTTTTTTTT.",
+    "TTTTTTTTTTTT",
+    "TTTTTTTTTTTT",
+    "TTTTTTTTTTTT",
+    "TTTTTTTTTTTT",
+    "TTTTTTTTTTTT",
+    "TTTTTTTTTTTT",
+    "TTTTTTTTTTTT",
+    "TTTTTTTTTTTT",
+    ".TTTTTTTTTT.",
+    "TTTTTTTTTTTT",
+    "TTTTTTTTTTTT",
+    ".TTTTTTTTTT.",
+    "TTTTTTTTTTTT"
+  ],
+  armDown: [
+    "TTT",
+    "TTT",
+    "TTT",
+    "SSS",
+    "SSS",
+    "SSS",
+    "SSS",
+    "SSS",
+    "SSS",
+    "SSS",
+    "SSS"
+  ],
+  armFwd: [ /* reaching forward and down: desk work, reading */
+    "TTT",
+    "TTT",
+    "TSS",
+    "SSS",
+    "SSS",
+    "SSS",
+    "SS."
+  ],
+  armUp: [
+    "SSS",
+    "SSS",
+    "SSS",
+    "SSS",
+    "SSS",
+    "SSS",
+    "SSS",
+    "TTT",
+    "TTT",
+    "TTT",
+    "TTT"
+  ],
+  legStand: [
+    "PPPP",
+    "PPPP",
+    "PPPP",
+    "PPPP",
+    "PPPP",
+    "PPPP",
+    "PPPP",
+    "PPPP",
+    "BBBB",
+    "BBBBB"
+  ],
+  legsSit: [
+    "PPPPPPP..PPPPPPP",
+    "PPPPPPP..PPPPPPP",
+    "PPPPPPP..PPPPPPP",
+    "BBBBBBB..BBBBBBB"
+  ],
+  legsCross: [
+    "....PPPP..PPPP....",
+    "..PPPPPPPPPPPPPP..",
+    ".PPPPPPPPPPPPPPPP.",
+    "..BBBBPPPPPPBBBB..",
+    "....BBBB..BBBB...."
+  ],
+  legsKneel: [
+    ".PPPPPPPPPPPP.",
+    "PPPPPPPPPPPPPP",
+    "PPPPPPPPPPPPPP",
+    ".BBBB....BBBB."
+  ],
+  torsoSide: [
+    "..TTTTTT",
+    ".TTTTTTT",
+    "TTTTTTTT",
+    "TTTTTTTT",
+    "TTTTTTTT",
+    "TTTTTTTT",
+    "TTTTTTTT",
+    "TTTTTTTT",
+    "TTTTTTTT",
+    "TTTTTTTT",
+    ".TTTTTTT"
+  ],
+  legSideStand: [
+    ".PPPP.",
+    ".PPPP.",
+    ".PPPP.",
+    ".PPPP.",
+    ".PPPP.",
+    ".PPPP.",
+    ".PPPP.",
+    ".PPPP.",
+    ".BBBB.",
+    "BBBBBB"
+  ],
+  legSideFwd: [
+    "PPPP...",
+    "PPPP...",
+    ".PPPP..",
+    ".PPPP..",
+    "..PPPP.",
+    "..PPPP.",
+    "..PPPP.",
+    "..PPPP.",
+    "..BBBB.",
+    ".BBBBBB"
+  ],
+  legSideBack: [
+    "...PPPP",
+    "...PPPP",
+    "..PPPP..",
+    "..PPPP..",
+    ".PPPP...",
+    ".PPPP...",
+    ".PPPP...",
+    ".PPPP...",
+    ".BBBB..",
+    "BBBBBB."
+  ],
+  book: [
+    "WWWWWWWWWW",
+    "WDDDDDDDDW",
+    "WDWWWWWWDW",
+    "WDWWWWWWDW",
+    "WDDDDDDDDW",
+    "WWWWWWWWWW"
+  ],
+  controller: [
+    ".KKKKKKK.",
+    "KDDDDDDDK",
+    "KDWKDDWDK",
+    "KDDDDDDDK",
+    ".KKKKKKK."
+  ],
+  lyingHead: [
+    "...KKKKKKK...",
+    ".KKSSSSSSSKK.",
+    "KSSSSSSSSSSSK",
+    "KSSSSSSSSSSSK",
+    "KSSSSSSSSSSSK",
+    "KSSSSSSSSSSSK",
+    ".KKSSSSSSSKK.",
+    "...KKKKKKK..."
+  ]
+};
+
+/* ---- expressions (Brief section 5) ----
+   A deterministic mapping from the AUTHORITATIVE emotion state to
+   face/posture parameters. This function reads state.emotions and
+   nothing else about feelings; it writes nothing back. The top
+   emotion picks the base face; a few strong states override, because
+   a strong fear should show even when it is not quite on top. */
+function bodyExpression(){
+  var top = topEmotions(1)[0];
+  var name = top[0];
+  var e = { eyes:'round', mouth:'smile', headTilt:0, shoulders:'relaxed',
+            speed:1, indicator:null, basedOn:name };
+  switch (name) {
+    case 'Joy': case 'Triumph': case 'Pride':
+      e.eyes = 'happy'; e.mouth = 'big-smile'; break;
+    case 'Excitement':
+      e.eyes = 'happy'; e.mouth = 'big-smile'; e.indicator = 'sparkle'; e.speed = 1.25; break;
+    case 'Amusement': case 'Adoration': case 'Romance':
+      e.eyes = 'happy'; e.mouth = 'smile'; e.indicator = 'heart'; break;
+    case 'Calmness': case 'Relief': case 'Satisfaction':
+      e.eyes = 'soft'; e.mouth = 'smile'; break;
+    case 'Interest': case 'Awe': case 'Entrancement': case 'Admiration':
+    case 'Aesthetic Appreciation':
+      e.eyes = 'bright'; e.mouth = 'smile'; e.headTilt = 1; break;
+    case 'Sadness': case 'Disappointment': case 'Empathic Pain': case 'Guilt':
+    case 'Nostalgia':
+      e.eyes = 'sad'; e.mouth = 'frown'; e.shoulders = 'slumped'; e.headTilt = 2; e.speed = 0.85; break;
+    case 'Anger': case 'Contempt': case 'Disgust':
+      e.eyes = 'angled'; e.mouth = 'flat'; e.shoulders = 'tense'; break;
+    case 'Anxiety': case 'Fear': case 'Horror': case 'Awkwardness':
+      e.eyes = 'wide'; e.mouth = 'wavy'; e.shoulders = 'tense'; break;
+    case 'Surprise':
+      e.eyes = 'wide'; e.mouth = 'o'; break;
+    case 'Boredom':
+      e.eyes = 'half'; e.mouth = 'flat'; e.speed = 0.8; break;
+    case 'Confusion':
+      e.eyes = 'bright'; e.mouth = 'wavy'; e.headTilt = 1; break;
+    case 'Craving': case 'Sexual Desire':
+      e.eyes = 'half'; e.mouth = 'smile'; break;
+    case 'Sympathy':
+      e.eyes = 'sad'; e.mouth = 'smile'; break;
+  }
+  if (emo('Anxiety') >= 170 || emo('Fear') >= 170) { e.eyes = 'wide'; e.mouth = 'wavy'; e.shoulders = 'tense'; }
+  else if (emo('Anger') >= 170) { e.eyes = 'angled'; e.mouth = 'flat'; e.shoulders = 'tense'; }
+  if (moodInfo().word === 'Sleepy') { e.eyes = 'half'; e.speed = Math.min(e.speed, 0.8); }
+  return e;
+}
+function drawEye(ctx, x, y, shape){
+  var E = '#241335', W = '#FFF6E8';
+  if (shape === 'round') { bodyRect(ctx, x, y, 2, 3, E); bodyRect(ctx, x, y, 1, 1, W); }
+  else if (shape === 'bright') { bodyRect(ctx, x, y, 2, 3, E); bodyRect(ctx, x, y, 1, 1, W); bodyRect(ctx, x + 1, y + 2, 1, 1, W); }
+  else if (shape === 'happy') { bodyRect(ctx, x, y + 1, 1, 1, E); bodyRect(ctx, x + 1, y, 1, 1, E); bodyRect(ctx, x + 2, y + 1, 1, 1, E); }
+  else if (shape === 'soft') { bodyRect(ctx, x, y + 1, 2, 2, E); }
+  else if (shape === 'half') { bodyRect(ctx, x, y + 1, 2, 1, E); bodyRect(ctx, x, y, 2, 1, '#DFA878'); }
+  else if (shape === 'wide') { bodyRect(ctx, x, y, 3, 3, W); bodyRect(ctx, x + 1, y + 1, 2, 2, E); }
+  else if (shape === 'angled') { bodyRect(ctx, x, y, 2, 3, E); bodyRect(ctx, x - 1, y - 1, 3, 1, E); }
+  else if (shape === 'sad') { bodyRect(ctx, x, y + 1, 2, 2, E); bodyRect(ctx, x + 1, y, 1, 1, E); }
+  else if (shape === 'closed') { bodyRect(ctx, x, y + 1, 3, 1, E); }
+}
+function drawMouth(ctx, x, y, shape){
+  var E = '#241335';
+  if (shape === 'smile') { bodyRect(ctx, x, y, 1, 1, E); bodyRect(ctx, x + 3, y, 1, 1, E); bodyRect(ctx, x + 1, y + 1, 2, 1, E); }
+  else if (shape === 'big-smile') { bodyRect(ctx, x, y, 1, 1, E); bodyRect(ctx, x + 3, y, 1, 1, E); bodyRect(ctx, x + 1, y + 1, 2, 1, E); bodyRect(ctx, x + 1, y + 2, 2, 1, '#B03A5B'); }
+  else if (shape === 'flat') { bodyRect(ctx, x, y + 1, 4, 1, E); }
+  else if (shape === 'frown') { bodyRect(ctx, x + 1, y, 2, 1, E); bodyRect(ctx, x, y + 1, 1, 1, E); bodyRect(ctx, x + 3, y + 1, 1, 1, E); }
+  else if (shape === 'o') { bodyRect(ctx, x + 1, y, 2, 2, E); }
+  else if (shape === 'wavy') { bodyRect(ctx, x, y, 1, 1, E); bodyRect(ctx, x + 1, y + 1, 1, 1, E); bodyRect(ctx, x + 2, y, 1, 1, E); bodyRect(ctx, x + 3, y + 1, 1, 1, E); }
+}
+
+/* ---- poses (Brief sections 4 and 8) ----
+   Each pose names a posture and the arm/leg variants and facing the
+   environment's execution flow puts the body in. The pose is set by
+   the activity machinery, never by the renderer on its own. */
+var BODY_POSES = {
+  idle:     { posture:'stand', arms:['down', 'down'], legs:'stand' },
+  walk:     { posture:'stand', arms:['down', 'down'], legs:'walk' },
+  bounce:   { posture:'stand', arms:['down', 'down'], legs:'stand' },
+  ponder:   { posture:'stand', arms:['down', 'chin'], legs:'stand' },
+  wardrobe: { posture:'stand', arms:['down', 'up'], legs:'stand' },
+  mirror:   { posture:'stand', arms:['down', 'down'], legs:'stand' },
+  door:     { posture:'stand', arms:['down', 'up'], legs:'stand' },
+  feed:     { posture:'stand', arms:['down', 'fwd'], legs:'stand' },
+  scoop:    { posture:'bend', arms:['down', 'fwd'], legs:'stand' },
+  petcat:   { posture:'kneel', arms:['down', 'fwd'], legs:'kneel' },
+  sit:      { posture:'sit', arms:['down', 'down'], legs:'sit' },
+  study:    { posture:'sit', arms:['fwd', 'fwd'], legs:'sit' },
+  read:     { posture:'sit', arms:['fwd', 'fwd'], legs:'sit', prop:'book' },
+  game:     { posture:'sit', arms:['fwd', 'fwd'], legs:'sit', prop:'controller' },
+  meditate: { posture:'sit-cross', arms:['rest', 'rest'], legs:'cross' },
+  rest:     { posture:'lie', arms:['down', 'down'], legs:'lie' },
+  sleep:    { posture:'lie', arms:['down', 'down'], legs:'lie' },
+  dream:    { posture:'lie', arms:['down', 'down'], legs:'lie' },
+  wake:     { posture:'sit', arms:['down', 'down'], legs:'sit' }
+};
+/* Where each room place puts the body, and which way it faces there.
+   The interaction points are the room's own anchors (ANCHORS). */
+var STATION_BODY = {
+  mirror:     { pose:'mirror', facing:'up' },
+  closet:     { pose:'wardrobe', facing:'up' },
+  computer:   { pose:'game', facing:'up' },
+  cushion:    { pose:'meditate', facing:'down' },
+  contemplate:{ pose:'study', facing:'up' },
+  catbed:     { pose:'petcat', facing:'down' },
+  catbowl:    { pose:'feed', facing:'down' },
+  catlitter:  { pose:'scoop', facing:'down' },
+  cattoys:    { pose:'petcat', facing:'down' },
+  petbed:     { pose:'sleep', facing:'down' },
+  door:       { pose:'door', facing:'up' },
+  home:       { pose:'idle', facing:'down' }
+};
+
+/* ---- the structured body state (Brief section 7) ----
+   Field names follow the brief's AvatarState and the native
+   AnimState (clip, frame, tick, position, facing, posture), so the
+   page and the C harness describe the same body the same way. */
+var AvatarState = {
+  Head: 'head-base', Torso: 'torso-base',
+  LeftArm: 'arm-left', RightArm: 'arm-right',
+  LeftLeg: 'leg-left', RightLeg: 'leg-right',
+  Appearance: {
+    status: 'UNDECIDED',
+    source: 'page-layer bootstrap (interim, pending the native AnimState port)',
+    bodyColor: '#A970FF', headShape: 'round'
+  },
+  Outfit: { hair:'tuft', shirt:'bootstrap', pants:'bootstrap', shoes:'canvas', hat:'none' },
+  Accessories: [],
+  Position: { x: 50, y: 66, place: 'home' },
+  FacingDirection: 'down',
+  Posture: 'stand',
+  Animation: { clip: 'idle', frame: 0, tick: 0 },
+  EmotionalExpression: { eyes:'round', mouth:'smile', indicator: null, basedOn: 'Calmness' },
+  CurrentActivity: 'On the rug',
+  /* lowercase mirrors of the native AnimState fields */
+  position: { x: 50, y: 66 }, facing: 'down', posture: 'stand',
+  clip: 'idle', frame: 0, tick: 0
+};
+var bodyPose = 'idle';        /* the pose the body is in now */
+var bodyBasePose = 'idle';    /* the pose transient gestures return to */
+var bodyFacing = 'down';
+var bodyTick = 0;
+var bodyTransientTimer = null;
+var bodyLastSyncKey = '';
+
+function bodyFrameFor(clip, tick){
+  if (clip === 'walk') return Math.floor(tick / 2) % 4;
+  if (clip === 'idle') return Math.floor(tick / 6) % 2;   /* breathing */
+  if (clip === 'sleep' || clip === 'dream' || clip === 'rest') return Math.floor(tick / 8) % 2;
+  if (clip === 'meditate') return Math.floor(tick / 8) % 2;
+  return 0;
+}
+function bodyPoseDef(){ return BODY_POSES[bodyPose] || BODY_POSES.idle; }
+function bodyClip(){
+  if (bodyPose === 'walk') return 'walk';
+  if (bodyPose === 'bounce') return 'bounce';
+  if (bodyPose === 'idle') return 'idle';
+  return bodyPose; /* ponder, meditate, sleep, dream, ... name their clip */
+}
+function bodySetPose(pose, opts){
+  opts = opts || {};
+  if (opts.facing) bodyFacing = opts.facing;
+  if (opts.transient) {
+    bodyPose = pose;
+    if (bodyTransientTimer) clearTimeout(bodyTransientTimer);
+    bodyTransientTimer = setTimeout(function(){
+      bodyPose = bodyBasePose; bodyTransientTimer = null; bodySync(); bodyDraw();
+    }, opts.transient);
+  } else {
+    if (bodyTransientTimer) { clearTimeout(bodyTransientTimer); bodyTransientTimer = null; }
+    bodyPose = pose; bodyBasePose = pose;
+  }
+  bodySync();
+  bodyDraw();
+}
+function bodySync(){
+  var def = bodyPoseDef();
+  var outfit = wornOutfit();
+  var expr = bodyExpression();
+  var a = (typeof ANCHORS !== 'undefined' && ANCHORS[petPlace]) || { x: 50, y: 66 };
+  AvatarState.Outfit = { hair: outfit.hair, shirt: outfit.shirt, pants: outfit.pants,
+                         shoes: outfit.shoes, hat: outfit.hat };
+  AvatarState.Accessories = state.accessory && state.accessory !== 'none' ? [state.accessory] : [];
+  AvatarState.Appearance.status = bodyDecided ? 'DECIDED' : 'UNDECIDED';
+  AvatarState.Appearance.source = bodyDecided
+    ? 'engine self-image record, decided this session (event 26); the wardrobe snapshot stands in this page state'
+    : 'page-layer bootstrap (interim, pending the native AnimState port)';
+  AvatarState.Appearance.bodyColor = state.color;
+  AvatarState.Appearance.headShape = state.shape === 'imp' ? 'pointed' : state.shape === 'blob' ? 'round-wide' : 'round';
+  AvatarState.Position = { x: a.x, y: a.y, place: petPlace };
+  AvatarState.FacingDirection = bodyFacing;
+  AvatarState.Posture = def.posture;
+  AvatarState.Animation = { clip: bodyClip(), frame: bodyFrameFor(bodyClip(), bodyTick), tick: bodyTick };
+  AvatarState.EmotionalExpression = expr;
+  AvatarState.CurrentActivity = currentActivity;
+  AvatarState.position = { x: a.x, y: a.y };
+  AvatarState.facing = bodyFacing;
+  AvatarState.posture = def.posture;
+  AvatarState.clip = AvatarState.Animation.clip;
+  AvatarState.frame = AvatarState.Animation.frame;
+  AvatarState.tick = bodyTick;
+  /* The transitions that matter go in the experiment log, like every
+   * other room event: a pose, facing, or place change. Frames do not
+   * (they are presentation, at 5 ticks a second). */
+  var key = [bodyPose, bodyFacing, petPlace, AvatarState.Appearance.status].join('|');
+  if (key !== bodyLastSyncKey) {
+    var first = bodyLastSyncKey === '';
+    bodyLastSyncKey = key;
+    if (!first && typeof xlog === 'function')
+      xlog('body_pose', { pose: bodyPose, posture: def.posture, clip: AvatarState.Animation.clip,
+                          facing: bodyFacing, place: petPlace,
+                          appearance: AvatarState.Appearance.status });
+  }
+  renderBodyPanel();
+}
+function renderBodyPanel(){
+  var box = document.getElementById('bodyStateBox');
+  if (box) {
+    var A = AvatarState;
+    box.textContent = 'Body (AvatarState, page layer): posture ' + A.Posture
+      + ' · clip ' + A.Animation.clip + ' frame ' + A.Animation.frame + ' tick ' + A.Animation.tick
+      + ' · facing ' + A.FacingDirection + ' · at ' + (PLACE_LABELS[A.Position.place] || A.Position.place)
+      + '\nOutfit worn: hair ' + A.Outfit.hair + ' · shirt ' + A.Outfit.shirt + ' · pants ' + A.Outfit.pants
+      + ' · shoes ' + A.Outfit.shoes + ' · hat ' + A.Outfit.hat
+      + (A.Accessories.length ? ' · accessory ' + A.Accessories.join(', ') : '')
+      + '\nExpression (read from the emotion state, never written to it): eyes ' + A.EmotionalExpression.eyes
+      + ' · mouth ' + A.EmotionalExpression.mouth + ' · top feeling ' + A.EmotionalExpression.basedOn
+      + '\nAppearance: ' + A.Appearance.status + ' — ' + A.Appearance.source;
+  }
+  var note = document.getElementById('bodyNote');
+  if (note) {
+    note.textContent = bodyDecided
+      ? 'The engine holds a DECIDED self-image for this session, so the character wears the wardrobe selected below. Changing a selection re-dresses the demo body in this page; the engine record itself changes only through Propose / Decide.'
+      : 'Bootstrap body: until a self-image is DECIDED through the engine (Propose, then Decide, below), the character wears the neutral bootstrap clothing set, however the wardrobe selections below are staged. The bootstrap body is a labeled starting state, not an engine-confirmed self-image.';
+  }
+}
+
+/* ---- composition ---- */
+var bodyOff = null, bodyOffCtx = null, bodyCacheKey = '';
+function bodyPal(){
+  var outfit = wornOutfit();
+  var shirt = shirtColorOf(outfit.shirt);
+  var pants = pantsColorOf(outfit.pants);
+  var hair = HAIR_COLORS[outfit.hair] || '#5B3A22';
+  return {
+    K: '#26142F', S: '#F4C79B', s: '#DFA878',
+    H: hair, h: bodyShade(hair, 0.7),
+    T: shirt, t: bodyShade(shirt, 0.72),
+    P: pants, p: bodyShade(pants, 0.72),
+    B: shoeColorOf(outfit.shoes),
+    W: '#FFF6E8', A: hatColorOf(outfit.hat),
+    D: '#3E5C9B', R: '#FF9A7A'
+  };
+}
+function bodyComposeKey(){
+  var outfit = wornOutfit();
+  var expr = bodyExpression();
+  return [bodyPose, bodyFacing, bodyFrameFor(bodyClip(), bodyTick),
+    outfit.hair, outfit.shirt, outfit.pants, outfit.shoes, outfit.hat,
+    state.color, state.shape, state.accessory,
+    expr.eyes, expr.mouth, expr.indicator || '',
+    sleepState].join('|');
+}
+function bodyCompose(){
+  if (!bodyOff) {
+    bodyOff = document.createElement('canvas');
+    bodyOff.width = BODY_W; bodyOff.height = BODY_H;
+    bodyOffCtx = bodyOff.getContext('2d');
+  }
+  var ctx = bodyOffCtx;
+  ctx.clearRect(0, 0, BODY_W, BODY_H);
+  var pal = bodyPal();
+  var outfit = wornOutfit();
+  var def = bodyPoseDef();
+  var expr = bodyExpression();
+  var frame = bodyFrameFor(bodyClip(), bodyTick);
+  var facing = bodyFacing;
+
+  if (def.posture === 'lie') { bodyComposeLying(ctx, pal, outfit, expr); return bodyOff; }
+
+  var bobY = 0;
+  if (bodyClip() === 'idle') bobY = frame === 1 ? 1 : 0;         /* breathing */
+  if (bodyClip() === 'walk') bobY = (frame === 1 || frame === 3) ? -1 : 0;
+  if (bodyClip() === 'bounce') bobY = -3;
+  if (def.posture === 'kneel') bobY += 3;
+  if (def.posture === 'bend') bobY += 2;
+  if (expr.shoulders === 'slumped') bobY += 1;
+
+  /* ground shadow */
+  ctx.fillStyle = 'rgba(0,0,0,0.25)';
+  ctx.beginPath(); ctx.ellipse(16, 44, 11, 2.5, 0, 0, Math.PI * 2); ctx.fill();
+
+  if (state.accessory === 'cape') bodyRect(ctx, 7, 15 + bobY, 18, 24, '#B03A5B');
+
+  if (facing === 'left' || facing === 'right') bodyComposeSide(ctx, pal, outfit, def, expr, frame, bobY);
+  else bodyComposeFront(ctx, pal, outfit, def, expr, frame, bobY, facing === 'up');
+  return bodyOff;
+}
+function bodyComposeFront(ctx, pal, outfit, def, expr, frame, bobY, back){
+  var shirtStyle = outfit.shirt;
+  /* legs */
+  if (def.legs === 'sit') bodyDrawMap(ctx, SPR.legsSit, 8, 29 + bobY, pal);
+  else if (def.legs === 'cross') bodyDrawMap(ctx, SPR.legsCross, 7, 31 + bobY, pal);
+  else if (def.legs === 'kneel') bodyDrawMap(ctx, SPR.legsKneel, 9, 31 + bobY, pal);
+  else {
+    var lo = 0, ro = 0, ll = 0, rl = 0;
+    if (def.legs === 'walk') {
+      if (frame === 1) { lo = -1; rl = 1; }
+      if (frame === 3) { ro = -1; ll = 1; }
+    }
+    if (shirtStyle !== 'dress') {
+      bodyDrawMap(ctx, SPR.legStand, 11 + lo, 27 + bobY + ll, pal);
+      bodyDrawMap(ctx, SPR.legStand, 17 + ro, 27 + bobY + rl, pal);
+      if (outfit.pants === 'shorts') { /* bare lower legs under shorts */
+        bodyRect(ctx, 11 + lo, 33 + bobY + ll, 4, 4, pal.S); bodyRect(ctx, 17 + ro, 33 + bobY + rl, 4, 4, pal.S);
+      }
+    }
+  }
+  /* torso (a dress replaces the torso+skirt region) */
+  bodyRect(ctx, 15, 14 + bobY, 2, 3, pal.S); /* neck */
+  bodyDrawMap(ctx, shirtStyle === 'dress' ? SPR.dress : SPR.torso, 10, 16 + bobY, pal);
+  if (shirtStyle === 'hoodie') bodyRect(ctx, 14, 23 + bobY, 4, 3, pal.t); /* pocket */
+  if (shirtStyle === 'overalls') { bodyRect(ctx, 13, 19 + bobY, 6, 8, pal.D); bodyRect(ctx, 12, 16 + bobY, 2, 4, pal.D); bodyRect(ctx, 18, 16 + bobY, 2, 4, pal.D); }
+  if (shirtStyle === 'sweater') { bodyRect(ctx, 10, 20 + bobY, 12, 1, pal.t); bodyRect(ctx, 10, 24 + bobY, 12, 1, pal.t); }
+  /* arms */
+  bodyDrawArm(ctx, pal, def.arms[0], 'left', 7, 17 + bobY, frame, back);
+  bodyDrawArm(ctx, pal, def.arms[1], 'right', 22, 17 + bobY, frame, back);
+  /* head */
+  var headTilt = expr.headTilt || 0;
+  if (back && (outfit.hair === 'bob' || outfit.hair === 'long'))
+    bodyDrawMap(ctx, SPR.headBackHair, 8, 3 + bobY, pal);
+  else
+    bodyDrawMap(ctx, SPR.headFront, 8, 3 + bobY, pal);
+  if (state.shape === 'imp') { /* pointed ears: a body trait, not a costume */
+    bodyRect(ctx, 8, 2 + bobY, 2, 3, pal.S); bodyRect(ctx, 22, 2 + bobY, 2, 3, pal.S);
+  }
+  if (!back) {
+    /* face: eyes and mouth from the emotion state; closed in sleep */
+    var eyes = (sleepState === 'sleeping' || sleepState === 'dreaming') ? 'closed' : expr.eyes;
+    drawEye(ctx, 11 + headTilt, 9 + bobY, eyes);
+    drawEye(ctx, 18 + headTilt, 9 + bobY, eyes);
+    drawMouth(ctx, 14 + headTilt, 13 + bobY, expr.mouth);
+    bodyRect(ctx, 9, 12 + bobY, 2, 2, 'rgba(255,154,122,0.55)');
+    bodyRect(ctx, 21, 12 + bobY, 2, 2, 'rgba(255,154,122,0.55)');
+  }
+  /* hair, then headwear, then the small accessories */
+  var hairMap = outfit.hair === 'tuft' ? SPR.hairTuft : outfit.hair === 'bob' ? SPR.hairBob
+    : outfit.hair === 'long' ? SPR.hairLong : outfit.hair === 'mohawk' ? SPR.hairMohawk
+    : outfit.hair === 'bun' ? SPR.hairBun : null;
+  if (hairMap && !back) bodyDrawMap(ctx, hairMap, 8, 2 + bobY, pal);
+  if (hairMap && back && outfit.hair !== 'bob' && outfit.hair !== 'long')
+    bodyDrawMap(ctx, hairMap, 8, 2 + bobY, pal);
+  if (outfit.hat === 'cap') bodyDrawMap(ctx, SPR.hatCap, 8, 1 + bobY, pal);
+  else if (outfit.hat === 'beanie') bodyDrawMap(ctx, SPR.hatBeanie, 8, 1 + bobY, pal);
+  else if (outfit.hat === 'santa' || state.accessory === 'santa') bodyDrawMap(ctx, SPR.hatSanta, 8, 1 + bobY, pal);
+  if (state.accessory === 'leaf') {
+    bodyRect(ctx, 15, 1 + bobY, 1, 3, '#3E7C4F');
+    bodyRect(ctx, 12, 0 + bobY, 4, 2, '#7BD88F');
+    bodyRect(ctx, 16, 0 + bobY, 4, 2, '#5CB870');
+  }
+  if (state.accessory === 'star') {
+    bodyRect(ctx, 27, 6 + bobY, 3, 3, '#FFD93C');
+    bodyRect(ctx, 28, 5 + bobY, 1, 5, '#FFD93C');
+    bodyRect(ctx, 26, 7 + bobY, 5, 1, '#FFD93C');
+  }
+  /* props and expressive indicators */
+  if (def.prop === 'book') bodyDrawMap(ctx, SPR.book, 11, 24 + bobY, pal);
+  if (def.prop === 'controller') bodyDrawMap(ctx, SPR.controller, 12, 25 + bobY, pal);
+  if (expr.indicator === 'heart') { bodyRect(ctx, 26, 2 + bobY, 2, 2, '#FF6B9D'); bodyRect(ctx, 25, 3 + bobY, 4, 1, '#FF6B9D'); bodyRect(ctx, 26, 4 + bobY, 2, 1, '#FF6B9D'); }
+  if (expr.indicator === 'sparkle') { bodyRect(ctx, 26, 2 + bobY, 1, 3, '#FFD93C'); bodyRect(ctx, 25, 3 + bobY, 3, 1, '#FFD93C'); }
+  if (bodyPose === 'ponder') { bodyRect(ctx, 25, 1 + bobY, 3, 4, '#FFF6E8'); bodyRect(ctx, 26, 2 + bobY, 1, 1, '#26142F'); bodyRect(ctx, 26, 4 + bobY, 1, 1, '#26142F'); }
+}
+function bodyDrawArm(ctx, pal, variant, side, x, y, frame, back){
+  if (variant === 'rest') { /* meditation: hands resting on the knees */
+    bodyRect(ctx, side === 'left' ? x - 1 : x + 1, y + 9, 3, 3, pal.S);
+    return;
+  }
+  if (variant === 'chin') { /* pondering: one hand up to the chin */
+    bodyRect(ctx, x, y + 2, 3, 5, pal.T);
+    bodyRect(ctx, x + (side === 'left' ? 2 : -1), y - 3, 3, 6, pal.S);
+    return;
+  }
+  if (variant === 'up') { bodyDrawMap(ctx, SPR.armUp, x, y - 10, pal); return; }
+  if (variant === 'fwd') { bodyDrawMap(ctx, SPR.armFwd, side === 'left' ? x + 1 : x - 1, y + 6, pal); return; }
+  var swing = 0;
+  if (bodyClip() === 'walk') swing = (frame === 1) ? (side === 'left' ? 1 : -1)
+    : (frame === 3) ? (side === 'left' ? -1 : 1) : 0;
+  bodyDrawMap(ctx, SPR.armDown, x, y + swing, pal);
+}
+function bodyComposeSide(ctx, pal, outfit, def, expr, frame, bobY){
+  /* profile facing left; the 'right' facing flips this composite */
+  var lo = 0;
+  if (def.legs === 'sit') bodyDrawMap(ctx, SPR.legsSit, 8, 29 + bobY, pal);
+  else if (def.legs === 'cross') bodyDrawMap(ctx, SPR.legsCross, 7, 31 + bobY, pal);
+  else if (def.legs === 'kneel') bodyDrawMap(ctx, SPR.legsKneel, 9, 31 + bobY, pal);
+  else if (def.legs === 'walk') {
+    bodyDrawMap(ctx, frame === 1 ? SPR.legSideFwd : frame === 3 ? SPR.legSideBack : SPR.legSideStand, 12, 27 + bobY, pal);
+    lo = 1;
+  } else bodyDrawMap(ctx, SPR.legSideStand, 12, 27 + bobY, pal);
+  bodyDrawMap(ctx, outfit.shirt === 'dress' ? SPR.dress : SPR.torsoSide, outfit.shirt === 'dress' ? 10 : 12, 16 + bobY, pal);
+  var armVariant = def.arms[1];
+  if (armVariant === 'up') bodyDrawMap(ctx, SPR.armUp, 13, 7 + bobY, pal);
+  else if (armVariant === 'fwd') bodyDrawMap(ctx, SPR.armFwd, 11, 23 + bobY, pal);
+  else if (armVariant === 'rest') bodyRect(ctx, 11, 26 + bobY, 3, 3, pal.S);
+  else bodyDrawMap(ctx, SPR.armDown, 13, 17 + bobY, pal);
+  bodyDrawMap(ctx, SPR.headSide, 10, 3 + bobY, pal);
+  var eyes = (sleepState === 'sleeping' || sleepState === 'dreaming') ? 'closed' : expr.eyes;
+  drawEye(ctx, 12, 9 + bobY, eyes);
+  bodyRect(ctx, 10, 13 + bobY, 2, 1, '#241335');
+  var hairMap = outfit.hair === 'tuft' ? SPR.hairSideTuft : outfit.hair === 'bob' ? SPR.hairSideBob
+    : outfit.hair === 'long' ? SPR.hairSideLong : outfit.hair === 'mohawk' ? SPR.hairSideMohawk
+    : outfit.hair === 'bun' ? SPR.hairSideBun : null;
+  if (hairMap) bodyDrawMap(ctx, hairMap, 10, 2 + bobY, pal);
+  if (outfit.hat === 'cap') bodyDrawMap(ctx, SPR.hatCap, 9, 1 + bobY, pal);
+  else if (outfit.hat === 'beanie') bodyDrawMap(ctx, SPR.hatBeanie, 9, 1 + bobY, pal);
+  else if (outfit.hat === 'santa' || state.accessory === 'santa') bodyDrawMap(ctx, SPR.hatSanta, 9, 1 + bobY, pal);
+  if (def.prop === 'book') bodyDrawMap(ctx, SPR.book, 8, 24 + bobY, pal);
+  if (def.prop === 'controller') bodyDrawMap(ctx, SPR.controller, 9, 25 + bobY, pal);
+}
+function bodyComposeLying(ctx, pal, outfit, expr){
+  /* Lying down (rest on the rug, sleep and dream in the bed): the
+   * head on the left, the body under a blanket in the shirt color.
+   * The bed itself is the room's furniture; on the rug the same
+   * composition reads as the pet stretched out. */
+  ctx.fillStyle = 'rgba(0,0,0,0.22)';
+  ctx.beginPath(); ctx.ellipse(16, 34, 14, 2.5, 0, 0, Math.PI * 2); ctx.fill();
+  bodyRect(ctx, 1, 27, 11, 6, '#FFF6E8');           /* pillow */
+  bodyRect(ctx, 1, 27, 11, 1, '#E8DCC4');
+  bodyDrawMap(ctx, SPR.lyingHead, 2, 19, pal);
+  var hairMap = outfit.hair === 'tuft' ? SPR.hairTuft : outfit.hair === 'bob' ? SPR.hairBob
+    : outfit.hair === 'long' ? SPR.hairLong : outfit.hair === 'mohawk' ? SPR.hairMohawk
+    : outfit.hair === 'bun' ? SPR.hairBun : null;
+  if (hairMap) bodyDrawMap(ctx, hairMap, 4, 18, pal);
+  drawEye(ctx, 5, 24, 'closed');
+  bodyRect(ctx, 11, 24, 20, 9, pal.T);              /* blanket / body */
+  bodyRect(ctx, 11, 24, 20, 2, pal.t);
+  bodyRect(ctx, 11, 31, 20, 2, pal.t);
+  bodyRect(ctx, 29, 29, 3, 3, pal.B);               /* shoes peeking out */
+  if (bodyPose === 'dream') {                        /* the dream indicator */
+    bodyRect(ctx, 6, 8, 1, 3, '#FFD93C'); bodyRect(ctx, 5, 9, 3, 1, '#FFD93C');
+    bodyRect(ctx, 12, 5, 1, 3, '#CDEFFF'); bodyRect(ctx, 11, 6, 3, 1, '#CDEFFF');
+    bodyRect(ctx, 18, 9, 1, 3, '#FF9A7A'); bodyRect(ctx, 17, 10, 3, 1, '#FF9A7A');
+  }
+}
+
+/* ---- drawing to the room ---- */
+function bodyDraw(){
+  var cv = document.getElementById('petCanvas');
+  if (!cv || !cv.getContext) return;
+  var key = bodyComposeKey();
+  if (key !== bodyCacheKey) { bodyCompose(); bodyCacheKey = key; }
+  var ctx = cv.getContext('2d');
+  if (!ctx) return;
+  ctx.imageSmoothingEnabled = false;
+  ctx.clearRect(0, 0, BODY_W, BODY_H);
+  if (bodyFacing === 'right') {
+    ctx.save();
+    ctx.translate(BODY_W, 0);
+    ctx.scale(-1, 1);
+    ctx.drawImage(bodyOff, 0, 0);
+    ctx.restore();
+  } else {
+    ctx.drawImage(bodyOff, 0, 0);
+  }
+}
+/* One deterministic animation step. The interval in init() calls
+ * this; tests call it directly. Frames are a function of the tick,
+ * never of wall-clock jitter. */
+function bodyAdvance(n){
+  for (var i = 0; i < (n || 1); i++) bodyTick++;
+  AvatarState.Animation.tick = bodyTick;
+  AvatarState.Animation.frame = bodyFrameFor(bodyClip(), bodyTick);
+  AvatarState.tick = bodyTick;
+  AvatarState.frame = AvatarState.Animation.frame;
+  bodyDraw();
+}
+
 /* ================= Pet rendering ================= */
 var petAnim = 'idle';
 var bounceTimer = null;
 function bounce(){
   if (pondering || resting) return; /* a ponder or a rest is not interrupted by a click */
   petAnim = 'bounce'; renderPet();
+  bodySetPose('bounce', { transient: 900 });
   if (bounceTimer) clearTimeout(bounceTimer);
   bounceTimer = setTimeout(function(){ if (petAnim === 'bounce') { petAnim = 'idle'; renderPet(); } }, 900);
 }
-function starPoints(cx, cy, r){
-  var pts = [];
-  for (var i = 0; i < 10; i++) {
-    var rad = (i % 2 === 0) ? r : r * 0.45;
-    var a = -Math.PI/2 + i * Math.PI/5;
-    pts.push((cx + rad*Math.cos(a)).toFixed(1) + ',' + (cy + rad*Math.sin(a)).toFixed(1));
-  }
-  return pts.join(' ');
-}
-function petSVG(){
-  var c = state.color, shape = state.shape, acc = state.accessory;
-  var cls = petAnim === 'bounce' ? 'pet-bounce'
-    : petAnim === 'ponder' ? 'pet-ponder'
-    : petAnim === 'rest' ? 'pet-rest' : 'pet-bob';
-  var s = '<svg viewBox="0 0 200 200" role="img" aria-label="Your tensor pet">';
-  s += '<ellipse cx="100" cy="180" rx="52" ry="8" fill="#000" opacity="0.25"/>';
-  s += '<g class="' + cls + '">';
-  if (acc === 'cape') s += '<path d="M42 92 Q100 58 158 92 L168 176 Q100 198 32 176 Z" fill="#B03A5B"/>';
-  if (shape === 'imp') {
-    s += '<polygon points="60,68 44,28 82,50" fill="' + c + '"/>';
-    s += '<polygon points="140,68 156,28 118,50" fill="' + c + '"/>';
-  }
-  if (shape === 'blob') {
-    s += '<path d="M100 50 C138 50 158 84 155 116 C152 150 128 170 100 170 C72 170 48 150 45 116 C42 84 62 50 100 50 Z" fill="' + c + '"/>';
-  } else if (shape === 'imp') {
-    s += '<circle cx="100" cy="114" r="56" fill="' + c + '"/>';
-  } else {
-    s += '<circle cx="100" cy="112" r="58" fill="' + c + '"/>';
-  }
-  s += '<ellipse cx="100" cy="140" rx="30" ry="22" fill="#fff" opacity="0.14"/>';
-  if (acc === 'santa') {
-    s += '<path d="M62 62 Q100 20 138 62 L132 70 Q100 44 68 70 Z" fill="#D64545"/>';
-    s += '<rect x="58" y="58" width="84" height="14" rx="7" fill="#FFF4E0"/>';
-    s += '<circle cx="136" cy="34" r="9" fill="#FFF4E0"/>';
-  }
-  if (acc === 'leaf') {
-    s += '<path d="M100 56 Q102 40 112 32" stroke="#3E7C4F" stroke-width="4" fill="none" stroke-linecap="round"/>';
-    s += '<ellipse cx="88" cy="38" rx="13" ry="6" fill="#7BD88F" transform="rotate(-28 88 38)"/>';
-    s += '<ellipse cx="114" cy="30" rx="12" ry="6" fill="#5CB870" transform="rotate(18 114 30)"/>';
-  }
-  s += '<circle cx="66" cy="122" r="8" fill="#FF9A7A" opacity="0.65"/>';
-  s += '<circle cx="134" cy="122" r="8" fill="#FF9A7A" opacity="0.65"/>';
-  s += '<g class="pet-eyes">'
-     + '<circle cx="80" cy="106" r="7" fill="#241335"/><circle cx="120" cy="106" r="7" fill="#241335"/>'
-     + '<circle cx="82.5" cy="103.5" r="2.4" fill="#FFF4E0"/><circle cx="122.5" cy="103.5" r="2.4" fill="#FFF4E0"/>'
-     + '</g>';
-  if (petAnim === 'bounce') {
-    s += '<path d="M86 126 Q100 146 114 126 Q100 134 86 126 Z" fill="#241335"/>';
-  } else {
-    s += '<path d="M88 128 Q100 139 112 128" stroke="#241335" stroke-width="3.5" fill="none" stroke-linecap="round"/>';
-  }
-  if (shape === 'imp') {
-    s += '<polygon points="90,132 95,132 92.5,140" fill="#FFF4E0"/>';
-    s += '<polygon points="105,132 110,132 107.5,140" fill="#FFF4E0"/>';
-  }
-  if (acc === 'star') s += '<polygon points="' + starPoints(140, 140, 14) + '" fill="#FFD93C" stroke="#E0A81C" stroke-width="1.5"/>';
-  s += '</g></svg>';
-  return s;
-}
 function renderPet(){
-  document.getElementById('petStage').innerHTML = petSVG();
   document.getElementById('petNameDisplay').textContent = state.petName;
   document.getElementById('headName').textContent = state.petName;
   document.getElementById('chatInput').placeholder = 'Message ' + state.petName + '...';
@@ -313,6 +1180,8 @@ function renderPet(){
   document.querySelectorAll('.swatch').forEach(function(b){
     b.setAttribute('aria-pressed', b.dataset.color === state.color ? 'true' : 'false');
   });
+  bodySync();
+  bodyDraw();
 }
 
 /* ================= State panel ================= */
@@ -741,6 +1610,19 @@ function onAvatarPropose(){
 function onAvatarDecide(){
   var r = window.TensorPetsEngine.avatarDecide();
   if (!r.ok) engineBox('avatarBox', 'Engine error: ' + r.error);
+  if (r.ok && !bodyDecided) {
+    /* The decision is sealed in the engine (event 26). From here the
+     * body wears its staged wardrobe instead of the bootstrap set:
+     * the snapshot records what was decided, in this page's state,
+     * alongside the engine's own record. */
+    bodyDecided = { color: state.color, shape: state.shape, accessory: state.accessory,
+                    wardrobe: JSON.parse(JSON.stringify(state.wardrobe || defaultWardrobe())) };
+    xlog('body_worn', { source: 'engine-decide', outfit: wornOutfit(),
+                        note: 'the decided self-image is sealed in the engine; the bootstrap clothing set is retired for this session' });
+    roomLog('the self-image decision is sealed; the pet now wears its chosen wardrobe (the bootstrap set is retired for this session)');
+    bodySync();
+    bodyDraw();
+  }
   refreshAvatar();
   renderEngineJournal();
 }
@@ -838,7 +1720,18 @@ var OUTFITS = [
   {name:'Berry pink, cape', note:'theatrical', color:'#FF6B9D', shape:'blob', accessory:'cape'},
   {name:'Signal sky, leaf sprout', note:'fresh', color:'#4CC9F0', shape:'blob', accessory:'leaf'},
   {name:'Crayon gold, santa hat', note:'seasonal', color:'#FFD93C', shape:'imp', accessory:'santa'},
-  {name:'Sprout green, plain imp', note:'mischief', color:'#7BD88F', shape:'imp', accessory:'none'}
+  {name:'Sprout green, plain imp', note:'mischief', color:'#7BD88F', shape:'imp', accessory:'none'},
+  /* Modular-body outfits: these also stage the wardrobe layers. The
+   * layers are WORN once a self-image is decided; before that the
+   * character keeps the bootstrap set and the rail says so. */
+  {name:'Library cardigan', note:'sweater and slacks', color:'#A970FF', shape:'orb', accessory:'none',
+   wardrobe:{hair:'bun', shirt:'sweater', pants:'slacks', shoes:'canvas', hat:'none'}},
+  {name:'Workshop overalls', note:'denim and boots', color:'#4CC9F0', shape:'orb', accessory:'none',
+   wardrobe:{hair:'tuft', shirt:'overalls', pants:'jeans', shoes:'boots', hat:'cap'}},
+  {name:'Garden party dress', note:'dress and sneakers', color:'#FF6B9D', shape:'blob', accessory:'leaf',
+   wardrobe:{hair:'long', shirt:'dress', pants:'jeans', shoes:'sneakers', hat:'none'}},
+  {name:'Midnight mohawk', note:'hoodie, beanie', color:'#B03A5B', shape:'imp', accessory:'none',
+   wardrobe:{hair:'mohawk', shirt:'hoodie', pants:'slacks', shoes:'sneakers', hat:'beanie'}}
 ];
 function buildOutfitRail(){
   var rail = document.getElementById('outfitRail');
@@ -855,10 +1748,15 @@ function buildOutfitRail(){
       state.color = o.color; state.shape = o.shape; state.accessory = o.accessory;
       document.getElementById('shapeSel').value = o.shape;
       document.getElementById('accSel').value = o.accessory;
+      if (o.wardrobe) {
+        state.wardrobe = JSON.parse(JSON.stringify(o.wardrobe));
+        syncWardrobeControls();
+      }
       rail.querySelectorAll('.outfit').forEach(function(b){ b.setAttribute('aria-pressed', 'false'); });
       btn.setAttribute('aria-pressed', 'true');
       renderPet(); scheduleSave();
-      roomLog('tried on the "' + o.name + '" outfit at the closet (demo rail: the demo face changed; the engine record did not)');
+      roomLog('tried on the "' + o.name + '" outfit at the closet (demo rail: the demo face changed; the engine record did not'
+        + (o.wardrobe ? (bodyDecided ? '; the wardrobe layers are worn' : '; the wardrobe layers are staged, worn once a self-image is decided') : '') + ')');
     });
     rail.appendChild(btn);
   });
@@ -935,6 +1833,14 @@ function travelTo(place, done){
   var a = ANCHORS[place];
   if (!pet || !a) { if (done) done(); return; }
   setActivity('Walking to ' + (PLACE_LABELS[place] || place));
+  /* The body walks: facing from the direction of travel, clip walk.
+   * The environment drives this (Brief section 8); no inference is
+   * involved in a single step. */
+  var fromA = ANCHORS[petPlace] || a;
+  var tdx = a.x - fromA.x, tdy = a.y - fromA.y;
+  if (tdx || tdy) bodyFacing = Math.abs(tdx) > Math.abs(tdy)
+    ? (tdx > 0 ? 'right' : 'left') : (tdy > 0 ? 'down' : 'up');
+  bodySetPose('walk');
   pet.style.left = a.x + '%';
   pet.style.top = a.y + '%';
   traveling = true;
@@ -942,6 +1848,7 @@ function travelTo(place, done){
   travelTimer = setTimeout(function(){
     traveling = false;
     petPlace = place;
+    bodySetPose('idle'); /* visitStation, called via done(), sets the place's pose */
     if (done) done();
   }, travelMs());
 }
@@ -968,6 +1875,10 @@ function wirePop(id, tabId){
  * or a deliberate cycle), keeping the ledger's provenance distinction. */
 function visitStation(place, viaWander, origin){
   xlog('station_visit', {place: place, via: viaWander ? 'wander' : 'direct'});
+  /* Arrival puts the body in the place's pose, facing its way
+   * (Brief section 8's execution flow: navigate, then enter pose). */
+  var sb = STATION_BODY[place];
+  if (sb) bodySetPose(sb.pose, { facing: sb.facing });
   if (place === 'petbed') {
     /* Sent to its own bed by a click: the visitor put the pet to bed,
      * which is a sky act (origin: visitor), journaled as such. The
@@ -1378,6 +2289,7 @@ async function ponderBeat(p){
   var pin = document.getElementById('petInRoom');
   if (pin) pin.classList.add('pondering');
   petAnim = 'ponder'; renderPet();
+  bodySetPose('ponder'); /* the thoughtful pose: hand to chin, still */
   showCaption(p.subject ? 'Pondering: ' + p.subject : 'Pondering');
   setActivity(p.subject ? 'Pondering: ' + p.subject : 'Pondering, no subject');
   roomLog((p.mode === 'directed'
@@ -1388,6 +2300,7 @@ async function ponderBeat(p){
   if (pin) pin.classList.remove('pondering');
   hideCaption();
   if (petAnim === 'ponder') { petAnim = 'idle'; renderPet(); }
+  bodySetPose('idle');
   pondering = false;
 }
 async function restBeat(){
@@ -1396,6 +2309,7 @@ async function restBeat(){
   var pin = document.getElementById('petInRoom');
   if (pin) pin.classList.add('resting');
   petAnim = 'rest'; renderPet();
+  bodySetPose('rest'); /* lying down on the rug for the rest beat */
   showCaption('Resting on the rug');
   setActivity('Resting on the rug');
   await waitMs(6000);
@@ -1403,6 +2317,7 @@ async function restBeat(){
   if (pin) pin.classList.remove('resting');
   hideCaption();
   if (petAnim === 'rest') { petAnim = 'idle'; renderPet(); }
+  bodySetPose('idle');
   resting = false;
   lastRestEndAt = Date.now();
   sleepState = 'awake'; renderSleepState();
@@ -1887,6 +2802,7 @@ async function startSleep(origin, seedBasis){
   var pin = document.getElementById('petInRoom');
   if (pin) pin.classList.add('resting');
   petAnim = 'rest'; renderPet();
+  bodySetPose('sleep'); /* in its bed, lying down */
   showCaption('Sleeping');
   setActivity('Sleeping in its bed');
   setSleepVisuals(); renderSleepState();
@@ -1932,6 +2848,7 @@ async function startSleep(origin, seedBasis){
   setSleepVisuals();
   hideCaption();
   if (petAnim === 'rest') { petAnim = 'idle'; renderPet(); }
+  bodySetPose('idle'); /* up, awake, back on its feet */
   setActivity('On the rug');
   lastRestEndAt = Date.now();
   renderSleepState();
@@ -1996,6 +2913,11 @@ function setSleepVisuals(){
     pin.classList.toggle('sleeping', sleepState === 'sleeping');
     pin.classList.toggle('dreaming', sleepState === 'dreaming');
   }
+  /* The body follows the sleep state: dreaming adds the dream
+   * indicator over the lying figure; waking sits it up in the bed. */
+  if (sleepState === 'dreaming') bodySetPose('dream');
+  else if (sleepState === 'sleeping') bodySetPose('sleep');
+  else if (sleepState === 'waking') bodySetPose('wake');
   var z = document.getElementById('sleepZ');
   if (z) z.hidden = !(sleepState === 'sleeping' || sleepState === 'dreaming');
   var df = document.getElementById('dreamFrag');
@@ -2221,6 +3143,7 @@ function knockTick(){
 /* ---- The answer: the pet opens the door ---- */
 function answerDoor(){
   if (!knockPending) return 'reached the door, but the knock was no longer waiting';
+  bodySetPose('door', { facing: 'up', transient: 3000 }); /* opening the door, arm up */
   var v = VISITORS.jd;
   knockPending = null;
   v.state = 'inroom';
@@ -2736,6 +3659,10 @@ function catSnapshot(){
 function catCare(kind, origin){
   var c = state.cat;
   var before = catSnapshot();
+  /* The care gesture, in the body: reaching to the bowl, bending
+   * with the scoop, kneeling to play (Brief section 4's table). A
+   * transient pose: it returns to whatever the pet was doing. */
+  bodySetPose(kind === 'feed' ? 'feed' : kind === 'scoop' ? 'scoop' : 'petcat', { transient: 2600 });
   var org = CAT_ORIGINS[origin] || origin;
   var line;
   if (kind === 'feed') {
@@ -2768,6 +3695,7 @@ function catCare(kind, origin){
 function catVisit(origin){
   var c = state.cat;
   var before = catSnapshot();
+  bodySetPose('petcat', { transient: 2600 }); /* kneeling beside her, an arm out */
   var org = CAT_ORIGINS[origin] || origin;
   c.happiness = clamp100(c.happiness + 3);
   var asleep = (catBehavior === 'nap' || catBehavior === 'sunbathe' || catBehavior === 'boxnap');
@@ -3402,6 +4330,7 @@ function renderShelf(){
  * desk. Shared by the shelf's own button and by Deliberate execution. */
 function performRead(item){
   item.read = true;
+  bodySetPose('read', { transient: 4200 }); /* book in both hands at the desk */
   renderShelf(); scheduleSave();
   nudge({Interest: 6, Calmness: 4});
   journalAppend('reading', 'Read together at the computer desk: "' + item.title + '"'
@@ -3577,6 +4506,29 @@ function toggleMazePause(){
 }
 
 /* ================= Wiring ================= */
+/* The wardrobe selects stage the modular layers (hair, shirt, pants,
+ * shoes, hat). They are worn once a self-image is decided; until then
+ * the body wears the bootstrap set and the panel note says so. */
+function syncWardrobeControls(){
+  var w = state.wardrobe || defaultWardrobe();
+  [['hairSel','hair'], ['shirtSel','shirt'], ['pantsSel','pants'], ['shoesSel','shoes'], ['hatSel','hat']]
+  .forEach(function(pair){
+    var el = document.getElementById(pair[0]);
+    if (el) el.value = w[pair[1]];
+  });
+}
+function wireWardrobeControls(){
+  [['hairSel','hair'], ['shirtSel','shirt'], ['pantsSel','pants'], ['shoesSel','shoes'], ['hatSel','hat']]
+  .forEach(function(pair){
+    var el = document.getElementById(pair[0]);
+    if (!el) return;
+    el.addEventListener('change', function(e){
+      if (!state.wardrobe) state.wardrobe = defaultWardrobe();
+      state.wardrobe[pair[1]] = e.target.value;
+      bodySync(); bodyDraw(); scheduleSave();
+    });
+  });
+}
 function buildSwatches(){
   var box = document.getElementById('swatches');
   COLORS.forEach(function(pair){
@@ -3609,6 +4561,12 @@ function init(){
   });
   document.getElementById('shapeSel').addEventListener('change', function(e){ state.shape = e.target.value; renderPet(); scheduleSave(); });
   document.getElementById('accSel').addEventListener('change', function(e){ state.accessory = e.target.value; renderPet(); scheduleSave(); });
+  wireWardrobeControls();
+  syncWardrobeControls();
+  /* The body's deterministic animation clock: one tick per interval,
+   * skipped while the tab is hidden so a background tab spends its
+   * budget on inference, not frames (Brief section 9). */
+  setInterval(function(){ if (!document.hidden) bodyAdvance(1); }, BODY_TICK_MS);
   document.getElementById('petStage').addEventListener('click', bounce);
   document.getElementById('chatForm').addEventListener('submit', function(e){
     e.preventDefault();
