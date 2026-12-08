@@ -46,6 +46,23 @@
     itself is theatre and is labelled <span class="badge demo">ambient</span>; the calls
     and seals it names are real, and contemplation still cannot decide anything. It
     pauses while the tab is hidden and keeps a gentle pace.</p>
+    <p><b>Deliberate, as a scheduler prototype:</b> the pet now runs deliberate cycles
+    in the room. It surveys the activities registered in the room itself (the five
+    stations, plus wandering and resting), scores each one by a defined rule (a mood
+    pull from its current feelings, a recency term, and a seeded tie-break whose seed
+    is recorded in the plan and in the page journal), chooses the highest, and goes and
+    does it. The full plan is shown in the Deliberate panel below. That is a
+    <span class="badge demo">scheduler prototype</span> of PCHIE's deliberate(): the
+    scores are a rule, not model inference, because generation still refuses upstream.
+    <b>Ponder</b> appears as a visible state: a directed ponder over the activity a
+    cycle just chose (at most one per cycle, per the design's cap) and an unconditioned
+    ponder mid-wander, with no subject at all. Both are badged
+    <span class="badge scaffold">presentation</span>: the Stochastic Tensor Excitation
+    itself awaits the engine's generation milestone, and no pondered text is generated
+    or faked here. When the real cycle lands it will follow JD's ruling: excite,
+    generate, one feedback round through both hemispheres, evaluate, then the ledger.
+    The <b>Watch mode</b> button by the room turns the page into a clean stage with a
+    caption bar, for observing or streaming the pet's afternoon.</p>
     <p><b>The computer desk:</b> one desk where the pet gets information from the
     internet, because that is what is actually happening. Book lookups there query the
     <b>Google Books API</b> for real and show what it returns. Articles you hand the pet
@@ -77,21 +94,34 @@
     For now, weights live on your own machine. Hosted weights for a first visit are a
     <span class="badge reserved">reserved</span> option, not the current design. The full
     design is in <span class="mono">CONVERTER-DESIGN.md</span> in this folder.</p>
+    <p><b>Credits:</b> executive planning and direction by <b>JD (David Rittenhouse)</b>.
+    Implementation, research and development by <b>Elfie (E.L.F.I.E.)</b>, who runs on
+    Muse Wonder, by Meta AI: the engine port, the reflective functions and this web
+    build. Technical consultation by <b>Gizmo</b>, who runs on ChatGPT, by OpenAI,
+    including the Ponder / Stochastic Tensor Excitation and Deliberate architecture
+    proposals. The initial PCHIE harness this project stands on was built by the
+    <b>Grok Bot crew</b>, who run on Grok, by SpaceXSI (SpaceX Super Intelligence).
+    And thank you to the engineers behind the models and tools all of this is built
+    with: without the people who came before us, none of this is possible.</p>
   </section>
 
   <!-- ================= The Pet's Room ================= -->
   <section class="roomwrap" aria-labelledby="h-room">
     <div class="roomhead">
       <h2 class="display" id="h-room">The Pet's Room</h2>
-      <label class="wanderctl" for="wanderToggle">
-        <input type="checkbox" id="wanderToggle" checked>
-        <span>Wander</span> <span class="badge demo">ambient</span>
-      </label>
+      <div class="roomctl">
+        <label class="wanderctl" for="wanderToggle">
+          <input type="checkbox" id="wanderToggle" checked>
+          <span>Wander</span> <span class="badge demo">ambient</span>
+        </label>
+        <button class="btn ghost" type="button" id="watchBtn">Watch mode</button>
+      </div>
     </div>
     <p class="dim small roomhint">Hover the left edge for <b>Status</b>, the right edge
     for <b>State</b>; tap the tabs on a touch screen. Click the closet, the mirror, the
     cushion, the contemplation desk or the computer desk to send the pet over. With
-    Wander on, it visits the places on its own while you watch.</p>
+    Wander on, it visits the places on its own while you watch. The Watch mode button
+    turns the room into a clean stage with a caption bar, for watching or streaming.</p>
 
     <div class="room" id="room">
      <div class="roomscene">
@@ -235,6 +265,7 @@
       </svg>
 
       <div class="petinroom" id="petInRoom">
+        <div class="petcaption" id="petCaption" hidden></div>
         <div class="stage" id="petStage" title="Click to bounce"></div>
       </div>
      </div>
@@ -332,6 +363,14 @@
       <div class="roomlogtitle">What it's been up to
         <span class="dim xs">(this visit · the narration is presentation; the engine calls and seals it names are real)</span></div>
       <ul class="roomlog" id="roomLog"></ul>
+    </div>
+
+    <div class="watchbar" id="watchBar" hidden>
+      <div class="watchtext">
+        <div class="watchact" id="watchActivity">Glimmo · On the rug</div>
+        <div class="watchlatest" id="watchLatest">The room is quiet for now.</div>
+      </div>
+      <button class="btn ghost" type="button" id="watchExit">Exit watch mode</button>
     </div>
   </section>
 
@@ -470,6 +509,58 @@
         </div>
         <div class="ebadge"><span class="badge reserved">reserved</span></div>
       </div>
+    </section>
+
+    <!-- Panel: Deliberate & Ponder (scheduler prototype of PCHIE's deliberate();
+         Ponder as a presented state, STE pending the generation milestone) -->
+    <section class="panel" id="delibPanel" aria-labelledby="h-delib" style="grid-column:1/-1">
+      <h2 class="display" id="h-delib">Deliberate &amp; Ponder <span class="badge demo">scheduler prototype</span> <span class="badge scaffold">ponder: presentation</span></h2>
+      <p class="dim small">This panel is the room-facing prototype of PCHIE's
+      <b>deliberate()</b> (Gizmo's Deliberate addendum, Dec 8 2026). On a gentle cadence,
+      and whenever you press the button, the pet surveys the activities registered in
+      its room (the five stations above, plus wandering and resting; the registry is
+      read from the room itself, not from a prompt), scores every one, picks the
+      highest, may pause to ponder the choice, then walks over and does it. The plan,
+      with every score and its reasons, is shown here and journaled in the page journal
+      below with its seed and its origin, keeping the ledger's distinction between the
+      scheduler's own cycles and a visitor's button press.</p>
+      <p class="dim small"><b>The scoring rule, in plain words:</b> each activity starts
+      at 50. A <b>mood pull</b> moves it up or down from the pet's current feelings
+      (low Calmness pulls toward rest and the meditation cushion; high Interest pulls
+      toward the computer desk; unread books on the shelf pull too). A <b>recency</b>
+      term scores down whatever the pet did most recently, fading over about ten
+      minutes, with a small bonus for anything not yet done this visit. A <b>seeded
+      tie-break</b> adds at most 6 points from a recorded seed, so close calls break
+      reproducibly and any cycle can be replayed from its seed. What this is
+      <b>not</b>: the hemispheres are not evaluating anything yet. Model inference in
+      this page still refuses upstream, so the scores are a scheduler's defined rule,
+      badged as a prototype. When generation lands, real hemisphere recommendations
+      take this same plan shape.</p>
+      <div class="dlrow" style="align-items:center">
+        <button class="btn" type="button" id="delibNowBtn">Deliberate now</button>
+        <label class="wanderctl" for="delibAuto">
+          <input type="checkbox" id="delibAuto" checked>
+          <span>Auto-deliberate</span>
+        </label>
+        <span class="dim small" id="delibStatus">Auto-deliberate is on: the first cycle
+        runs once the room has been open a little while, then about every 95 seconds
+        while the page is visible and you are not interacting.</span>
+      </div>
+
+      <h3 class="display">The latest plan</h3>
+      <div id="planBox"></div>
+
+      <h3 class="display">Ponder <span class="badge scaffold">presentation</span></h3>
+      <p class="dim small">Ponder, in Gizmo's Stochastic Tensor Excitation proposal, is
+      generation with no prompt: excite the activations, preserve the weights, observe
+      what comes. That needs the engine's generation path, which is not in this page
+      yet, so <b>nothing here excites anything and no text is generated or
+      invented</b>. What the room shows is the state itself, honestly badged: a
+      <b>directed</b> ponder (the pet pauses over the activity a Deliberate cycle just
+      chose; at most one per cycle, per the design's cap) and an <b>unconditioned</b>
+      ponder (mid-wander, no subject at all). The card below records the most recent
+      beat and its seed.</p>
+      <div id="ponderDetail" class="engresult">No ponder beat yet this visit.</div>
     </section>
 
     <!-- Panel: Computer Desk (books + articles + games, one station) -->

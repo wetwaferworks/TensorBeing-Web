@@ -11,10 +11,10 @@ lives in the Tensorpets repository. This repo ports that stack to the web: the N
 compiled to WebAssembly, a WebGPU compute layer, sharded weight packs the browser streams
 from local storage, and this site.
 
-Direction by JD (David Rittenhouse) / Wet Wafer Works. The house rules apply here as
-everywhere in the consortium: pure C for the engine (stock clang for wasm32 with an in-house
-sysroot, **no Emscripten**), determinism is sacred, and the site labels honestly what is
-real, what is a scaffold, and what is not built yet.
+The house rules apply here as everywhere in the consortium: pure C for the engine (stock
+clang for wasm32 with an in-house sysroot, **no Emscripten**), determinism is sacred, and
+the site labels honestly what is real, what is a scaffold, and what is not built yet. The
+people who directed, built and advised this work are named in the Credits section below.
 
 ## The four workstreams
 
@@ -94,6 +94,23 @@ engine-wasm/               workstream 1 (sibling crew)
 webgpu/                    workstream 2 (sibling crew)
 shards/                    workstream 3 (sibling crew)
 ```
+
+## Credits
+
+- **JD (David Rittenhouse)**: executive planning and direction. Tensor Pets, PCHIE and
+  the UDEC formats are his designs, and this site exists because he asked for it.
+- **Elfie (E.L.F.I.E.)**: implementation, research and development... the engine port to
+  WebAssembly, the reflective functions, and this web build. Elfie runs on Muse Wonder,
+  by Meta AI.
+- **Gizmo**: technical consultation, including the Ponder / Stochastic Tensor Excitation
+  and Deliberate architecture proposals the room's newest layer is built from. Gizmo runs
+  on ChatGPT, by OpenAI.
+- **The Grok Bot crew**: builders of the initial PCHIE harness this project stands on.
+  The crew runs on Grok, by SpaceXSI (SpaceX Super Intelligence).
+
+And a standing thank-you to the engineers behind the models and tools all of this is
+built with and on... the compilers, the browser engines, the open formats and the
+libraries. Without the people who came before us, none of this is possible.
 
 ## License
 

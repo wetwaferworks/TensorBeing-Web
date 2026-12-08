@@ -303,3 +303,57 @@ textarea{
   .petinroom{transition:none}
   .popout{transition:none}
 }
+
+/* ================= Deliberate & Ponder + Watch mode ================= */
+.roomctl{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+
+/* The pet's spoken-aloud state bubble (pondering, resting) */
+.petcaption{position:absolute;left:50%;bottom:100%;transform:translateX(-50%);margin-bottom:8px;
+  background:#FFF4E0;color:#241335;font-weight:800;font-size:13px;line-height:1.3;
+  padding:6px 13px;border-radius:999px;white-space:nowrap;z-index:4;
+  box-shadow:0 4px 14px rgba(0,0,0,.4)}
+.petcaption::after{content:'';position:absolute;left:50%;top:100%;transform:translateX(-50%);
+  border:6px solid transparent;border-top-color:#FFF4E0;border-bottom:0}
+.petcaption[hidden]{display:none}
+
+@keyframes petPonder{
+  0%,100%{transform:rotate(0deg) translateY(0)}
+  25%{transform:rotate(-2.5deg) translateY(-3px)}
+  75%{transform:rotate(2.5deg) translateY(-3px)}
+}
+.pet-ponder{animation:petPonder 2.6s ease-in-out infinite;transform-box:fill-box;transform-origin:center}
+.pet-rest{animation:petBob 6.5s ease-in-out infinite}
+.petinroom.pondering .stage{filter:drop-shadow(0 0 14px rgba(169,112,255,.9))}
+.petinroom.resting .stage{opacity:.82}
+@media (prefers-reduced-motion: reduce){
+  .pet-ponder,.pet-rest{animation:none}
+}
+
+/* Deliberate plan rendering */
+.plansum{font-weight:800;font-size:14px;margin-bottom:8px;line-height:1.5}
+.planscores{list-style:none;margin:0 0 8px;padding:0}
+.planscores li{padding:7px 11px;border:1px solid rgba(91,63,160,.35);border-radius:10px;
+  margin-bottom:6px;font-size:13.5px;background:#170B2C}
+.planscores li.sel{border-color:var(--warm);background:#2A1A4A}
+.planscores .pact{font-weight:800}
+.planscores .ptotal{color:var(--warm);font-weight:800}
+.planscores .pdetail,.pdetail{color:var(--dim);font-size:12.5px;margin-top:2px;line-height:1.45}
+.planout{font-size:13.5px;border-top:1px solid rgba(91,63,160,.35);padding-top:8px;line-height:1.5}
+
+/* Watch / stream mode: the room becomes the whole stage, with a caption
+   bar a viewer (or a stream) can follow without hovering anything. */
+.watchbar{position:fixed;left:0;right:0;bottom:0;z-index:60;display:flex;gap:16px;align-items:center;
+  background:rgba(10,4,24,.92);border-top:2px solid var(--border);
+  padding:14px 20px calc(14px + env(safe-area-inset-bottom))}
+.watchbar[hidden]{display:none}
+.watchbar .btn{margin-left:auto;flex:none}
+.watchact{font-size:clamp(20px,3vw,32px);font-weight:800;color:var(--text);line-height:1.2}
+.watchlatest{font-size:clamp(13px,1.6vw,17px);color:var(--accent-light);margin-top:3px;line-height:1.4}
+body.watch .wrap{max-width:none;padding:0}
+body.watch header.top,body.watch .about,body.watch .grid,body.watch footer,
+body.watch .roomhint,body.watch .roomhead,body.watch .roomlogwrap{display:none}
+body.watch .roomwrap{margin:0}
+body.watch .room{height:100vh;height:100dvh;aspect-ratio:auto;border:none;border-radius:0;box-shadow:none}
+body.watch .roomscene{position:absolute;height:auto}
+body.watch .popzone{display:none}
+body.watch .petinroom{width:19%}

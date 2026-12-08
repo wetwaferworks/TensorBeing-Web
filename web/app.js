@@ -181,6 +181,7 @@ function renderJournal(){
 var petAnim = 'idle';
 var bounceTimer = null;
 function bounce(){
+  if (pondering || resting) return; /* a ponder or a rest is not interrupted by a click */
   petAnim = 'bounce'; renderPet();
   if (bounceTimer) clearTimeout(bounceTimer);
   bounceTimer = setTimeout(function(){ if (petAnim === 'bounce') { petAnim = 'idle'; renderPet(); } }, 900);
@@ -196,7 +197,9 @@ function starPoints(cx, cy, r){
 }
 function petSVG(){
   var c = state.color, shape = state.shape, acc = state.accessory;
-  var cls = petAnim === 'bounce' ? 'pet-bounce' : 'pet-bob';
+  var cls = petAnim === 'bounce' ? 'pet-bounce'
+    : petAnim === 'ponder' ? 'pet-ponder'
+    : petAnim === 'rest' ? 'pet-rest' : 'pet-bob';
   var s = '<svg viewBox="0 0 200 200" role="img" aria-label="Your tensor pet">';
   s += '<ellipse cx="100" cy="180" rx="52" ry="8" fill="#000" opacity="0.25"/>';
   s += '<g class="' + cls + '">';
@@ -806,6 +809,8 @@ function roomLog(text){
   roomLogItems.unshift({t: hh + ':' + mm, text: text});
   if (roomLogItems.length > 7) roomLogItems.length = 7;
   renderRoomLog();
+  var wl = document.getElementById('watchLatest');
+  if (wl) wl.textContent = text;
 }
 function renderRoomLog(){
   var ul = document.getElementById('roomLog');
@@ -844,10 +849,16 @@ var lastInteract = Date.now();
 function travelMs(){
   return (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) ? 60 : 3300;
 }
+var PLACE_LABELS = {
+  home:'the rug', closet:'the closet', mirror:'the mirror',
+  computer:'the computer desk', cushion:'the meditation cushion',
+  contemplate:'the contemplation desk'
+};
 function travelTo(place, done){
   var pet = document.getElementById('petInRoom');
   var a = ANCHORS[place];
   if (!pet || !a) { if (done) done(); return; }
+  setActivity('Walking to ' + (PLACE_LABELS[place] || place));
   pet.style.left = a.x + '%';
   pet.style.top = a.y + '%';
   traveling = true;
@@ -879,26 +890,31 @@ function wirePop(id, tabId){
  * visit was presentation only, in plain words. */
 function visitStation(place, viaWander){
   if (place === 'closet') {
+    setActivity('Browsing the closet');
     openPop('popStatus', true);
     roomLog('went to the closet and browsed the outfit rail (demo rail; the engine record changes only through Propose / Decide in Status)');
     return;
   }
   if (place === 'mirror') {
+    setActivity('Looking in the mirror');
     if (engineReady) roomLog(onMirror());
     else roomLog('looked in the mirror (the engine is not loaded, so this was presentation only; no record was read)');
     return;
   }
   if (place === 'cushion') {
+    setActivity('Meditating on the cushion');
     if (engineReady) roomLog(onMeditate());
     else roomLog('sat on the meditation cushion a while (the engine is not loaded; nothing was sealed)');
     return;
   }
   if (place === 'contemplate') {
+    setActivity('Contemplating at the desk');
     if (engineReady) roomLog(onContemplate());
     else roomLog('sat at the contemplation desk and turned the journal pages (the engine is not loaded; no proposal was made)');
     return;
   }
   if (place === 'computer') {
+    setActivity('At the computer desk');
     var unread = state.shelf.filter(function(s){ return !s.read; }).length;
     roomLog('sat at the computer desk' + (state.shelf.length
       ? ' (' + state.shelf.length + ' item(s) on the shelf, ' + unread + ' unread)'
@@ -907,6 +923,7 @@ function visitStation(place, viaWander){
     if (!viaWander && panel && panel.scrollIntoView) panel.scrollIntoView({behavior:'smooth', block:'start'});
     return;
   }
+  setActivity('On the rug');
   roomLog('ambled back to the rug');
 }
 function goToStation(place, viaWander){
@@ -929,10 +946,18 @@ var wanderIdx = 0;
 function wanderTick(){
   var toggle = document.getElementById('wanderToggle');
   if (!toggle || !toggle.checked) return;
-  if (document.hidden || traveling) return;
+  if (document.hidden || traveling || planInFlight || pondering || resting) return;
   var now = Date.now();
   if (now - lastInteract < 20000) return;
   if (now - lastWanderMove < 26000) return;
+  /* Sometimes the amble stops instead: an unconditioned ponder, mid-room,
+   * no subject. Presentation of the Ponder state only (see ponderBeat). */
+  if (Math.random() < 0.30) {
+    lastWanderMove = now;
+    ponderBeat({mode:'unconditioned', subject:null,
+      seed: ((now ^ Math.imul(wanderIdx + 1, 40503)) >>> 0)});
+    return;
+  }
   var place = WANDER_PLACES[wanderIdx % WANDER_PLACES.length];
   wanderIdx += 1;
   if ((place === 'cushion' || place === 'contemplate') && now - lastWanderSeal[place] < 150000) place = 'mirror';
@@ -942,6 +967,367 @@ function wanderTick(){
     if (place === 'cushion' || place === 'contemplate') lastWanderSeal[place] = Date.now();
     visitStation(place, true);
   });
+}
+
+/* ================= Deliberate & Ponder (scheduler prototype) =================
+   The presentation layer for PCHIE's deliberate() and ponder(), built to
+   the shape of Gizmo's proposals (STE v0.1 + the Deliberate addendum
+   v0.2, Dec 8 2026) and JD's ruling (one feedback round, then the
+   ledger; at most one directed ponder per deliberate cycle).
+
+   HONESTY, up front: deliberate() here is a SCHEDULER PROTOTYPE. The
+   "hemisphere recommendations" of the design are, at this layer, a
+   defined scoring rule (mood pull + recency + seeded tie-break), not
+   model inference: the engine's interpret op still refuses upstream.
+   Ponder here is the STATE presented (directed over a chosen activity,
+   or unconditioned mid-wander): no excitation runs, no text is
+   generated, and the ponder card says so. What is real is everything
+   the cycle then does: the station performances are the same engine
+   calls the room already makes, and every cycle is journaled in the
+   page journal with its seed and origin. */
+
+/* ---- Watch caption + pet caption bubble ---- */
+var currentActivity = 'On the rug';
+function setActivity(text){
+  currentActivity = text;
+  var wa = document.getElementById('watchActivity');
+  if (wa) wa.textContent = state.petName + ' · ' + text;
+}
+function showCaption(text){
+  var c = document.getElementById('petCaption');
+  if (c) { c.textContent = text; c.hidden = false; }
+}
+function hideCaption(){
+  var c = document.getElementById('petCaption');
+  if (c) c.hidden = true;
+}
+function setWatch(on){
+  document.body.classList.toggle('watch', on);
+  var bar = document.getElementById('watchBar');
+  if (bar) bar.hidden = !on;
+  if (on) setActivity(currentActivity);
+}
+
+/* ---- The activity registry: read from the room itself ----
+   The stations are the <g class="station" data-station="..."> groups in
+   the room's SVG; wander and rest are the room's two non-station
+   activities. If a station ever leaves the room, it leaves the
+   registry, and deliberate() stops being able to choose it. */
+var ACTIVITY_DEFS = {
+  mirror: { label:'Look in the mirror', terms:function(){ return [
+    {v:(emo('Interest') - 100) * 0.15, t:'Interest is at ' + emo('Interest')},
+    {v:(emo('Pride') - 55) * 0.20, t:'Pride is at ' + emo('Pride')} ]; } },
+  meditate: { label:'Meditate on the cushion', terms:function(){ return [
+    {v:(140 - emo('Calmness')) * 0.25, t:'Calmness is at ' + emo('Calmness') + ' and could use restoring'},
+    {v:(emo('Anxiety') - 45) * 0.20, t:'Anxiety is up at ' + emo('Anxiety')} ]; } },
+  contemplate: { label:'Contemplate at the desk', terms:function(){ return [
+    {v:(emo('Interest') - 110) * 0.20, t:'Interest is high at ' + emo('Interest')},
+    {v:(emo('Nostalgia') - 50) * 0.15, t:'Nostalgia is at ' + emo('Nostalgia')} ]; } },
+  computer: { label:'Visit the computer desk', terms:function(){
+    var unread = state.shelf.filter(function(s){ return !s.read; }).length;
+    return [
+      {v:(emo('Interest') - 90) * 0.30, t:'Interest is at ' + emo('Interest')},
+      {v:unread * 6, t: unread ? (unread + ' unread item(s) wait on the shelf') : 'the shelf has nothing unread'},
+      {v:(emo('Awe') - 60) * 0.10, t:'Awe is at ' + emo('Awe')} ]; } },
+  closet: { label:'Browse the closet', terms:function(){ return [
+    {v:(emo('Pride') - 55) * 0.20, t:'Pride is at ' + emo('Pride')},
+    {v:(emo('Amusement') - 85) * 0.10, t:'Amusement is at ' + emo('Amusement')} ]; } },
+  wander: { label:'Wander the room', terms:function(){ return [
+    {v:(emo('Excitement') - 80) * 0.20, t:'Excitement is at ' + emo('Excitement')},
+    {v:(emo('Boredom') - 55) * 0.15, t:'Boredom is at ' + emo('Boredom')} ]; } },
+  rest: { label:'Rest on the rug', terms:function(){ return [
+    {v:(145 - emo('Calmness')) * 0.30, t:'Calmness is at ' + emo('Calmness')},
+    {v:(emo('Boredom') - 60) * 0.10, t:'Boredom is at ' + emo('Boredom')} ]; } }
+};
+var STATION_ACTIVITY = {
+  mirror:'mirror', cushion:'meditate', contemplate:'contemplate',
+  computer:'computer', closet:'closet'
+};
+var ACTIVITY_REGISTRY = [];
+function buildActivityRegistry(){
+  var seen = {};
+  ACTIVITY_REGISTRY = [];
+  document.querySelectorAll('.station').forEach(function(g){
+    var id = STATION_ACTIVITY[g.getAttribute('data-station')];
+    if (id && !seen[id]) { seen[id] = true; ACTIVITY_REGISTRY.push({id:id, place:g.getAttribute('data-station')}); }
+  });
+  ACTIVITY_REGISTRY.push({id:'wander', place:'home'});
+  ACTIVITY_REGISTRY.push({id:'rest', place:'home'});
+}
+
+/* ---- Seeded RNG (mulberry32): the tie-break is reproducible from the
+ * recorded seed, in the house's determinism tradition. ---- */
+function rngFromSeed(seed){
+  var a = seed >>> 0;
+  return function(){
+    a = (a + 0x6D2B79F5) | 0;
+    var t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+/* ---- The recommendation shape (Elfie's addition, now the spec):
+ * score = 50 + mood pull + recency + seeded tie-break, every term
+ * shown with a one-line rationale, so a plan can be inspected and
+ * replayed, never just believed. ---- */
+var lastDoneAt = {};
+function scoreActivities(rng){
+  var now = Date.now();
+  return ACTIVITY_REGISTRY.map(function(entry){
+    var def = ACTIVITY_DEFS[entry.id];
+    var terms = def.terms();
+    var pull = terms.reduce(function(s, t){ return s + t.v; }, 0);
+    var dom = terms.slice().sort(function(a, b){ return Math.abs(b.v) - Math.abs(a.v); })[0];
+    var why = (!dom || Math.abs(dom.v) < 3 || Math.abs(pull) < 3)
+      ? 'no strong pull either way' : dom.t;
+    var recency, recText;
+    if (!lastDoneAt[entry.id]) { recency = 5; recText = 'not done yet this visit'; }
+    else {
+      var mins = (now - lastDoneAt[entry.id]) / 60000;
+      recency = -Math.max(0, 30 - mins * 3);
+      recText = 'done ' + (mins < 1 ? 'just now' : Math.round(mins) + ' min ago');
+    }
+    var tie = rng() * 6;
+    var total = Math.max(0, Math.min(100, 50 + pull + recency + tie));
+    return { id:entry.id, place:entry.place, label:def.label, pull:pull,
+             recency:recency, tie:tie, total:total, why:why, recText:recText };
+  });
+}
+function fmtSigned(v){ return (v > 0 ? '+' : '') + v.toFixed(1); }
+
+/* ---- Plan + ponder rendering ---- */
+var lastPlan = null;
+var lastPonder = null;
+function setDelibStatus(t){
+  var s = document.getElementById('delibStatus');
+  if (s) s.textContent = t;
+}
+function renderPlan(){
+  var box = document.getElementById('planBox');
+  if (!box) return;
+  box.innerHTML = '';
+  if (!lastPlan) {
+    var p0 = document.createElement('p');
+    p0.className = 'dim small'; p0.style.margin = '0';
+    p0.textContent = 'No deliberate cycle yet this visit. Press Deliberate now, or leave auto-deliberate on and watch.';
+    box.appendChild(p0);
+    return;
+  }
+  var plan = lastPlan, sel = null;
+  plan.scores.forEach(function(s){ if (s.id === plan.selected) sel = s; });
+  var head = document.createElement('div');
+  head.className = 'plansum';
+  head.textContent = 'Cycle #' + plan.n + ' · ' + plan.ts.toLocaleTimeString()
+    + ' · origin: ' + plan.origin + ' · seed ' + plan.seed
+    + ' · surveyed ' + plan.registry.length + ' registered activities'
+    + ' · selected: ' + (sel ? sel.label : plan.selected);
+  box.appendChild(head);
+  var ul = document.createElement('ul');
+  ul.className = 'planscores';
+  plan.scores.forEach(function(s){
+    var li = document.createElement('li');
+    if (s.id === plan.selected) li.className = 'sel';
+    var line = document.createElement('div');
+    var name = document.createElement('span'); name.className = 'pact'; name.textContent = s.label;
+    var tot = document.createElement('span'); tot.className = 'ptotal'; tot.textContent = ' ' + s.total.toFixed(1);
+    line.appendChild(name); line.appendChild(tot);
+    if (s.id === plan.selected) {
+      var tag = document.createElement('span');
+      tag.className = 'badge decided'; tag.style.marginLeft = '8px'; tag.textContent = 'selected';
+      line.appendChild(tag);
+    }
+    li.appendChild(line);
+    var det = document.createElement('div');
+    det.className = 'pdetail';
+    det.textContent = 'mood pull ' + fmtSigned(s.pull) + ' (' + s.why + ') · recency '
+      + fmtSigned(s.recency) + ' (' + s.recText + ') · seeded tie-break ' + fmtSigned(s.tie);
+    li.appendChild(det);
+    ul.appendChild(li);
+  });
+  box.appendChild(ul);
+  if (plan.ponder) {
+    var pd = document.createElement('div');
+    pd.className = 'pdetail';
+    pd.textContent = 'Directed ponder before acting (one per cycle, per the cap): subject "'
+      + plan.ponder.subject + '", seed ' + plan.ponder.seed + ', because ' + plan.ponder.reason
+      + '. Presentation only: no excitation ran.';
+    box.appendChild(pd);
+  }
+  var out = document.createElement('div');
+  out.className = 'planout';
+  out.textContent = plan.outcome ? ('Outcome: ' + plan.outcome) : 'Outcome: in progress...';
+  box.appendChild(out);
+  setDelibStatus('Last cycle #' + plan.n + ' at ' + plan.ts.toLocaleTimeString()
+    + ' chose "' + (sel ? sel.label : plan.selected) + '"'
+    + (plan.outcome ? '.' : ' (still running).')
+    + ' Auto-deliberate runs about every 95 seconds while the page is visible and you are not interacting.');
+}
+function renderPonderCard(){
+  var el = document.getElementById('ponderDetail');
+  if (!el) return;
+  if (!lastPonder) { el.textContent = 'No ponder beat yet this visit. Leave wander or auto-deliberate on, or press Deliberate now.'; return; }
+  el.textContent = (lastPonder.mode === 'directed' ? 'Directed ponder' : 'Unconditioned ponder')
+    + ' · ' + lastPonder.ts.toLocaleTimeString()
+    + ' · subject: ' + (lastPonder.subject ? '"' + lastPonder.subject + '"' : 'none (unconditioned)')
+    + ' · seed ' + lastPonder.seed
+    + ' · the pet held the Pondering state on screen; nothing was generated.';
+}
+
+/* ---- Ponder and rest beats: the states, presented. No fake STE. ---- */
+var pondering = false, resting = false;
+function waitMs(ms){ return new Promise(function(res){ setTimeout(res, ms); }); }
+async function ponderBeat(p){
+  pondering = true;
+  lastPonder = {mode:p.mode, subject:p.subject || null, seed:p.seed, ts:new Date()};
+  renderPonderCard();
+  var pin = document.getElementById('petInRoom');
+  if (pin) pin.classList.add('pondering');
+  petAnim = 'ponder'; renderPet();
+  showCaption(p.subject ? 'Pondering: ' + p.subject : 'Pondering');
+  setActivity(p.subject ? 'Pondering: ' + p.subject : 'Pondering, no subject');
+  roomLog((p.mode === 'directed'
+      ? 'paused to ponder the choice: "' + p.subject + '"'
+      : 'stopped mid-room and pondered, no subject')
+    + ' (presentation of the Ponder state; no excitation ran; seed ' + p.seed + ')');
+  await waitMs(p.mode === 'directed' ? 4200 : 5000);
+  if (pin) pin.classList.remove('pondering');
+  hideCaption();
+  if (petAnim === 'ponder') { petAnim = 'idle'; renderPet(); }
+  pondering = false;
+}
+async function restBeat(){
+  resting = true;
+  var pin = document.getElementById('petInRoom');
+  if (pin) pin.classList.add('resting');
+  petAnim = 'rest'; renderPet();
+  showCaption('Resting on the rug');
+  setActivity('Resting on the rug');
+  await waitMs(6000);
+  nudge({Calmness: 6, Satisfaction: 3, Boredom: 2});
+  if (pin) pin.classList.remove('resting');
+  hideCaption();
+  if (petAnim === 'rest') { petAnim = 'idle'; renderPet(); }
+  resting = false;
+  return 'rested on the rug for a spell; Calmness rose a little in the demo state';
+}
+
+/* ---- Execution: the chosen activity, performed with what is real
+ * at that place today. travelPromise resolves false if the visitor
+ * took the pet elsewhere first, and the plan records that honestly. ---- */
+function travelPromise(place){
+  return new Promise(function(resolve){
+    travelTo(place, function(){ resolve(true); });
+    setTimeout(function(){ resolve(petPlace === place && !traveling); }, travelMs() + 1500);
+  });
+}
+async function executeActivity(sel, rng){
+  var id = sel.id;
+  if (id === 'rest') {
+    var okRest = await travelPromise('home');
+    if (!okRest) return 'set aside: you took the pet elsewhere before it could rest';
+    return await restBeat();
+  }
+  if (id === 'wander') {
+    var spots = ['mirror', 'computer', 'closet', 'cushion', 'contemplate'];
+    var spot = spots[Math.floor(rng() * spots.length)];
+    await travelPromise(spot);
+    var back = await travelPromise('home');
+    if (!back) return 'set aside mid-wander: you took the pet elsewhere';
+    roomLog('wandered over toward ' + (PLACE_LABELS[spot] || spot) + ' and back to the rug');
+    return 'wandered the room, looked in at ' + (PLACE_LABELS[spot] || spot)
+      + ', and came back to the rug (the amble itself is presentation)';
+  }
+  var arrived = await travelPromise(sel.place);
+  if (!arrived) return 'set aside: you took the pet elsewhere first';
+  visitStation(sel.place, true);
+  if (sel.place === 'cushion' || sel.place === 'contemplate') lastWanderSeal[sel.place] = Date.now();
+  if (id === 'mirror') return engineReady
+    ? 'looked in the mirror; the engine read the self-image record (its summary is in the room log above)'
+    : 'looked in the mirror, presentation only: the engine is not loaded, so no record was read';
+  if (id === 'meditate') return engineReady
+    ? 'meditated on the cushion; one act record (event 23) was sealed in the engine journal'
+    : 'sat on the cushion a while; nothing was sealed (the engine is not loaded)';
+  if (id === 'contemplate') return engineReady
+    ? 'contemplated at the desk; a proposal sits PROPOSED in the engine and the act (event 24) was sealed'
+    : 'sat at the contemplation desk; no proposal was made (the engine is not loaded)';
+  if (id === 'closet') return 'browsed the closet outfit rail (demo rail; the engine record changes only through Propose / Decide in Status)';
+  if (id === 'computer') {
+    var idx = -1;
+    for (var i = 0; i < state.shelf.length; i++) if (!state.shelf[i].read) { idx = i; break; }
+    if (idx >= 0) {
+      var item = state.shelf[idx];
+      performRead(item);
+      return 'read "' + item.title + '" together at the computer desk (page journal: reading event; no summary claimed)';
+    }
+    if (mazeState === 'waiting' || mazeState === 'finished') {
+      startMaze();
+      return 'started a fresh maze at the computer desk and set the runner going (demo; the run is journaled in the page journal)';
+    }
+    return 'checked the maze at the computer desk; a run is already ' + mazeState;
+  }
+  return 'done';
+}
+
+/* ---- The deliberate cycle itself ---- */
+var delibCycleNo = 0, lastDelibAt = 0, planInFlight = false;
+var pageStartAt = Date.now();
+async function deliberate(origin){
+  if (planInFlight) { setDelibStatus('A deliberate cycle is already running; this press was noted and set aside.'); return; }
+  if (traveling || pondering || resting) { setDelibStatus('The pet is mid-' + (traveling ? 'walk' : pondering ? 'ponder' : 'rest') + '; the cycle waits for a quieter moment.'); return; }
+  if (!ACTIVITY_REGISTRY.length) buildActivityRegistry();
+  planInFlight = true;
+  delibCycleNo += 1;
+  var seed = ((Date.now() % 2147483647) ^ Math.imul(delibCycleNo, 2654435761)) >>> 0;
+  var rng = rngFromSeed(seed);
+  var ranked = scoreActivities(rng).sort(function(a, b){ return b.total - a.total; });
+  var sel = ranked[0];
+  var plan = { n:delibCycleNo, ts:new Date(), origin:origin, seed:seed,
+    registry:ACTIVITY_REGISTRY.map(function(e){ return e.id; }),
+    scores:ranked, selected:sel.id, ponder:null, outcome:null };
+  lastPlan = plan;
+  renderPlan();
+  roomLog('deliberated (' + origin + ' · seed ' + seed + '): chose "' + sel.label
+    + '" at ' + sel.total.toFixed(1) + ': ' + sel.why);
+  setActivity('Deliberating: chose to ' + sel.label.toLowerCase());
+  /* Directed ponder: at most one per cycle (the design's cap), when the
+   * decision was close or the seeded draw calls for a pause. */
+  var margin = ranked.length > 1 ? sel.total - ranked[1].total : 99;
+  var draw = rng();
+  if (margin < 10 || draw < 0.35) {
+    plan.ponder = { mode:'directed', subject:sel.label, seed:(seed ^ 0x9E3779B9) >>> 0,
+      reason: margin < 10 ? 'the top scores were close (margin ' + margin.toFixed(1) + ')'
+                          : 'the seeded draw called for a pause first' };
+    renderPlan();
+    await ponderBeat(plan.ponder);
+  }
+  lastDoneAt[sel.id] = Date.now();
+  plan.outcome = await executeActivity(sel, rng);
+  renderPlan();
+  roomLog('deliberate outcome: ' + plan.outcome);
+  journalAppend('deliberate',
+    'Deliberate cycle #' + plan.n + ' (origin: ' + origin + '; scheduler prototype, not model inference; seed ' + seed + '). '
+    + 'Registry surveyed: ' + plan.registry.join(', ') + '. '
+    + 'Selected "' + sel.label + '" at ' + sel.total.toFixed(1)
+    + ' (mood pull ' + fmtSigned(sel.pull) + ': ' + sel.why
+    + '; recency ' + fmtSigned(sel.recency) + ': ' + sel.recText
+    + '; seeded tie-break ' + fmtSigned(sel.tie) + '). '
+    + (plan.ponder
+        ? 'Directed ponder over the selection first (presentation of the Ponder state only; seed ' + plan.ponder.seed + '; ' + plan.ponder.reason + '). '
+        : 'No ponder beat this cycle. ')
+    + 'Outcome: ' + plan.outcome);
+  lastDelibAt = Date.now();
+  planInFlight = false;
+}
+function delibTick(){
+  var auto = document.getElementById('delibAuto');
+  if (!auto || !auto.checked) return;
+  if (document.hidden || planInFlight || traveling || pondering || resting) return;
+  var now = Date.now();
+  if (now - lastInteract < 20000) return;
+  if (now - pageStartAt < 30000) return;
+  if (lastDelibAt && now - lastDelibAt < 95000) return;
+  deliberate('scheduler');
 }
 
 /* ================= Computer desk: books, articles, shelf ================= */
@@ -1060,19 +1446,22 @@ function renderShelf(){
     box.appendChild(row);
   });
 }
+/* The effects of reading a shelf item together, once the pet is at the
+ * desk. Shared by the shelf's own button and by Deliberate execution. */
+function performRead(item){
+  item.read = true;
+  renderShelf(); scheduleSave();
+  nudge({Interest: 6, Calmness: 4});
+  journalAppend('reading', 'Read together at the computer desk: "' + item.title + '"'
+    + (item.authors ? ' by ' + item.authors : '')
+    + '. Shelved and journaled only: the pet cannot summarise it until live generation lands.');
+  roomLog('read "' + item.title + '" together at the computer desk (page journal: reading event; no summary claimed)');
+}
 function readShelfItem(idx){
   var item = state.shelf[idx];
   if (!item) return;
   lastInteract = Date.now();
-  travelTo('computer', function(){
-    item.read = true;
-    renderShelf(); scheduleSave();
-    nudge({Interest: 6, Calmness: 4});
-    journalAppend('reading', 'Read together at the computer desk: "' + item.title + '"'
-      + (item.authors ? ' by ' + item.authors : '')
-      + '. Shelved and journaled only: the pet cannot summarise it until live generation lands.');
-    roomLog('read "' + item.title + '" together at the computer desk (page journal: reading event; no summary claimed)');
-  });
+  travelTo('computer', function(){ performRead(item); });
 }
 function handArticle(){
   var titleEl = document.getElementById('articleTitle');
@@ -1317,10 +1706,20 @@ function init(){
   document.getElementById('articleAddBtn').addEventListener('click', handArticle);
   document.getElementById('mazeNewBtn').addEventListener('click', startMaze);
   document.getElementById('mazePauseBtn').addEventListener('click', toggleMazePause);
+  /* Deliberate & Ponder, watch mode */
+  buildActivityRegistry();
+  document.getElementById('delibNowBtn').addEventListener('click', function(){ deliberate('visitor button'); });
+  document.getElementById('watchBtn').addEventListener('click', function(){ setWatch(true); });
+  document.getElementById('watchExit').addEventListener('click', function(){ setWatch(false); });
+  document.addEventListener('keydown', function(e){ if (e.key === 'Escape') setWatch(false); });
+  renderPlan();
+  renderPonderCard();
+  setActivity('On the rug');
   renderShelf();
   renderRoomLog();
   drawMaze();
   setInterval(wanderTick, 4000);
+  setInterval(delibTick, 5000);
   renderChat();
   renderState();
   runProbes();
