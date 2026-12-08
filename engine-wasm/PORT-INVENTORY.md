@@ -18,10 +18,17 @@ doctrine). Runtime code is pure C. No model weights live in this repo.
     `src/pchie/reflect.c` (Stage C, below). Stage A touched no other
     vendored file (outside the new module it changed only its Makefile,
     CLAIMS.md and its own test), so no other vendored source moved.
+  - bolt-pchie rest & dream work (2026-12-08) @ ecab57e, branch
+    `rest-dream-functions-2026-12-08` (based on the reflective-functions
+    branch): `include/pchie_c/dream.h` and `src/harness/dream.c`, vendored
+    byte-identical as `src/pchie/include/pchie_c/dream.h` and
+    `src/pchie/dream.c` (the dream port, below). That work likewise touched
+    no other vendored file (outside the new module: its Makefile, CLAIMS.md
+    and its own test).
 - Toolchain: LLVM 20.1.8 (official Linux-X64 tarball), `clang --target=wasm32`
   + `wasm-ld`. Build: `./build.sh` (see BUILD-REPORT.md). Smoke: `node
-  test/smoke.mjs`, self-test ALL PASS, 0 failures (83 check() calls in
-  `src/tpw_api.c`: 77 print individual PASS lines, the other 6 are the
+  test/smoke.mjs`, self-test ALL PASS, 0 failures (106 check() calls in
+  `src/tpw_api.c`: 100 print individual PASS lines, the other 6 are the
   libm spot checks, which fail the run without printing; the first build
   report's "32" understated the original battery, which counts 35).
 
@@ -168,6 +175,7 @@ Tensorpets, so there is one canonical source):
 | `src/harness/pet_seat.c`, `pet_session.c`, `pet_engine_setup.c` | KEEP | The seat/session logic; runs end-to-end in the self-test (seat, verify, journal write, journal replay-verify) |
 | `src/harness/interleave_text.c` | KEEP | `metacognate.c` calls `pchie_it_stream_free`; vendored to satisfy it |
 | `src/harness/reflect.c` + `include/pchie_c/reflect.h` (Stage A @ 9dba1de) | KEEP (vendored byte-identical) | The reflective functions: avatar record, mirror, meditate, contemplate. Depends only on already-vendored `chain`, `common`, `pillars` and `sha256`; no new platform surface (its stdio is the avatar file save/load, served by the memfs shim like the pillars). Wired in Stage C: the session-held avatar is bound to the session's journal (`g_sess.sys.journal`), meditate/contemplate run over the session's pillars and that same journal, so their act seals (events 23/24, and the avatar's 25/26) land in the session log the journal write/verify path already exports. API: `tpw_pet_avatar_propose_default/decide/decide_default/state`, `tpw_pet_mirror` (+ form/parts/garments/digest getters), `tpw_pet_meditate` (+ journal length/window/emotion getters), `tpw_pet_contemplate`, `tpw_pet_contemplate_decide` (the named bypass; upstream always refuses and the boundary passes the refusal through). Fail-closed throughout: plain -1 + `tpw_last_error`, no invented defaults |
+| `src/harness/dream.c` + `include/pchie_c/dream.h` (rest & dream work @ ecab57e) | KEEP (vendored byte-identical) | The rest & dream functions: rest, sleep, dream, wake as harness operations (Gizmo Addendum v0.3 + JD's wake-ponder amendment). Depends only on already-vendored `chain` and `common` (and `sha256` through chain.h); no stdio, no new platform surface at all. Wired like Stage C: the session-held dreamer is bound to the session's journal (`g_sess.sys.journal`), so its seals (events 27 REST, 28 SLEEP, 29 DREAM, 30 WAKE, 31 PONDER OWED) land in the same session log. The dream's episodic snapshot is built in `tpw_api.c` from the session's captured record log (`g_sess.log`: journal index + payload length per record); record contents are never read at the boundary, and an incomplete capture (the log's oom flag) refuses the dream. API: `tpw_pet_rest`, `tpw_pet_sleep` (+ `tpw_pet_sleep_id`), `tpw_pet_dream` (+ id/sleep-id/fragments/fragment/eligible/termination/generated getters), `tpw_pet_wake` (+ dreamt/ponder-owed/dream-id/sleep-id getters), `tpw_pet_dream_state`, `tpw_pet_dream_set_model`. The wake-ponder citation is reported as OWED, never as executed: ponder is not a native op yet, at either layer. Fail-closed throughout: plain -1 + `tpw_last_error` |
 | `src/harness/glimmer_process.c` | REDESIGN | fork/exec/pipe child-process engine driver (CreateProcess on Windows). A browser tab has no child processes: replaced by the in-process adapter, `src/tpw_adapter.c`, behind the same `pchie_rec_interp_ops` table |
 
 ### The adapter (`tpw_adapter.c`)

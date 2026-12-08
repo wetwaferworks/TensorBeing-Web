@@ -8,7 +8,11 @@
  * (tpw_pet_open(self_dir, persona), which loads the self's pillars from
  * the module's memory file system), and drives the Stage C reflective
  * API: avatar propose/decide/state, mirror (+ its getters), meditate
- * (+ its getters), contemplate and the contemplate_decide bypass.
+ * (+ its getters), contemplate and the contemplate_decide bypass. It
+ * also drives the rest & dream API (native dream module, ported after
+ * the reflective one): rest, sleep, dream and wake (+ their getters),
+ * with the same conventions; the wake result reports JD's wake-ponder
+ * citation as OWED, never as an executed ponder.
  *
  * Conventions, matching the C boundary exactly: every call returns a
  * plain result object; on failure the engine returns -1 and the plain
@@ -40,16 +44,22 @@ var JOURNAL_PATH = 'tensorpets-web-journal.jsonl';
 var SELF_DIR = 'tensorpets-web-self';
 var PERSONA = 'You are a small, friendly Tensor Pet. Reply in one short sentence.';
 
-/* The reflective act seals are PCHIE_REC_CUSTOM (kind 255) records whose
- * payload byte 0 is the reflect event code (reflect.h: 23 MEDITATE,
- * 24 CONTEMPLATE, 25 AVATAR_PROPOSE, 26 AVATAR_DECIDE). The engine's
- * JSONL exporter labels them "other" (its name table predates Stage C),
+/* The reflective and dream act seals are PCHIE_REC_CUSTOM (kind 255)
+ * records whose payload byte 0 is the event code (reflect.h: 23 MEDITATE,
+ * 24 CONTEMPLATE, 25 AVATAR_PROPOSE, 26 AVATAR_DECIDE; dream.h: 27 REST,
+ * 28 SLEEP, 29 DREAM, 30 WAKE, 31 PONDER_OWED). The engine's JSONL
+ * exporter labels them "other" (its name table predates both modules),
  * so the display name is decoded here from the payload itself. */
 var REFLECT_EVENT_NAMES = {
   23: 'MEDITATE (reflect act, event 23)',
   24: 'CONTEMPLATE (reflect act, event 24)',
   25: 'AVATAR_PROPOSE (reflect, event 25)',
-  26: 'AVATAR_DECIDE (reflect, event 26)'
+  26: 'AVATAR_DECIDE (reflect, event 26)',
+  27: 'REST (dream act, event 27)',
+  28: 'SLEEP (dream act, event 28)',
+  29: 'DREAM (dream metadata, event 29)',
+  30: 'WAKE (dream act, event 30)',
+  31: 'PONDER_OWED (wake-ponder citation, event 31)'
 };
 
 function createEngineBridge(opts) {
@@ -216,6 +226,91 @@ function createEngineBridge(opts) {
       return { ok: true }; /* unreachable while upstream fails closed */
     },
 
+    /* ---- rest, sleep, dream, wake ---- */
+    /* The native dream module's state machine, driven in order: rest,
+     * then sleep, then at most one dream, then wake. Every refusal comes
+     * back as the engine's plain error; nothing is retried or faked at
+     * this layer. */
+    dreamState: function () {
+      if (!ex || !sessionOpen) return -1;
+      return ex.tpw_pet_dream_state(); /* 0 AWAKE, 1 RESTING, 2 SLEEPING, -1 no session */
+    },
+    /* maxMs: the rest's recorded bound; omit or 0 for caller-managed. */
+    rest: function (maxMs) {
+      var bad = needSession('tpw_pet_rest'); if (bad) return bad;
+      if (ex.tpw_pet_rest(maxMs | 0) !== 0) return fail('tpw_pet_rest');
+      return { ok: true, state: ex.tpw_pet_dream_state() };
+    },
+    /* maxMs: the sleep's bound; the engine refuses an unbounded sleep. */
+    sleep: function (maxMs) {
+      var bad = needSession('tpw_pet_sleep'); if (bad) return bad;
+      if (ex.tpw_pet_sleep(maxMs | 0) !== 0) return fail('tpw_pet_sleep');
+      return { ok: true, sleepId: ex.tpw_pet_sleep_id(), state: ex.tpw_pet_dream_state() };
+    },
+    /* Register a seated model's identity for future dream records.
+     * digestHex: 64 hex characters (the model's 32 identity bytes). */
+    dreamSetModel: function (slot, name, digestHex) {
+      var bad = needSession('tpw_pet_dream_set_model'); if (bad) return bad;
+      if (typeof digestHex !== 'string' || !/^[0-9a-fA-F]{64}$/.test(digestHex)) {
+        return { ok: false, error: 'dreamSetModel: the digest must be 64 hex characters' };
+      }
+      var bytes = new Uint8Array(32);
+      for (var i = 0; i < 32; i++) bytes[i] = parseInt(digestHex.slice(i * 2, i * 2 + 2), 16);
+      var dp = writeBytes(bytes);
+      try {
+        var rc = withStr(name, function (np) { return ex.tpw_pet_dream_set_model(slot | 0, np, dp); });
+        if (rc !== 0) return fail('tpw_pet_dream_set_model');
+        return { ok: true, slot: slot | 0, name: name };
+      } finally { ex.tpw_free(dp); }
+    },
+    /* cfg: {mode, window, count, maxFragmentLen, alpha, seed}. mode is
+     * the native numbering (1 DREAM-01 chronological, 2 DREAM-02 random,
+     * 3 DREAM-03 random + alpha; 0 DREAM-00 refuses in the engine).
+     * alpha is the excitation coefficient (sent as thousandths); seed is
+     * a non-negative integer (the page's seeds are 32-bit; values up to
+     * 2^53 split exactly into the engine's 64-bit seed). The result's
+     * fragment list is the sealed selection itself, read back through
+     * the engine's getters: journal indices, in dream order. */
+    dream: function (cfg) {
+      var bad = needSession('tpw_pet_dream'); if (bad) return bad;
+      cfg = cfg || {};
+      var seed = cfg.seed || 0;
+      var lo = seed >>> 0;
+      var hi = Math.floor(seed / 4294967296) >>> 0;
+      var alphaMilli = Math.round((cfg.alpha || 0) * 1000);
+      if (ex.tpw_pet_dream(cfg.mode | 0, cfg.window | 0, cfg.count | 0, cfg.maxFragmentLen | 0,
+                           alphaMilli, lo, hi) !== 0) return fail('tpw_pet_dream');
+      var fragments = [];
+      var n = ex.tpw_pet_dream_fragments();
+      for (var i = 0; i < n; i++) fragments.push(ex.tpw_pet_dream_fragment(i));
+      return {
+        ok: true,
+        dreamId: ex.tpw_pet_dream_id(),
+        sleepId: ex.tpw_pet_dream_sleep_id(),
+        mode: cfg.mode | 0,
+        seed: seed,
+        eligible: ex.tpw_pet_dream_eligible(),
+        fragments: fragments,
+        generatedTokens: ex.tpw_pet_dream_generated(),
+        termination: ex.tpw_pet_dream_termination()
+      };
+    },
+    /* Wake: after a dreamt sleep the result carries ponderOwed: true
+     * and the dream's id. The citation is a debt the engine sealed at
+     * the wake; no ponder is executed by this call or claimed by it. */
+    wake: function () {
+      var bad = needSession('tpw_pet_wake'); if (bad) return bad;
+      if (ex.tpw_pet_wake() !== 0) return fail('tpw_pet_wake');
+      return {
+        ok: true,
+        sleepId: ex.tpw_pet_wake_sleep_id(),
+        dreamt: ex.tpw_pet_wake_dreamt() === 1,
+        ponderOwed: ex.tpw_pet_wake_ponder_owed() === 1,
+        dreamId: ex.tpw_pet_wake_dream_id(),
+        state: ex.tpw_pet_dream_state()
+      };
+    },
+
     /* ---- the engine session journal (NOT the page's JS journal) ---- */
     /* Writes the session journal JSONL inside the module's memory file
      * system and reads it back through tpw_memfs_size/tpw_memfs_read,
@@ -248,7 +343,8 @@ function createEngineBridge(opts) {
             var code = parseInt(e.payload_hex.slice(0, 2), 16);
             if (REFLECT_EVENT_NAMES[code]) name = REFLECT_EVENT_NAMES[code];
           }
-          entries.push({ seq: e.seq, kind: e.kind, event: name, head: e.head, what: e.what || '' });
+          entries.push({ seq: e.seq, kind: e.kind, event: name, head: e.head, what: e.what || '',
+                         payloadHex: typeof e.payload_hex === 'string' ? e.payload_hex : '' });
         } catch (err) { /* an unparseable line is dropped, never invented */ }
       });
       var verify = { liveChain: ex.tpw_pet_verify() }; /* 1 match, 0 mismatch, -1 no session */

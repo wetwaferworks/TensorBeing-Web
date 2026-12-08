@@ -1708,6 +1708,82 @@ async function initEngine(){
   }
 }
 
+/* ---- the engine's rest & dream operations, driven alongside the
+ * room's own sleep cycle ----
+ * The room's rest/sleep/dream/wake beats keep their own page-layer
+ * records (page journal + experiment log), exactly as built. When the
+ * wasm engine is loaded (engineReady), the same beats ALSO call the
+ * engine's native rest/sleep/dream/wake operations (the dream module
+ * of the C harness, ported into engine.wasm), so the engine session
+ * journal carries genuine seals, events 27-31, for the same cycle.
+ * The engine dream's snapshot is the ENGINE journal (the harness's
+ * own experiential ledger), not the page's experiment log: the two
+ * dreams are cousins, not copies, seeded from the same sleep seed,
+ * and each record says which ledger it drew from. If the engine is
+ * not loaded, the room cycle proceeds exactly as before and no engine
+ * seal exists. If an engine call is refused (its state machine is
+ * stricter than the room's beats: it rests once, sleeps only from
+ * rest), the refusal is recorded in the experiment log and never
+ * blocks the room's cycle. */
+var engineDreamState = { sleepId: null, dreamId: null };
+function engineRestCall(boundMs){
+  if (!engineReady || !window.TensorPetsEngine) return null;
+  var r = window.TensorPetsEngine.rest(boundMs || 0);
+  xlog('engine_rest', { ok: !!r.ok, error: r.ok ? null : r.error });
+  return r.ok ? r : null;
+}
+function engineSleepBegin(boundMs){
+  if (!engineReady || !window.TensorPetsEngine) return null;
+  var E = window.TensorPetsEngine;
+  var r = E.sleep(boundMs);
+  if (!r.ok && E.dreamState() === 0) { E.rest(0); r = E.sleep(boundMs); }
+  if (r.ok) engineDreamState.sleepId = r.sleepId;
+  xlog('engine_sleep', { ok: !!r.ok, engineSleepId: r.ok ? r.sleepId : null,
+    error: r.ok ? null : r.error });
+  return r.ok ? r : null;
+}
+function engineDreamCall(session, cfg){
+  if (!engineReady || !window.TensorPetsEngine) return null;
+  var modeNum = { 'DREAM-01': 1, 'DREAM-02': 2, 'DREAM-03': 3 }[cfg.mode] || 0;
+  if (!modeNum) return null; /* DREAM-00: the engine dream is not called; no dream is made */
+  var r = window.TensorPetsEngine.dream({ mode: modeNum, window: 0,
+    count: cfg.baseCount || 6, alpha: cfg.mode === 'DREAM-03' ? cfg.alpha : 0,
+    seed: session.seed });
+  if (r.ok) {
+    engineDreamState.dreamId = r.dreamId;
+    if (session.dream) session.dream.engineDreamId = 'engine-dream-' + r.dreamId;
+    xlog('engine_dream', { engineDreamId: 'engine-dream-' + r.dreamId,
+      engineSleepId: r.sleepId, pageDreamId: session.dream ? session.dream.id : null,
+      pageSleepId: session.id, mode: cfg.mode, seed: session.seed,
+      eligible: r.eligible, fragmentIndices: r.fragments,
+      generatedTokens: r.generatedTokens,
+      note: 'the engine dream drew from the ENGINE session journal (the harness ledger), seeded with the page sleep seed; the page dream drew from the experiment log. Two ledgers, two dreams, one seed.' });
+    renderEngineJournal();
+  } else {
+    xlog('engine_dream', { ok: false, pageSleepId: session.id, mode: cfg.mode,
+      error: r.error });
+  }
+  return r.ok ? r : null;
+}
+function engineWakeCall(){
+  if (!engineReady || !window.TensorPetsEngine) return null;
+  var E = window.TensorPetsEngine;
+  var st = E.dreamState();
+  if (st !== 1 && st !== 2) {
+    xlog('engine_wake', { ok: false,
+      skipped: 'the engine dreamer was not resting or sleeping (state ' + st + ')' });
+    return null;
+  }
+  var r = E.wake();
+  xlog('engine_wake', { ok: !!r.ok, engineSleepId: r.ok ? r.sleepId : null,
+    dreamt: r.ok ? r.dreamt : null, ponderOwed: r.ok ? r.ponderOwed : null,
+    engineDreamId: (r.ok && r.dreamId) ? 'engine-dream-' + r.dreamId : null,
+    error: r.ok ? null : r.error,
+    note: 'ponderOwed is a debt the engine sealed at the wake (event 31); the engine executes no ponder at this layer' });
+  if (r.ok) renderEngineJournal();
+  return r.ok ? r : null;
+}
+
 /* ================= The closet rail (demo outfits) =================
    Named outfits for browsing, applied to this page's demo face through
    the same state the customize controls use. DEMO by the house rule:
@@ -2306,6 +2382,7 @@ async function ponderBeat(p){
 async function restBeat(){
   resting = true;
   sleepState = 'resting'; renderSleepState();
+  engineRestCall(6000); /* the engine seals its REST act (event 27) alongside, when loaded */
   var pin = document.getElementById('petInRoom');
   if (pin) pin.classList.add('resting');
   petAnim = 'rest'; renderPet();
@@ -2763,6 +2840,10 @@ function runDream(session, cfg){
     + 'reproducible; associative generation awaits the model, per the Rest and Dream addendum.)');
   roomLog('the pet is dreaming (' + rec.id + ', ' + rec.mode + '): '
     + (rec.fragments.length ? rec.fragments[0].gist + ' \u2026' : 'an empty window, an empty dream'));
+  /* The engine's own dream runs alongside: same seed, its own ledger
+   * (the engine session journal). Its seal (event 29) stands in the
+   * engine journal; the experiment log records both dreams. */
+  engineDreamCall(session, cfg);
   renderDreamRecord();
   return rec;
 }
@@ -2812,6 +2893,7 @@ async function startSleep(origin, seedBasis){
     + 'waking it, and a knock at the door will not wake it either.');
   xlog('sleep', {sleepId: session.id, origin: origin, mode: cfg.mode, seed: session.seed});
   roomLog('the pet climbed into its bed and fell asleep (' + session.id + ', ' + cfg.mode + ')');
+  engineSleepBegin(SLEEP_DURATION_MS); /* the engine seals its SLEEP act (event 28) alongside, when loaded */
   var elapsed = 0, dreamShownUntil = -1;
   while (elapsed < SLEEP_DURATION_MS && !session.wakeRequested) {
     await waitMs(SLEEP_POLL_MS);
@@ -2860,6 +2942,12 @@ async function startSleep(origin, seedBasis){
   xlog('wake', {sleepId: session.id, termination: session.termination,
     wokeBy: session.wakeRequested || 'interval', dreamId: dream ? dream.id : null});
   roomLog('the pet woke up (' + session.termination + ')' + (dream ? '; it dreamed (' + dream.id + ')' : ''));
+  /* The engine's wake seals alongside (events 30, and 31 when the
+   * engine sleep dreamed), BEFORE the waking ponder below, so the
+   * engine journal's wake-ponder citation precedes any ponder seal
+   * there too. The citation is an owed record; no ponder is executed
+   * by the engine at this layer. */
+  engineWakeCall();
   /* JD's amendment (Dec 8 2026): immediately upon waking, if a dream
    * has occurred, ponder is called with the dream's output as the
    * input. This is the pet's first cognitive act on waking, and this
@@ -2951,6 +3039,7 @@ function renderDreamRecord(){
     + (r.fragments.length ? r.fragments.map(function(f){ return '[' + f.seq + '] ' + f.gist; }).join(' \u2192 ') : '(none in the window)')
     + ' \u00b7 termination: ' + r.termination
     + ' \u00b7 pondered on waking: ' + (r.ponderedOnWaking ? 'yes (the waking ponder took this dream as its input, per JD\u2019s ruling)' : 'not yet')
+    + (r.engineDreamId ? ' \u00b7 engine seal: ' + r.engineDreamId + ' sealed a DREAM record (event 29) into the engine journal, drawn from the engine\u2019s own ledger under the same seed; see the Engine Room journal' : '')
     + '. SCAFFOLD: the recombination is real and seeded; associative generation awaits the model.';
 }
 function syncDreamCfgFromControls(){

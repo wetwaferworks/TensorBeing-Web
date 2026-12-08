@@ -26,6 +26,15 @@
  *                 (metacognate) journal, in no hemisphere slot. All of these
  *                 fail closed: -1 with tpw_last_error set, no defaults
  *                 invented at the boundary.
+ *   dream       : tpw_pet_rest, tpw_pet_sleep (+ sleep id getter),
+ *                 tpw_pet_dream (+ result getters over the last dream),
+ *                 tpw_pet_wake (+ ponder-owed / dream id getters over the
+ *                 last wake), tpw_pet_dream_state, tpw_pet_dream_set_model.
+ *                 The dreamer is session-held exactly like the avatar,
+ *                 bound to the same journal; the dream's episodic snapshot
+ *                 is built from the session's captured record log (indices
+ *                 and payload lengths), never from record contents. Event
+ *                 codes 27..31 (dream.h). Same fail-closed convention.
  *   tests       : tpw_test_make_udec_pack, tpw_test_make_uniform_pack,
  *                 tpw_selftest
  *
@@ -49,6 +58,7 @@
 #include "pchie_c/pet_seat.h"
 #include "pchie_c/nq2_stream.h"
 #include "pchie_c/reflect.h"
+#include "pchie_c/dream.h"
 
 #define TPW_DEFAULT_SEAT_FAMILY 32   /* UDEC */
 #define TPW_DEFAULT_SEAT_BITS 8      /* UDEC8; UDEC12 is the step-up */
@@ -242,6 +252,11 @@ static int tpw_reflect_bind(void) {
     return 0;
 }
 
+/* The rest & dream holder is bound the same way (defined with its API,
+ * further down). */
+static int tpw_dream_bind(void);
+static void tpw_dream_reset(void);
+
 int tpw_pet_open(const char *self_dir, const char *persona) {
     if (g_pet_open) { pchie_pet_session_close(&g_sess); g_pet_open = 0; }
     memset(&g_sess, 0, sizeof g_sess);
@@ -260,6 +275,7 @@ int tpw_pet_open(const char *self_dir, const char *persona) {
     }
     g_pet_open = 1;
     if (tpw_reflect_bind() != 0) return -1;
+    if (tpw_dream_bind() != 0) return -1;
     if (self_dir && *self_dir) {
         if (!pchie_pet_session_load_self(&g_sess, self_dir, persona ? persona : "", &err)) {
             set_err(err.msg);
@@ -270,6 +286,7 @@ int tpw_pet_open(const char *self_dir, const char *persona) {
 }
 void tpw_pet_close(void) {
     tpw_reflect_reset();
+    tpw_dream_reset();
     if (g_pet_open) pchie_pet_session_close(&g_sess);
     g_pet_open = 0;
 }
@@ -442,6 +459,149 @@ int tpw_pet_contemplate_decide(void) {
     if (!pchie_contemplation_decide(&g_con, g_sess.pp, &err)) { set_err(err.msg); return -1; }
     return 0; /* unreachable while upstream fails closed */
 }
+
+/* ---------------- rest & dream API ----------------
+ * The dreamer is session-held exactly like the avatar: created on
+ * tpw_pet_open, bound to the session's journal, freed on tpw_pet_close.
+ * The episodic snapshot for a dream is built here from the session's
+ * captured record log (g_sess.log): each fragment is a journal index plus
+ * its payload length, taken from the capture the chain's own observer
+ * made. Record contents are never read by this boundary, mirroring the
+ * native design (the chain retains heads, not payloads; the capture is
+ * the harness's own record of lengths). If the capture is incomplete
+ * (its oom flag), a dream is refused rather than taken over a partial
+ * history. */
+static pchie_dreamer *g_dreamer;
+static pchie_sleep_result g_sleep_res;
+static int g_sleep_valid;
+static pchie_dream_result g_dream_res;
+static int g_dream_valid;
+static pchie_wake_result g_wake_res;
+static int g_wake_valid;
+
+static void tpw_dream_reset(void) {
+    if (g_dreamer) pchie_dreamer_free(g_dreamer);
+    g_dreamer = NULL;
+    g_sleep_valid = 0;
+    g_dream_valid = 0;
+    g_wake_valid = 0;
+}
+static int tpw_dream_bind(void) {
+    tpw_dream_reset();
+    g_dreamer = pchie_dreamer_new();
+    if (!g_dreamer) { set_err("dream: out of memory (dreamer)"); return -1; }
+    pchie_dreamer_bind_journal(g_dreamer, &g_sess.sys.journal);
+    return 0;
+}
+static int tpw_dream_ready(const char *who) {
+    if (!g_pet_open || !g_dreamer) { char b[128]; snprintf(b, sizeof b, "%s: no session", who); set_err(b); return -1; }
+    return 0;
+}
+/* The dreamer's cognitive state (PCHIE_DREAM_STATE_*), or -1 with no
+ * session. */
+int tpw_pet_dream_state(void) {
+    if (!g_pet_open || !g_dreamer) return -1;
+    return pchie_dreamer_state(g_dreamer);
+}
+/* Register a seated model's identity for future dream records (slot:
+ * 0 left, 1 right, 2 metacognate; digest: 32 identity bytes). */
+int tpw_pet_dream_set_model(int slot, const char *name, const uint8_t *digest) {
+    if (tpw_dream_ready("tpw_pet_dream_set_model") != 0) return -1;
+    if (!digest) { set_err("tpw_pet_dream_set_model: no digest"); return -1; }
+    pchie_err err; pchie_err_clear(&err);
+    if (!pchie_dreamer_set_model(g_dreamer, slot, name, digest, &err)) { set_err(err.msg); return -1; }
+    return 0;
+}
+/* rest(): AWAKE -> RESTING, sealing one event-27 act record. max_ms is
+ * the rest's recorded bound; <= 0 means caller-managed (recorded as 0). */
+int tpw_pet_rest(int max_ms) {
+    if (tpw_dream_ready("tpw_pet_rest") != 0) return -1;
+    pchie_rest_config cfg;
+    cfg.max_duration_ms = max_ms > 0 ? (uint64_t)max_ms : 0;
+    pchie_rest_result res;
+    pchie_err err; pchie_err_clear(&err);
+    if (!pchie_dreamer_rest(g_dreamer, &cfg, &res, &err)) { set_err(err.msg); return -1; }
+    return 0;
+}
+/* sleep(): RESTING -> SLEEPING, sealing one event-28 act record. The
+ * bound is required (upstream refuses an unbounded sleep). */
+int tpw_pet_sleep(int max_ms) {
+    if (tpw_dream_ready("tpw_pet_sleep") != 0) return -1;
+    pchie_sleep_config cfg;
+    cfg.max_duration_ms = max_ms > 0 ? (uint64_t)max_ms : 0;
+    pchie_err err; pchie_err_clear(&err);
+    if (!pchie_dreamer_sleep(g_dreamer, &cfg, &g_sleep_res, &err)) { set_err(err.msg); return -1; }
+    g_sleep_valid = 1;
+    return 0;
+}
+/* The current/last sleep's id, or -1 when no sleep has begun. */
+int tpw_pet_sleep_id(void) { return g_sleep_valid ? (int)g_sleep_res.sleep_id : -1; }
+/* dream(): SLEEPING only, once per sleep. mode is PCHIE_DREAM_MODE_*
+ * (0 DREAM-00 refuses upstream, 1 chronological, 2 random, 3 random +
+ * alpha); window/count/max_fragment_len <= 0 select the native defaults
+ * (whole snapshot / default count / no ceiling); alpha_milli is the
+ * excitation coefficient in thousandths; the seed is seed_lo | seed_hi<<32. */
+int tpw_pet_dream(int mode, int window, int count, int max_fragment_len, int alpha_milli,
+                  uint32_t seed_lo, uint32_t seed_hi) {
+    if (tpw_dream_ready("tpw_pet_dream") != 0) return -1;
+    if (g_sess.log.oom) { set_err("tpw_pet_dream: the session's captured journal is incomplete; refusing"); return -1; }
+    const size_t n = g_sess.log.n;
+    pchie_episodic_fragment *frags = (pchie_episodic_fragment *)malloc((n ? n : 1) * sizeof *frags);
+    if (!frags) { set_err("tpw_pet_dream: out of memory (snapshot)"); return -1; }
+    for (size_t i = 0; i < n; i++) {
+        frags[i].journal_index = (uint64_t)i;
+        frags[i].payload_len = (uint32_t)g_sess.log.v[i].len;
+    }
+    pchie_episodic_snapshot snap;
+    snap.fragments = frags;
+    snap.count = n;
+    snap.journal_length = pchie_metacognate_system_journal_length(&g_sess.sys);
+    pchie_metacognate_system_journal_head(&g_sess.sys, snap.journal_head);
+    pchie_dream_config cfg;
+    memset(&cfg, 0, sizeof cfg);
+    cfg.mode = mode;
+    cfg.window = window > 0 ? (size_t)window : 0;
+    cfg.fragment_count = count > 0 ? (size_t)count : 0;
+    cfg.max_fragment_len = max_fragment_len > 0 ? (size_t)max_fragment_len : 0;
+    cfg.alpha = alpha_milli > 0 ? (double)alpha_milli / 1000.0 : 0.0;
+    cfg.max_generated_tokens = 512;
+    cfg.max_duration_ms = 30000;
+    cfg.hemisphere_policy = PCHIE_DREAM_HEMI_BOTH;
+    const uint64_t seed = (uint64_t)seed_lo | ((uint64_t)seed_hi << 32);
+    pchie_err err; pchie_err_clear(&err);
+    const int ok = pchie_dreamer_dream(g_dreamer, &snap, &cfg, seed, &g_dream_res, &err);
+    free(frags);
+    if (!ok) { set_err(err.msg); return -1; }
+    g_dream_valid = 1;
+    return 0;
+}
+/* Getters over the last successful dream (-1 when none). */
+int tpw_pet_dream_id(void) { return g_dream_valid ? (int)g_dream_res.dream_id : -1; }
+int tpw_pet_dream_sleep_id(void) { return g_dream_valid ? (int)g_dream_res.sleep_id : -1; }
+int tpw_pet_dream_fragments(void) { return g_dream_valid ? (int)g_dream_res.n_fragments : -1; }
+int tpw_pet_dream_fragment(int i) {
+    if (!g_dream_valid || i < 0 || (size_t)i >= g_dream_res.n_fragments) return -1;
+    return (int)g_dream_res.fragment_index[i];
+}
+int tpw_pet_dream_eligible(void) { return g_dream_valid ? (int)g_dream_res.eligible : -1; }
+int tpw_pet_dream_termination(void) { return g_dream_valid ? g_dream_res.termination : -1; }
+int tpw_pet_dream_generated(void) { return g_dream_valid ? (int)g_dream_res.generated_tokens : -1; }
+/* wake(): RESTING|SLEEPING -> AWAKE, sealing one event-30 act record and,
+ * after a dreamt sleep, the event-31 wake-ponder citation (JD's
+ * amendment). The citation is a debt record: no ponder is executed at
+ * this layer, and the getters below report it as owed, never as done. */
+int tpw_pet_wake(void) {
+    if (tpw_dream_ready("tpw_pet_wake") != 0) return -1;
+    pchie_err err; pchie_err_clear(&err);
+    if (!pchie_dreamer_wake(g_dreamer, &g_wake_res, &err)) { set_err(err.msg); return -1; }
+    g_wake_valid = 1;
+    return 0;
+}
+/* Getters over the last successful wake (-1 when none). */
+int tpw_pet_wake_dreamt(void) { return g_wake_valid ? (g_wake_res.dreamt ? 1 : 0) : -1; }
+int tpw_pet_wake_ponder_owed(void) { return g_wake_valid ? (g_wake_res.ponder_owed ? 1 : 0) : -1; }
+int tpw_pet_wake_dream_id(void) { return g_wake_valid ? (int)g_wake_res.dream_id : -1; }
+int tpw_pet_wake_sleep_id(void) { return g_wake_valid ? (int)g_wake_res.sleep_id : -1; }
 
 /* ---------------- synthetic pack writers (tests + demos) ---------------- */
 /* One shared container writer for both families: the on-disk layout is the
@@ -947,6 +1107,81 @@ int tpw_selftest(void) {
         check(tpw_pet_contemplate(PCHIE_PILLAR_PREFERENCES, "x", "y", "") != 0,
               "contemplate refuses a proposal with no reasoning");
         check(tpw_pet_verify() == 1, "journal verifies after the reflective battery");
+    }
+    tpw_pet_close();
+
+    /* ---- pet session 5: the rest & dream battery ----
+     * (a) the state machine fails closed from AWAKE (dream, wake) and on
+     * repeated transitions; (b) rest/sleep seal events 27/28 and the dream
+     * seals exactly one event-29 record whose selection the getters report;
+     * (c) one dream per sleep; (d) waking from the dreamt sleep seals 30
+     * then the 31 wake-ponder citation (JD's amendment) and reports the
+     * debt as owed; (e) a dreamless wake seals 30 only; (f) DREAM-00
+     * refuses; (g) DREAM-01's selection is chronological; (h) the journal
+     * verifies throughout. */
+    check(tpw_pet_open("selftest-self5", "A small test pet.") == 0, "fifth pet session open + load_self");
+    {
+        /* The event code of the session journal's last captured record. */
+        #define TPW_LAST_CODE() \
+            ((g_sess.log.n && g_sess.log.v[g_sess.log.n - 1].len) ? (int)g_sess.log.v[g_sess.log.n - 1].payload[0] : -1)
+        check(tpw_pet_dream_state() == PCHIE_DREAM_STATE_AWAKE, "the dreamer starts AWAKE");
+        check(tpw_pet_dream(2, 0, 4, 0, 350, 42, 0) != 0 && tpw_last_error()[0],
+              "dream while awake fails closed (plain error)");
+        check(tpw_pet_wake() != 0, "wake while awake fails closed");
+        check(tpw_pet_rest(60000) == 0 && tpw_pet_dream_state() == PCHIE_DREAM_STATE_RESTING &&
+                  TPW_LAST_CODE() == PCHIE_DREAM_EV_REST,
+              "rest seals one REST act (27) and enters RESTING");
+        check(tpw_pet_rest(60000) != 0, "rest while resting fails closed");
+        check(tpw_pet_sleep(0) != 0, "sleep without a bound fails closed");
+        check(tpw_pet_sleep(480000) == 0 && tpw_pet_sleep_id() == 1 &&
+                  tpw_pet_dream_state() == PCHIE_DREAM_STATE_SLEEPING && TPW_LAST_CODE() == PCHIE_DREAM_EV_SLEEP,
+              "sleep seals one SLEEP act (28, id 1) and enters SLEEPING");
+        check(tpw_pet_sleep(480000) != 0, "sleep while sleeping fails closed");
+        size_t jlen_d0 = pchie_metacognate_system_journal_length(&g_sess.sys);
+        check(tpw_pet_dream(2, 0, 4, 0, 350, 424242, 0) == 0 && tpw_pet_dream_id() == 1 &&
+                  tpw_pet_dream_sleep_id() == 1 && tpw_pet_dream_fragments() == 4 &&
+                  tpw_pet_dream_generated() == 0 && TPW_LAST_CODE() == PCHIE_DREAM_EV_DREAM &&
+                  pchie_metacognate_system_journal_length(&g_sess.sys) == jlen_d0 + 1,
+              "the dream seals exactly one DREAM record (29): 4 fragments, 0 generated tokens");
+        {
+            int distinct = 1, inrange = 1;
+            for (int i = 0; i < tpw_pet_dream_fragments(); i++) {
+                int f = tpw_pet_dream_fragment(i);
+                if (f < 0 || (size_t)f >= jlen_d0) inrange = 0;
+                for (int j = i + 1; j < tpw_pet_dream_fragments(); j++)
+                    if (tpw_pet_dream_fragment(j) == f) distinct = 0;
+            }
+            check(inrange && distinct, "mode 2 fragments are distinct journal indices inside the journal");
+        }
+        size_t jlen_d1 = pchie_metacognate_system_journal_length(&g_sess.sys);
+        check(tpw_pet_dream(2, 0, 4, 0, 350, 777, 0) != 0 &&
+                  pchie_metacognate_system_journal_length(&g_sess.sys) == jlen_d1,
+              "a second dream in the same sleep fails closed and seals nothing");
+        check(tpw_pet_wake() == 0 && tpw_pet_wake_dreamt() == 1 && tpw_pet_wake_ponder_owed() == 1 &&
+                  tpw_pet_wake_dream_id() == 1 && tpw_pet_dream_state() == PCHIE_DREAM_STATE_AWAKE,
+              "waking from the dreamt sleep reports the wake-ponder debt (owed, not executed)");
+        check(g_sess.log.n >= 2 && g_sess.log.v[g_sess.log.n - 2].payload[0] == PCHIE_DREAM_EV_WAKE &&
+                  g_sess.log.v[g_sess.log.n - 1].payload[0] == PCHIE_DREAM_EV_PONDER_OWED,
+              "the wake seals WAKE (30) then PONDER OWED (31), in that order");
+        check(tpw_pet_verify() == 1, "journal verifies after the dream and the citation");
+        /* A dreamless sleep: WAKE only. */
+        check(tpw_pet_rest(60000) == 0 && tpw_pet_sleep(480000) == 0 && tpw_pet_sleep_id() == 2,
+              "a second sleep begins (id 2)");
+        size_t jlen_w0 = pchie_metacognate_system_journal_length(&g_sess.sys);
+        check(tpw_pet_wake() == 0 && tpw_pet_wake_dreamt() == 0 && tpw_pet_wake_ponder_owed() == 0 &&
+                  pchie_metacognate_system_journal_length(&g_sess.sys) == jlen_w0 + 1 &&
+                  TPW_LAST_CODE() == PCHIE_DREAM_EV_WAKE,
+              "waking from a dreamless sleep seals WAKE (30) only: no citation");
+        /* DREAM-00 refuses; DREAM-01 replays chronologically. */
+        check(tpw_pet_rest(60000) == 0 && tpw_pet_sleep(480000) == 0, "a third sleep begins");
+        check(tpw_pet_dream(0, 0, 4, 0, 350, 42, 0) != 0, "DREAM-00 makes no dream (refused at the boundary)");
+        check(tpw_pet_dream(1, 0, 3, 0, 0, 1, 0) == 0 && tpw_pet_dream_fragments() == 3 &&
+                  tpw_pet_dream_fragment(0) < tpw_pet_dream_fragment(1) &&
+                  tpw_pet_dream_fragment(1) < tpw_pet_dream_fragment(2),
+              "DREAM-01 replays the most recent fragments chronologically");
+        check(tpw_pet_wake() == 0 && tpw_pet_wake_ponder_owed() == 1, "the chronological dream's wake owes its ponder");
+        check(tpw_pet_verify() == 1, "journal verifies after the rest & dream battery");
+        #undef TPW_LAST_CODE
     }
     tpw_pet_close();
 
