@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tensor Pets — Web Edition</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="wrap">
+
+  <header class="top">
+    <div>
+      <h1 class="display"><span class="cream">Tensor</span> <span class="violet">pets</span></h1>
+      <div class="sub">the web edition · a pet with real weights for hemispheres, and a journal that proves it</div>
+    </div>
+    <div class="who">
+      <div class="pname display" id="headName">Glimmo</div>
+      <div class="pmood">mood: <b id="headMood">Calm</b></div>
+    </div>
+  </header>
+
+  <section class="about">
+    <h2 class="display">About this site, honestly</h2>
+    <p><b>What this is:</b> the browser edition of Tensor Pets. The pet below, its 34-emotion
+    panel, its pillars and its SHA-256 hash-chain journal are real in this page, carried over
+    from the Tensor Pets prototype. The journal at the bottom is the genuine article: every
+    entry is chained to the last, and the Verify button recomputes the whole chain here.</p>
+    <p><b>What is not here yet:</b> the wiring. The NTSE engine compiled to WebAssembly,
+    the WebGPU compute layer and the shard loader are separate workstreams: all three are
+    built and tested in their own directories in this repository, and the engine there
+    already seats a UDEC8 pack through the PCHIE harness's own verified route. They are
+    not yet wired into this page, so their panels below are labelled
+    <span class="badge scaffold">scaffold</span> and show integration points only; token
+    generation (the transformer forward) is the engine's next milestone even in its own
+    directory. Nothing on this page pretends a model ran when one did not:
+    chat replies are scripted and labelled scripted, and the converter demo below runs on
+    synthetic tensors and says so at every step.</p>
+    <p><b>Weights policy:</b> no weights are hosted here and none are uploaded anywhere.
+    For now, weights live on your own machine. Hosted weights for a first visit are a
+    <span class="badge reserved">reserved</span> option, not the current design. The full
+    design is in <span class="mono">CONVERTER-DESIGN.md</span> in this folder.</p>
+  </section>
+
+  <div class="grid">
+
+    <!-- Panel: Your Tensor Pet -->
+    <section class="panel" aria-labelledby="h-pet">
+      <h2 class="display" id="h-pet">Your Tensor Pet</h2>
+      <div class="stage" id="petStage" title="Click to bounce"></div>
+      <div class="petname-display display" id="petNameDisplay">Glimmo</div>
+      <div class="feeling-line" id="petFeeling">feeling calm most of all</div>
+
+      <label class="flabel" for="nameInput">Pet name</label>
+      <input type="text" id="nameInput" maxlength="24" value="Glimmo">
+
+      <label class="flabel">Body color</label>
+      <div class="swatches" id="swatches"></div>
+
+      <div class="row2">
+        <div>
+          <label class="flabel" for="shapeSel">Shape</label>
+          <select id="shapeSel">
+            <option value="orb">Orb</option>
+            <option value="blob">Blob</option>
+            <option value="imp">Imp</option>
+          </select>
+        </div>
+        <div>
+          <label class="flabel" for="accSel">Accessory</label>
+          <select id="accSel">
+            <option value="none">None</option>
+            <option value="cape">Cape</option>
+            <option value="santa">Santa hat</option>
+            <option value="leaf">Leaf sprout</option>
+            <option value="star">Star buddy</option>
+          </select>
+        </div>
+      </div>
+      <p class="dim small" style="margin-top:14px">The pet's face is the prototype's, kept.
+      When the wasm engine is wired into this page, this same face is driven by the live session
+      (<span class="mono">pchie_pet_session</span>) instead of the demo state below.</p>
+    </section>
+
+    <!-- Panel: Chat -->
+    <section class="panel" aria-labelledby="h-chat">
+      <h2 class="display" id="h-chat">Chat <span class="badge demo">scripted</span></h2>
+      <div class="chatbox">
+        <div class="chatlog" id="chatLog" aria-live="polite"></div>
+        <div class="statusbar" id="chatStatus">STATUS: warming up</div>
+      </div>
+      <form class="chatform" id="chatForm">
+        <label class="sr-only" for="chatInput">Message your pet</label>
+        <input type="text" id="chatInput" maxlength="240" placeholder="Message Glimmo..." autocomplete="off">
+        <button class="btn" type="submit">Send</button>
+      </form>
+      <div class="chips">
+        <button class="chip" type="button" id="feedBtn">Feed a tensor snack</button>
+        <button class="chip" type="button" id="feelBtn">How do you feel?</button>
+      </div>
+      <p class="dim small" style="margin-top:12px">Replies are scripted and state-aware,
+      exactly as labelled, until the engine workstream lands a live seat in this page.
+      The native tools already produce real replies off real weights; the browser seat is
+      the port, not a new invention.</p>
+    </section>
+
+    <!-- Panel: State -->
+    <section class="panel" aria-labelledby="h-state">
+      <h2 class="display" id="h-state">State</h2>
+      <div class="moodcard">
+        <div class="mrow"><span class="mlabel">MOOD</span><span class="mword display" id="moodWord">Calm</span></div>
+        <div class="valence" id="valenceBar" role="img" aria-label="Valence meter">
+          <div class="knob" id="valenceKnob" style="left:50%"></div>
+        </div>
+        <div class="vlabels"><span>low</span><span>valence</span><span>bright</span></div>
+        <p class="small" id="topFeelings" style="margin:10px 0 0"></p>
+      </div>
+      <div class="emolist" id="emoList"></div>
+      <h3 class="display">Pillars</h3>
+      <div id="pillarList"></div>
+      <p class="dim xs" style="margin-top:10px">In the live harness these are the five
+      PCHIE pillars (Personality, Preferences, Memory, Mood, Emotion), sealed into the
+      journal. Here they are shown in the prototype's four-line summary form.</p>
+    </section>
+
+    <!-- Panel: Engine Room (integration points for workstreams 1-3) -->
+    <section class="panel" aria-labelledby="h-engine">
+      <h2 class="display" id="h-engine">Engine Room</h2>
+      <p class="dim small">Where the other three workstreams plug into this page. Each row
+      names its integration point in the code, so the crews can wire in without touching
+      the pet's face.</p>
+
+      <div class="engrow">
+        <div>
+          <div class="etitle">NTSE engine, WebAssembly</div>
+          <div class="edesc">Workstream 1. The pure-C live engine and PCHIE pet layer,
+          compiled with stock clang for wasm32 (no Emscripten). Mount point:
+          <span class="mono">#wasmMount</span> · JS bridge: <span class="mono">window.TensorPetsEngine</span>.</div>
+          <div class="probe" id="probeWasm">probe: not run yet</div>
+        </div>
+        <div class="ebadge"><span class="badge scaffold">scaffold</span></div>
+      </div>
+      <div id="wasmMount" hidden></div>
+
+      <div class="engrow">
+        <div>
+          <div class="etitle">WebGPU compute</div>
+          <div class="edesc">Workstream 2. WGSL kernels for the DTC lanes and the converter's
+          quantize pass; weights held in GPU buffers, outside wasm linear memory.
+          Bridge: <span class="mono">window.TensorPetsGPU</span>.</div>
+          <div class="probe" id="probeGpu">probe: not run yet</div>
+        </div>
+        <div class="ebadge"><span class="badge scaffold">scaffold</span></div>
+      </div>
+
+      <div class="engrow">
+        <div>
+          <div class="etitle">Shard loader</div>
+          <div class="edesc">Workstream 3. Streams <span class="mono">.nq2</span> shards from
+          your local storage (Cache API / OPFS), verifying each shard's SHA-256 against the
+          manifest before a single byte reaches the engine.
+          Bridge: <span class="mono">window.TensorPetsShards</span>.</div>
+          <div class="probe" id="probeStorage">probe: not run yet</div>
+        </div>
+        <div class="ebadge"><span class="badge scaffold">scaffold</span></div>
+      </div>
+
+      <div class="engrow">
+        <div>
+          <div class="etitle">Hosted weights</div>
+          <div class="edesc">A small hosted pack so a first-time visitor with nothing on
+          disk could meet a pet immediately. Not built, not offered: the option is
+          reserved for a later ruling.</div>
+        </div>
+        <div class="ebadge"><span class="badge reserved">reserved</span></div>
+      </div>
+    </section>
+
+    <!-- Panel: Pack Converter (workstream 4 demo) -->
+    <section class="panel" aria-labelledby="h-conv" style="grid-column:1/-1">
+      <h2 class="display" id="h-conv">Pack Converter <span class="badge demo">demo</span></h2>
+      <p class="dim small">The flow JD asked for, clickable end to end: pick a model on
+      <b>your</b> machine, convert it to an NTSE <span class="mono">.nq2</span> pack, seat it
+      as the pet's left or right hemisphere, breed the two hemispheres into a recombinant
+      child pack, and download the weights back. Nothing is uploaded; there is no server.</p>
+      <p class="dim small"><b>Honesty label:</b> real conversion of arbitrary checkpoints in
+      the browser is designed (see <span class="mono">CONVERTER-DESIGN.md</span>) but not yet
+      landed. This demo runs the <i>genuine</i> .nq2 writer, quantization recipes and
+      generation-hash code, in JavaScript, on <b>synthetic tensors</b> seeded from your
+      file's name and size, so every file shape in the flow (pack, seat file, child pack)
+      is a real artifact you can inspect, while no claim is made that your model's weights
+      were converted. A picked file is read only for its name, size and magic bytes.</p>
+
+      <div class="convstep">
+        <div class="stitle"><span class="snum">1</span> Pick a model file (stays on your machine)</div>
+        <p>Accepted by the design: <span class="mono">.safetensors</span>,
+        <span class="mono">.gguf</span>, or an existing <span class="mono">.nq2</span> pack.</p>
+        <input type="file" id="convFile" accept=".safetensors,.gguf,.nq2">
+        <div class="probe" id="convFileInfo">no file picked yet</div>
+      </div>
+
+      <div class="convstep">
+        <div class="stitle"><span class="snum">2</span> Convert to an .nq2 pack</div>
+        <div class="row2">
+          <div>
+            <label class="flabel" for="convFormat">Pack format</label>
+            <select id="convFormat">
+              <option value="UDEC8" selected>UDEC8 · decimal, exact tenths (default)</option>
+              <option value="UDEC12">UDEC12 · decimal, exact hundredths</option>
+              <option value="UDEC16">UDEC16 · decimal, ±99.99 in exact hundredths</option>
+              <option value="U8">U8 · uniform, 8-bit</option>
+              <option value="U6">U6 · uniform, 6-bit</option>
+              <option value="U4">U4 · uniform, 4-bit</option>
+            </select>
+            <p style="margin:8px 0 0">Why decimal first: the UDEC family is the converter's
+            preferred path (JD's ruling). Measured, not marketing: in the NTSE UDEC battery
+            (Dec 7 2026, real bf16 weights, group-128 scales), UDEC16 stored with about
+            10x less error than bf16's own rounding adds, and UDEC12 sat at that same
+            floor. The uniform ladder stays available below as the secondary path.</p>
+          </div>
+          <div>
+            <label class="flabel" for="convSeat">Seat as hemisphere</label>
+            <select id="convSeat">
+              <option value="both" selected>Both hemispheres (the default pass)</option>
+              <option value="left">Left only</option>
+              <option value="right">Right only</option>
+            </select>
+            <p style="margin:8px 0 0">The settled default pass (JD's ruling): convert once
+            at UDEC8 and seat <b>both</b> hemispheres with it, the same way the native
+            <span class="mono">pchie_pet</span> seats one pack in the left seat, the right
+            seat and the metacognate seat. Convert a second model later to give the two
+            hemispheres different parents.</p>
+          </div>
+        </div>
+        <p>One rule to know: the native prototype's live-seat page enforces a U8-only
+        seat rule (JD, Dec 6 2026), so a seat file written from a UDEC pack will be
+        refused by that older page. The web edition's own engine follows this converter:
+        its default family is decimal (JD's ruling, Dec 8 2026). The seat file always
+        records the pack's true family and width; nothing is relabelled to sneak past a
+        check. The design doc works through the seating policy in full.</p>
+        <button class="btn" type="button" id="convRun">Convert (demo, synthetic tensors)</button>
+        <div class="dlrow">
+          <button class="btn ghost" type="button" id="dlPack" disabled>Download pack (.nq2)</button>
+          <button class="btn ghost" type="button" id="dlSeat" disabled>Download seat.json</button>
+        </div>
+      </div>
+
+      <div class="convstep">
+        <div class="stitle"><span class="snum">3</span> The hemispheres</div>
+        <div class="seatgrid">
+          <div class="seatcard" id="seatLeftCard">
+            <div class="stitle2">Left hemisphere</div>
+            <div class="sempty">empty seat</div>
+          </div>
+          <div class="seatcard" id="seatRightCard">
+            <div class="stitle2">Right hemisphere</div>
+            <div class="sempty">empty seat</div>
+          </div>
+        </div>
+        <p>Seating follows the PCHIE contract: one pack may sit in the left seat, the right
+        seat and the metacognate seat, its file hash is sealed into the journal
+        (<span class="mono">feed_tensor</span>), and both interpreters bind it. The demo
+        seat file below carries the same fields the native <span class="mono">pchie_pet</span>
+        writes, marked as a demo artifact.</p>
+      </div>
+
+      <div class="convstep">
+        <div class="stitle"><span class="snum">4</span> Breed the recombinant child</div>
+        <p>With both hemispheres seated, breed them: decode both parents, recombine,
+        requantize, and give the child its own generation ID, recomputed from its bytes
+        (the birthmark check, run here in the page). The child downloads to your machine;
+        it is yours.</p>
+        <label class="flabel" for="breedFormat">Recombinant output format</label>
+        <select id="breedFormat">
+          <option value="UDEC8" selected>UDEC8 · the settled default (UDEC8 in, UDEC8 out)</option>
+          <option value="UDEC12">UDEC12 · the preferred step-up</option>
+          <option value="UDEC16">UDEC16 · the widest decimal</option>
+        </select>
+        <p>Why UDEC8 in, UDEC8 out (JD's ruling, in plain words): UDEC8 is fairly precise,
+        and the goal is a generally intelligent result that loses no fidelity, with lofty
+        performance goals. UDEC12 is the preferred output when you want the step up in
+        precision for the child; UDEC16 stays on the table.</p>
+        <button class="btn warm" type="button" id="breedRun" disabled>Breed the hemispheres (demo)</button>
+        <div class="dlrow">
+          <button class="btn ghost" type="button" id="dlChild" disabled>Download child pack (.nq2)</button>
+        </div>
+      </div>
+
+      <h3 class="display">Conversion log</h3>
+      <div class="convlog" id="convLog" aria-live="polite">Converter idle. Pick a file, or just press Convert to run the demo on a synthetic seed.</div>
+    </section>
+
+    <!-- Panel: Journal -->
+    <section class="panel" aria-labelledby="h-journal" style="grid-column:1/-1">
+      <h2 class="display" id="h-journal">Journal <span class="badge real">real</span></h2>
+      <div class="jcontrols">
+        <button class="btn" type="button" id="verifyBtn">Verify chain</button>
+        <span class="jresult" id="verifyResult"></span>
+        <span class="dim small" id="journalCount"></span>
+      </div>
+      <div class="jlist" id="journalList"></div>
+    </section>
+
+  </div>
+
+  <footer>
+    Tensorpets-Web · Wet Wafer Works · MIT<br>
+    Engine: NTSE (.nq2 packs) · Harness: Bolt PCHIE · The pet's journal is SHA-256 chained; verify it above.
+  </footer>
+</div>
+<script src="converter.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
