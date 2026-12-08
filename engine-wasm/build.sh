@@ -50,7 +50,7 @@ compile shim/tpw_rt.c
 compile_libm shim/tpw_libm.c
 
 # vendored sources (byte-identical copies; see PORT-INVENTORY.md)
-for f in sha256 common chain pillars metacognate nq2_stream pet_seat pet_session pet_engine_setup interleave_text; do
+for f in sha256 common chain pillars metacognate nq2_stream pet_seat pet_session pet_engine_setup interleave_text reflect; do
     compile "src/pchie/$f.c"
 done
 
@@ -63,6 +63,10 @@ tpw_udec_open tpw_udec_close tpw_udec_bits tpw_udec_tensors tpw_udec_gen tpw_ude
 tpw_udec_load_tensor tpw_udec_decode_row tpw_udec_dtc_apply
 tpw_upack_open tpw_upack_close tpw_upack_deep_check tpw_upack_load_tensor tpw_upack_decode_row tpw_u8dtc_dot_all
 tpw_pet_open tpw_pet_close tpw_pet_seat tpw_pet_seat_udec tpw_pet_verify tpw_pet_journal_write tpw_pet_journal_verify
+tpw_pet_avatar_propose_default tpw_pet_avatar_decide tpw_pet_avatar_decide_default tpw_pet_avatar_state
+tpw_pet_mirror tpw_pet_mirror_form tpw_pet_mirror_parts tpw_pet_mirror_garments tpw_pet_mirror_digest
+tpw_pet_meditate tpw_pet_meditate_journal_length tpw_pet_meditate_journal_window tpw_pet_meditate_emotion
+tpw_pet_contemplate tpw_pet_contemplate_decide
 tpw_test_make_udec_pack tpw_test_make_uniform_pack tpw_selftest
 exp log sin cos tanh pow atan2 sqrt floor"
 EXARGS=""
