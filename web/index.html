@@ -28,8 +28,8 @@
     right, each scrolling on its own (on narrow screens they stack below the room,
     behind their tabs). Click the furniture to send the pet there: the
     <b>closet</b>, the <b>mirror</b>, the <b>meditation cushion</b>, the
-    <b>contemplation desk</b>, the <b>computer desk</b>, and the <b>cat's
-    corner</b>: her bed, her feeding bowl and her litter box. Below the room sit the chat,
+    <b>contemplation desk</b>, the <b>computer desk</b>, the pet's <b>own bed</b>,
+    and the <b>cat's corner</b>: her bed, her feeding bowl and her litter box. Below the room sit the chat,
     the Reflect panel, the Engine Room, the computer desk's working surface, the pack
     converter and the journals, all still reachable.</p>
     <p><b>What is wired now:</b> the NTSE/PCHIE engine compiled to WebAssembly
@@ -65,6 +65,30 @@
     generate, one feedback round through both hemispheres, evaluate, then the ledger.
     The <b>Watch mode</b> button by the room turns the page into a clean stage with a
     caption bar, for observing or streaming the pet's afternoon.</p>
+    <p><b>Rest, sleep, and dreams:</b> the pet has a bed of its own, and rest and
+    sleep stand in its Deliberate registry beside everything else it might do, their
+    pull rising the longer it has been since it last rested. Sleeping is a bounded
+    state of its own, distinct from resting: ordinary activity selection suspends,
+    the cat lives her life around the sleeper, and a knock at the door does not wake
+    it. During a sleep, one bounded dream cycle may run, built on the room slice of
+    Gizmo's Rest and Dream architecture. The dream takes a read-only snapshot of the
+    experiment log, draws fragments of the pet's recent experiences (its activities,
+    JD's visits, the cat's interruptions, its reading, its ponders, its recorded
+    emotional transitions) by a seeded and reproducible selection, and recombines
+    them into a sequence that is recorded as its own class of entry. The page keeps
+    three classifications distinct everywhere: an <b>Experience</b> is an event that
+    actually happened, a <b>Ponder</b> is generated material from the waking state,
+    and a <b>Dream</b> is generated material from sleep. Dream material is never
+    represented as factual history, is never written into memory, and can never
+    become an action. On waking, by JD's ruling, if a dream has occurred the pet's
+    first act is a directed ponder with the dream as its input, and the ponder cites
+    the dream's id, so the chain keeps its provenance at every link. What is real
+    here is the recombination: seeded, recorded, and replayable from its record.
+    The Stochastic Tensor Excitation of the model's own activations, and any
+    associative generation from it, await the engine, so the dream carries the
+    <span class="badge scaffold">scaffold</span> badge and claims no generated text.
+    None of this touches Project Mjolnir: no weights move and nothing is learned
+    from a dream.</p>
     <p><b>Stepping into the room:</b> JD does not have to be the voice in the sky.
     The room has a front door, and to visit he knocks on it. The knock is an event
     the pet can perceive, and what happens next is the pet's choice: "Answer the
@@ -447,6 +471,19 @@
           <text class="stationlabel" x="519" y="388">Contemplate</text>
         </g>
 
+        <!-- STATION: the pet's own bed (rest, sleep, and perhaps a dream) -->
+        <g class="station" data-station="petbed" tabindex="0" role="button"
+           aria-label="The pet's own bed: send the pet to its bed, where it may sleep and dream">
+          <rect class="station-glow" x="486" y="188" width="128" height="96" rx="10"/>
+          <ellipse cx="550" cy="262" rx="56" ry="9" fill="#000" opacity="0.2"/>
+          <rect x="494" y="196" width="14" height="58" rx="5" fill="#5A3A22"/>
+          <rect x="496" y="216" width="112" height="38" rx="9" fill="#3D2A63"/>
+          <rect x="500" y="220" width="34" height="20" rx="7" fill="#FFF4E0"/>
+          <path d="M538 222 h66 a6 6 0 0 1 6 6 v14 a10 10 0 0 1 -10 10 h-62 z" fill="#7A4FD0"/>
+          <path d="M538 222 h66 a6 6 0 0 1 6 6 v6 h-72 z" fill="#8F63E0" opacity="0.8"/>
+          <text class="stationlabel" x="550" y="278">Pet's bed</text>
+        </g>
+
         <!-- STATION: the cat's bed corner (her home base) -->
         <g class="station" data-station="catbed" tabindex="0" role="button"
            aria-label="The cat's bed corner: send the pet to play with the cat">
@@ -507,6 +544,8 @@
 
       <div class="petinroom" id="petInRoom">
         <div class="petcaption" id="petCaption" hidden></div>
+        <div class="sleepz" id="sleepZ" hidden>Z z z</div>
+        <div class="dreamfrag" id="dreamFrag" hidden></div>
         <div class="stage" id="petStage" title="Click to bounce"></div>
       </div>
 
@@ -759,8 +798,8 @@
       <p class="dim small">This panel is the room-facing prototype of PCHIE's
       <b>deliberate()</b> (Gizmo's Deliberate addendum, Dec 8 2026). On a gentle cadence,
       and whenever you press the button, the pet surveys the activities registered in
-      its room (the stations above, the cat's corner among them, plus wandering and
-      resting; while a knock is pending at the front door, "Answer the door" joins
+      its room (the stations above, the cat's corner among them, plus wandering,
+      resting, and sleeping in its own bed; while a knock is pending at the front door, "Answer the door" joins
       the list, and while JD is in the room, so does "Spend a moment with JD"; the
       registry is read from the room itself, not from a prompt), scores
       every one, picks the highest, may pause to ponder the choice, then walks over
@@ -808,6 +847,62 @@
       ponder (mid-wander, no subject at all). The card below records the most recent
       beat and its seed.</p>
       <div id="ponderDetail" class="engresult">No ponder beat yet this visit.</div>
+
+      <h3 class="display">Rest, Sleep &amp; Dream <span class="badge scaffold">dream: scaffold</span></h3>
+      <p class="dim small">From Gizmo's Native Rest &amp; Dream Architecture (addendum v0.3,
+      Dec 8 2026), the room slice. The pet has a <b>bed of its own</b> in the room, and
+      <b>rest</b> and <b>sleep</b> stand in its Deliberate registry as scored activities:
+      their pull rises the longer it has been since the pet last rested, and the pet can
+      choose them on its own. Resting is a short spell on the rug; sleeping is one bounded
+      interval in the bed, during which ordinary activity selection suspends, the cat lives
+      her life around the sleeper (her visits are recorded as events that did not wake it),
+      and a knock at the door does not wake it. The only ways a sleep ends are its own
+      bound and the Wake control below, a sky instrument journaled with origin
+      <span class="mono">visitor</span>.</p>
+      <p class="dim small"><b>The dream:</b> during a sleep, at most <b>one</b> bounded dream
+      cycle runs. It takes a read-only snapshot of the experiment log (this room's
+      experiential ledger; the log is read, never changed), draws fragments from a
+      configurable lookback window by a seeded, reproducible selection, recombines them
+      into a sequence, and records the result as a <b>Dream</b>-classified entry in both
+      journals. The classifications are kept distinct everywhere: an <b>Experience</b> is an
+      event that actually happened; a <b>Ponder</b> is generated material from the waking
+      state; a <b>Dream</b> is generated material from sleep. A dream is never written into
+      factual memory and can never become an action: no path runs from a dream record to
+      any activity. And by JD's ruling, the one bridge stands on the waking side:
+      <b>immediately upon waking, if a dream has occurred, the pet's first act is a directed
+      ponder with the dream as its input</b>, citing the dream's id, before ordinary
+      deliberation resumes. What that ponder then informs follows Ponder's own rules. If no
+      dream occurred, waking proceeds exactly as before.</p>
+      <p class="dim small"><b>Modes</b> (the addendum's experimental controls):
+      <b>DREAM-00</b> rests with no dream inference; <b>DREAM-01</b> replays the window's
+      fragments chronologically; <b>DREAM-02</b> replays a seeded random selection;
+      <b>DREAM-03</b>, the primary target, adds the excitation coefficient
+      <b>&alpha;</b>, which at this layer shapes how many fragments surface and how the
+      selection is jittered, deterministically from the seed. The Stochastic Tensor
+      Excitation of the model's own activations, and any associative generation from it,
+      await the engine's generation milestone: the badge says scaffold because the
+      recombination here is real and seeded, and the generation is not claimed.</p>
+      <div class="dlrow" style="align-items:center">
+        <span class="small" id="sleepStateLine">Pet state: Awake</span>
+        <button class="btn ghost" type="button" id="wakePetBtn" disabled>Wake the pet</button>
+      </div>
+      <div class="dlrow" style="align-items:center">
+        <label class="small" for="dreamModeSel">Dream mode
+          <select id="dreamModeSel">
+            <option value="DREAM-00">DREAM-00: rest, no dream</option>
+            <option value="DREAM-01">DREAM-01: chronological replay</option>
+            <option value="DREAM-02">DREAM-02: randomized replay</option>
+            <option value="DREAM-03" selected>DREAM-03: randomized + excitation &alpha;</option>
+          </select>
+        </label>
+        <label class="small" for="dreamAlpha">Excitation &alpha;
+          <input type="number" id="dreamAlpha" min="0" max="1" step="0.05" value="0.35" style="width:70px">
+        </label>
+        <label class="small" for="dreamWindow">Lookback window (log events)
+          <input type="number" id="dreamWindow" min="10" max="500" step="10" value="150" style="width:80px">
+        </label>
+      </div>
+      <div id="dreamRecord" class="engresult">No dream recorded yet.</div>
 
       <h3 class="display">Experiment event log <span class="badge demo">research data</span></h3>
       <p class="dim small">Tensor Pets is a research experiment: whether the PCHIE

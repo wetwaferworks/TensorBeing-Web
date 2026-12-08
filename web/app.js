@@ -76,7 +76,13 @@ function defaultState(){
     chatCount:0,
     shelf:[],
     cat:defaultCat(),
-    xlog:[]
+    xlog:[],
+    /* Rest & Dream configuration and counters (see the Rest, Sleep &
+     * Dream section below). Ids stay unique across visits because the
+     * counters persist with the rest of the page state. */
+    dreamCfg:{mode:'DREAM-03', alpha:0.35, window:150},
+    sleepCount:0,
+    dreamCount:0
   };
 }
 var state = defaultState();
@@ -902,6 +908,7 @@ var ANCHORS = {
   catbowl:    {x:75,   y:88},
   catlitter:  {x:16,   y:89},
   cattoys:    {x:64,   y:87},
+  petbed:     {x:85,   y:48},
   /* The front door (where the pet goes to answer a knock) and the
    * spot beside JD while he is in the room. ANCHORS.jd is recomputed
    * from his live position each time the pet goes to him. */
@@ -920,7 +927,8 @@ var PLACE_LABELS = {
   computer:'the computer desk', cushion:'the meditation cushion',
   contemplate:'the contemplation desk', catbed:'the cat\u2019s bed corner',
   catbowl:'the cat\u2019s feeding bowl', catlitter:'the litter box',
-  cattoys:'the toy box', door:'the front door', jd:'JD'
+  cattoys:'the toy box', door:'the front door', jd:'JD',
+  petbed:'the pet\u2019s own bed'
 };
 function travelTo(place, done){
   var pet = document.getElementById('petInRoom');
@@ -960,6 +968,17 @@ function wirePop(id, tabId){
  * or a deliberate cycle), keeping the ledger's provenance distinction. */
 function visitStation(place, viaWander, origin){
   xlog('station_visit', {place: place, via: viaWander ? 'wander' : 'direct'});
+  if (place === 'petbed') {
+    /* Sent to its own bed by a click: the visitor put the pet to bed,
+     * which is a sky act (origin: visitor), journaled as such. The
+     * pet's own road to the same bed is the sleep activity in its
+     * Deliberate registry. */
+    setActivity('Going to bed');
+    if (sleepSession) { roomLog('the pet is already in its bed, asleep'); return; }
+    roomLog('a visitor sent the pet to its bed (origin: visitor); it settles in to sleep');
+    startSleep('visitor');
+    return;
+  }
   if (place === 'catbowl') {
     setActivity('Feeding the cat');
     roomLog(catCare('feed', origin || 'pet-visitor'));
@@ -1019,6 +1038,12 @@ function visitStation(place, viaWander, origin){
 }
 function goToStation(place, viaWander){
   lastInteract = Date.now();
+  if ((sleepState === 'sleeping' || sleepState === 'dreaming') && place !== 'petbed') {
+    /* A sleeping pet is not dragged around the room by the sky. The
+     * Wake control in the Deliberate panel is the way to rouse it. */
+    roomLog('the pet is asleep in its bed; a click does not drag it around the room. The Wake the pet control in the Deliberate panel will rouse it.');
+    return;
+  }
   travelTo(place, function(){ visitStation(place, viaWander); });
 }
 
@@ -1126,9 +1151,20 @@ var ACTIVITY_DEFS = {
   wander: { label:'Wander the room', terms:function(){ return [
     {v:(emo('Excitement') - 80) * 0.20, t:'Excitement is at ' + emo('Excitement')},
     {v:(emo('Boredom') - 55) * 0.15, t:'Boredom is at ' + emo('Boredom')} ]; } },
-  rest: { label:'Rest on the rug', terms:function(){ return [
+  rest: { label:'Rest on the rug', terms:function(){ var hrs = hoursSinceRest(); return [
     {v:(145 - emo('Calmness')) * 0.30, t:'Calmness is at ' + emo('Calmness')},
-    {v:(emo('Boredom') - 60) * 0.10, t:'Boredom is at ' + emo('Boredom')} ]; } },
+    {v:(emo('Boredom') - 60) * 0.10, t:'Boredom is at ' + emo('Boredom')},
+    {v:Math.min(12, hrs * 1.5), t: hrs < 1 ? 'it rested not long ago'
+      : 'about ' + Math.round(hrs) + ' hour(s) since it last rested'} ]; } },
+  /* Sleep, in its own bed (the petbed station): a longer, bounded
+   * interval than a rug rest, and the only state in which a dream
+   * cycle may run. Its pull rises with time since the last rest, like
+   * rest's, only more so: sleep is the deeper need. See the Rest,
+   * Sleep & Dream section below for the machinery. */
+  sleep: { label:'Sleep in its bed', terms:function(){ var hrs = hoursSinceRest(); return [
+    {v:(122 - emo('Calmness')) * 0.15, t:'Calmness is at ' + emo('Calmness')},
+    {v:Math.min(30, hrs * 3), t: hrs < 1 ? 'it rested not long ago, so deep sleep pulls gently'
+      : 'about ' + Math.round(hrs) + ' hour(s) since it last rested; sleep is due'} ]; } },
   /* The cat's care, scored from her actual scripted state (see the cat
    * section below). Rationales in plain words, as the spec requires. */
   catfeed: { label:'Feed the cat', terms:function(){ var c = state.cat; var h = Math.round(c.hunger); return [
@@ -1180,7 +1216,7 @@ var ACTIVITY_DEFS = {
 };
 var STATION_ACTIVITY = {
   mirror:'mirror', cushion:'meditate', contemplate:'contemplate',
-  computer:'computer', closet:'closet',
+  computer:'computer', closet:'closet', petbed:'sleep',
   catbowl:'catfeed', catlitter:'catscoop', cattoys:'catplay'
   /* catbed is deliberately unmapped: it is a clickable station (a
    * social visit), not a Deliberate registry activity of its own. */
@@ -1321,6 +1357,7 @@ function renderPonderCard(){
   el.textContent = (lastPonder.mode === 'directed' ? 'Directed ponder' : 'Unconditioned ponder')
     + ' · ' + lastPonder.ts.toLocaleTimeString()
     + ' · subject: ' + (lastPonder.subject ? '"' + lastPonder.subject + '"' : 'none (unconditioned)')
+    + (lastPonder.dreamId ? ' · input: ' + lastPonder.dreamId + ' (a dream, pondered on waking, per JD\u2019s ruling)' : '')
     + ' · seed ' + lastPonder.seed
     + ' · the pet held the Pondering state on screen; nothing was generated.';
 }
@@ -1330,8 +1367,13 @@ var pondering = false, resting = false;
 function waitMs(ms){ return new Promise(function(res){ setTimeout(res, ms); }); }
 async function ponderBeat(p){
   pondering = true;
-  xlog('ponder', {mode: p.mode, subject: p.subject || null, cat: !!p.cat, seed: p.seed});
-  lastPonder = {mode:p.mode, subject:p.subject || null, seed:p.seed, ts:new Date()};
+  /* A ponder may carry an input: on waking, JD's ruling makes the
+   * dream the input, and the event cites the dream's id so the chain
+   * (fragments, Dream, Ponder) keeps its provenance. */
+  xlog('ponder', {mode: p.mode, subject: p.subject || null, cat: !!p.cat, seed: p.seed,
+    dreamId: p.dreamId || null});
+  lastPonder = {mode:p.mode, subject:p.subject || null, seed:p.seed, ts:new Date(),
+    dreamId: p.dreamId || null};
   renderPonderCard();
   var pin = document.getElementById('petInRoom');
   if (pin) pin.classList.add('pondering');
@@ -1350,6 +1392,7 @@ async function ponderBeat(p){
 }
 async function restBeat(){
   resting = true;
+  sleepState = 'resting'; renderSleepState();
   var pin = document.getElementById('petInRoom');
   if (pin) pin.classList.add('resting');
   petAnim = 'rest'; renderPet();
@@ -1361,6 +1404,8 @@ async function restBeat(){
   hideCaption();
   if (petAnim === 'rest') { petAnim = 'idle'; renderPet(); }
   resting = false;
+  lastRestEndAt = Date.now();
+  sleepState = 'awake'; renderSleepState();
   return 'rested on the rug for a spell; Calmness rose a little in the demo state';
 }
 
@@ -1409,6 +1454,11 @@ async function executeActivity(sel, rng, planSeed){
     var okRest = await travelPromise('home');
     if (!okRest) return 'set aside: you took the pet elsewhere before it could rest';
     return await restBeat();
+  }
+  if (id === 'sleep') {
+    var okSleep = await travelPromise('petbed');
+    if (!okSleep) return 'set aside: you took the pet elsewhere before it could get to its bed';
+    return await startSleep('pet-deliberate', planSeed);
   }
   if (id === 'wander') {
     var spots = ['mirror', 'computer', 'closet', 'cushion', 'contemplate'];
@@ -1459,6 +1509,7 @@ var delibCycleNo = 0, lastDelibAt = 0, planInFlight = false;
 var pageStartAt = Date.now();
 async function deliberate(origin){
   if (planInFlight) { setDelibStatus('A deliberate cycle is already running; this press was noted and set aside.'); return; }
+  if (wakingPonder) { setDelibStatus('The pet just woke and is pondering its dream first (JD\u2019s ruling); ordinary deliberation resumes right after.'); return; }
   if (traveling || pondering || resting) { setDelibStatus('The pet is mid-' + (traveling ? 'walk' : pondering ? 'ponder' : 'rest') + '; the cycle waits for a quieter moment.'); return; }
   if (!ACTIVITY_REGISTRY.length) buildActivityRegistry();
   planInFlight = true;
@@ -1572,7 +1623,7 @@ async function deliberate(origin){
 function delibTick(){
   var auto = document.getElementById('delibAuto');
   if (!auto || !auto.checked) return;
-  if (document.hidden || planInFlight || traveling || pondering || resting) return;
+  if (document.hidden || planInFlight || traveling || pondering || resting || wakingPonder) return;
   var now = Date.now();
   if (knockPending) {
     /* A knock pulls the pet's next cycle forward, the way an
@@ -1585,6 +1636,417 @@ function delibTick(){
   if (now - pageStartAt < 30000) return;
   if (lastDelibAt && now - lastDelibAt < 95000) return;
   deliberate('scheduler');
+}
+
+/* ================= Rest, Sleep & Dream (room slice) =================
+   The room-facing slice of Gizmo's Native Rest & Dream Architecture
+   (Addendum v0.3, Dec 8 2026), with JD's amendment of the same day:
+   immediately upon waking, if a dream has occurred, ponder is called
+   with the dream's output as the input.
+
+   What this layer is, honestly: the pet has a bed of its own, rest
+   and sleep are real scored activities in its Deliberate registry,
+   and during a sleep at most one bounded dream cycle runs. The dream
+   at this layer is Stochastic Episodic Replay at the SELECTION level:
+   a read-only snapshot of the experiment log (this room's experiential
+   ledger), a seeded, reproducible selection of fragments from a
+   configurable lookback window, recombined into a sequence and
+   recorded as a DREAM-classified entry in both the page journal and
+   the experiment log. The STE half of SER+STE (excitation of the
+   model's activations, and any associative generation from it) awaits
+   the engine's generation milestone and is NOT faked here: milestone
+   criterion 5 is explicitly not claimed. The excitation coefficient
+   alpha is recorded, and it does real work at this layer (it shapes
+   the fragment count and the selection jitter, deterministically from
+   the seed); it excites no activations.
+
+   The classifications hold at every link: Experience (events that
+   actually happened), Ponder (generated material, awake), Dream
+   (generated material, asleep). A dream is never written into factual
+   memory, never modifies the experiential log it read, and can never
+   plan or trigger an action: there is deliberately no code path from
+   a dream record to deliberate() or to any activity. The one bridge
+   is on the waking side and is JD's: the waking ponder takes the
+   dream as its input, and what that ponder then informs follows
+   Ponder's own existing rules. None of this involves Mjolnir: no
+   weights move, nothing is learned, no preference or emotion is
+   edited by a dream. */
+var SLEEP_DURATION_MS = 24000; /* one bounded sleep interval */
+var SLEEP_DREAM_AT_MS = 7000;  /* the dream becomes eligible this far in */
+var SLEEP_POLL_MS = 200;       /* the sleep loop's heartbeat */
+var WAKE_BEAT_MS = 700;        /* the visible Waking state */
+var DREAM_SHOW_MS = 2600;      /* how long the Dreaming state shows */
+
+var sleepState = 'awake';      /* awake | resting | sleeping | dreaming | waking */
+var sleepSession = null;       /* the live sleep, while there is one */
+var lastDream = null;          /* the most recent dream record (the panel's record view) */
+var wakingPonder = false;      /* the dream-input ponder is running; deliberation waits */
+var lastRestEndAt = Date.now();/* rest and sleep pull from the time since this */
+var catBedVisitAt = 0;         /* the cat's last non-waking visit to the sleeping pet */
+
+function hoursSinceRest(){ return Math.max(0, (Date.now() - lastRestEndAt) / 3600000); }
+
+var DREAM_MODES = { 'DREAM-00': true, 'DREAM-01': true, 'DREAM-02': true, 'DREAM-03': true };
+function dreamCfg(){
+  var d = (state.dreamCfg && typeof state.dreamCfg === 'object') ? state.dreamCfg : {};
+  return {
+    mode: DREAM_MODES[d.mode] ? d.mode : 'DREAM-03',
+    alpha: (typeof d.alpha === 'number' && isFinite(d.alpha)) ? Math.max(0, Math.min(1, d.alpha)) : 0.35,
+    window: (typeof d.window === 'number' && isFinite(d.window)) ? Math.max(10, Math.min(500, Math.round(d.window))) : 150,
+    baseCount: 6
+  };
+}
+
+/* ---- Fragments: the addendum's eligible kinds (its section 3),
+ * mapped onto this room's actual experiment-log event types. Each
+ * fragment carries the class it serves. cat_distract is the room's
+ * emotion-transition record (it holds the before/after vectors and
+ * the deltas), so it serves the emotion class, while the
+ * interruption's start, the cat's other acts, and the pet's response
+ * serve the cat class. Reading and maze events are written into the
+ * experiment log by the desk code for exactly this reason. ---- */
+var DREAM_FRAGMENT_CLASS = {
+  station_visit: 'observation',
+  deliberate: 'activity',
+  reading: 'reading',
+  maze: 'gameplay',
+  jd_say: 'human', knock: 'human', jd_spawn: 'human', jd_despawn: 'human',
+  cat_care: 'cat', cat_behavior: 'cat', cat_distract_start: 'cat',
+  distract_response: 'cat', cat_shoo: 'cat', cat_rename: 'cat',
+  cat_box: 'cat', cat_hide: 'cat', cat_sunbeam: 'cat', cat_zoomies: 'cat',
+  cat_visitor: 'cat', cat_scratch_post: 'cat', cat_scratch_furniture: 'cat',
+  ponder: 'ponder',
+  cat_distract: 'emotion'
+};
+function truncText(s, n){ s = String(s == null ? '' : s); return s.length > n ? s.slice(0, n - 1) + '\u2026' : s; }
+function activityLabel(id){
+  var def = ACTIVITY_DEFS[id];
+  if (!def) return id;
+  return typeof def.label === 'function' ? def.label() : def.label;
+}
+function fragmentGist(ev){
+  var d = ev.data || {};
+  switch (ev.type) {
+    case 'station_visit': return 'visited ' + (PLACE_LABELS[d.place] || d.place || 'a station');
+    case 'deliberate': return 'deliberated and chose "' + activityLabel(d.selected) + '"';
+    case 'reading': return (d.action === 'read' ? 'read "' : 'shelved "') + truncText(d.title || 'an item', 44) + '" at the computer desk';
+    case 'maze': return d.event === 'solved' ? 'the maze runner solved its maze in ' + d.steps + ' steps' : 'the maze runner started a run';
+    case 'jd_say': return 'JD, standing in the room, said "' + truncText(d.text || '', 42) + '"';
+    case 'knock': return 'a knock at the front door (' + (d.outcome || 'pending') + ')';
+    case 'jd_spawn': return 'JD came into the room, let in by the pet';
+    case 'jd_despawn': return 'JD stepped out of the room';
+    case 'cat_care': return 'care for ' + catName() + ': ' + (d.kind || 'an act') + ' (origin: ' + (d.origin || 'unknown') + ')';
+    case 'cat_behavior': return catName() + ' ' + (d.behavior || 'did something') + (d.why ? ' (' + truncText(d.why, 36) + ')' : '');
+    case 'cat_distract_start': return catName() + ' jumped up to interrupt (the ' + (d.target || 'work') + ')';
+    case 'cat_distract': {
+      var dl = d.deltas || {};
+      return catName() + ' interrupted the work and the feelings moved: Anger '
+        + fmtSigned(dl.Anger || 0) + ', Amusement ' + fmtSigned(dl.Amusement || 0)
+        + ', Calmness ' + fmtSigned(dl.Calmness || 0);
+    }
+    case 'distract_response': return 'the pet answered the interruption: ' + (d.describedAs || d.choice || 'it chose');
+    case 'cat_shoo': return 'the pet shooed ' + catName() + ' gently back to her corner';
+    case 'cat_rename': return 'the pet renamed the cat: ' + (d.from || '?') + ' to ' + (d.to || '?') + (d.kept ? ' (and kept the name)' : '');
+    case 'ponder': return d.subject ? 'pondered "' + truncText(d.subject, 44) + '"' : 'pondered, with no subject';
+    default: return ev.type.replace(/_/g, ' ');
+  }
+}
+
+/* ---- The selection itself: a pure function of (snapshot, config,
+ * seed), so a dream can be replayed exactly from its record (the
+ * addendum's last research question). The snapshot is only ever read.
+ *
+ * DREAM-01 takes the window's most recent fragments in their original
+ * chronological order. DREAM-02 draws a seeded sample without
+ * replacement, in draw order. DREAM-03 (the primary target) adds the
+ * excitation coefficient alpha at this layer: the fragment count is
+ * jittered by up to plus or minus alpha x 6 around the base count,
+ * and each candidate's position is perturbed by a seeded offset of up
+ * to plus or minus alpha x 25 percent of the pool before sampling, so
+ * alpha measurably shapes how many fragments surface and which ones.
+ * Both effects are seeded and recorded; alpha excites no activations
+ * at this layer. ---- */
+function selectDreamFragments(snapshot, cfg, seed){
+  var win = snapshot.slice(Math.max(0, snapshot.length - cfg.window));
+  var eligible = [];
+  for (var i = 0; i < win.length; i++) {
+    var cls = DREAM_FRAGMENT_CLASS[win[i].type];
+    if (cls) eligible.push({seq: win[i].seq, type: win[i].type, cls: cls, gist: fragmentGist(win[i])});
+  }
+  var base = cfg.baseCount || 6;
+  var frags = [];
+  if (cfg.mode === 'DREAM-01') {
+    frags = eligible.slice(Math.max(0, eligible.length - base));
+  } else if (cfg.mode === 'DREAM-02' || cfg.mode === 'DREAM-03') {
+    var rng = rngFromSeed(seed);
+    var pool = eligible.slice();
+    if (cfg.mode === 'DREAM-03') {
+      var n = Math.max(1, Math.min(12, base + Math.round(cfg.alpha * 6 * (rng() * 2 - 1))));
+      var keyed = pool.map(function(f, idx){ return {f: f, k: idx + (rng() * 2 - 1) * cfg.alpha * pool.length * 0.25}; });
+      keyed.sort(function(a, b){ return a.k - b.k; });
+      pool = keyed.map(function(x){ return x.f; });
+      frags = pool.slice(0, Math.min(n, pool.length));
+    } else {
+      var order = pool.map(function(_, idx){ return idx; });
+      var take = Math.min(base, order.length);
+      for (var j = 0; j < take; j++) {
+        var k = j + Math.floor(rng() * (order.length - j));
+        var t = order[j]; order[j] = order[k]; order[k] = t;
+        frags.push(pool[order[j]]);
+      }
+    }
+  }
+  return { fragments: frags, eligibleCount: eligible.length, windowUsed: win.length };
+}
+
+/* ---- One bounded dream cycle. It reads the experiential log, never
+ * writes to it (its own records are appends of a different class,
+ * made after the snapshot is taken), and it returns a terminal,
+ * read-only record. Nothing here calls deliberate(), ponder(), or any
+ * activity: the dream cannot act, by construction. ---- */
+function runDream(session, cfg){
+  var t0 = Date.now();
+  var snapshot = (state.xlog || []).slice(); /* a read-only copy; the log itself is never touched */
+  var tip = snapshot.length ? snapshot[snapshot.length - 1].seq : 0;
+  var sel = selectDreamFragments(snapshot, cfg, session.seed);
+  state.dreamCount = (state.dreamCount || 0) + 1;
+  scheduleSave();
+  var rec = {
+    id: 'dream-' + state.dreamCount,
+    sleepId: session.id,
+    classification: 'dream',
+    mode: cfg.mode,
+    rng: 'mulberry32',
+    seed: session.seed,
+    alpha: cfg.mode === 'DREAM-03' ? cfg.alpha : null,
+    windowEvents: cfg.window,
+    snapshotLength: snapshot.length,
+    snapshotTipSeq: tip,
+    eligible: sel.eligibleCount,
+    fragments: sel.fragments,
+    fragmentSeqs: sel.fragments.map(function(f){ return f.seq; }),
+    startedAt: new Date(t0).toISOString(),
+    durationMs: Date.now() - t0,
+    termination: 'completed within its budget',
+    excitation: 'SER selection is live at this layer; STE excitation of activations awaits the engine generation milestone',
+    ponderedOnWaking: false,
+    wakePonderSeed: null
+  };
+  session.dream = rec;
+  lastDream = rec;
+  xlog('dream', { dreamId: rec.id, sleepId: rec.sleepId, classification: 'dream', mode: rec.mode,
+    rng: rec.rng, seed: rec.seed, alpha: rec.alpha, windowEvents: rec.windowEvents,
+    snapshotTipSeq: rec.snapshotTipSeq, eligible: rec.eligible,
+    fragmentSeqs: rec.fragmentSeqs, fragments: rec.fragments, termination: rec.termination });
+  var chain = rec.fragments.map(function(f){ return f.gist; }).join(' \u2192 ');
+  journalAppend('dream',
+    'Dream ' + rec.id + ' (classification: Dream; not an experience, not a memory, and the source of no action). '
+    + 'During sleep ' + rec.sleepId + ', mode ' + rec.mode + ', seed ' + rec.seed + ' (mulberry32), '
+    + 'the dream recombined ' + rec.fragments.length + ' fragment(s) drawn from the last ' + rec.windowEvents
+    + ' experiment-log events (' + rec.eligible + ' eligible): ' + (chain || '(no eligible fragments in the window)')
+    + '. The experiential log was read only and is unchanged. (SCAFFOLD: the recombination is real, seeded and '
+    + 'reproducible; associative generation awaits the model, per the Rest and Dream addendum.)');
+  roomLog('the pet is dreaming (' + rec.id + ', ' + rec.mode + '): '
+    + (rec.fragments.length ? rec.fragments[0].gist + ' \u2026' : 'an empty window, an empty dream'));
+  renderDreamRecord();
+  return rec;
+}
+function dreamPonderSubject(rec){
+  var gist = rec.fragments.length ? rec.fragments[0].gist : 'an empty window';
+  return 'the dream of ' + gist + ' (' + rec.id + ')';
+}
+
+/* ---- The sleep itself, and the waking. One interval, bounded; at
+ * most one dream inside it; the wake restores ordinary deliberation.
+ * The only interruptions are the interval's own bound and the
+ * visitor's sky Wake control (an experimental instrument, journaled
+ * with origin visitor). A knock does not wake the pet (the knock code
+ * already treats a resting pet as asleep, and sleep holds `resting`
+ * for its whole interval). The cat lives her life throughout: her
+ * events are recorded, and her visits to the bed are recorded as
+ * events that did NOT wake the pet (see catThink). ---- */
+async function startSleep(origin, seedBasis){
+  if (sleepSession) return 'already asleep in its bed';
+  var cfg = dreamCfg();
+  state.sleepCount = (state.sleepCount || 0) + 1;
+  scheduleSave();
+  var session = {
+    id: 'sleep-' + state.sleepCount,
+    origin: origin,
+    mode: cfg.mode,
+    startedAt: Date.now(),
+    seed: (((typeof seedBasis === 'number' ? seedBasis : Date.now()) >>> 0)
+      ^ Math.imul(state.sleepCount, 2246822519) ^ 0x51EED) >>> 0,
+    wakeRequested: null,
+    dream: null,
+    termination: null
+  };
+  sleepSession = session;
+  resting = true; /* ordinary environmental activity selection suspends */
+  sleepState = 'sleeping';
+  var pin = document.getElementById('petInRoom');
+  if (pin) pin.classList.add('resting');
+  petAnim = 'rest'; renderPet();
+  showCaption('Sleeping');
+  setActivity('Sleeping in its bed');
+  setSleepVisuals(); renderSleepState();
+  journalAppend('sleep',
+    'Sleep ' + session.id + ' begins (origin: ' + origin + '; mode ' + cfg.mode + '). The pet is in its own bed; '
+    + 'ordinary activity selection is suspended until it wakes. Environmental events will be recorded without '
+    + 'waking it, and a knock at the door will not wake it either.');
+  xlog('sleep', {sleepId: session.id, origin: origin, mode: cfg.mode, seed: session.seed});
+  roomLog('the pet climbed into its bed and fell asleep (' + session.id + ', ' + cfg.mode + ')');
+  var elapsed = 0, dreamShownUntil = -1;
+  while (elapsed < SLEEP_DURATION_MS && !session.wakeRequested) {
+    await waitMs(SLEEP_POLL_MS);
+    elapsed += SLEEP_POLL_MS;
+    if (!session.dream && cfg.mode !== 'DREAM-00' && !session.wakeRequested && elapsed >= SLEEP_DREAM_AT_MS) {
+      runDream(session, cfg);
+      sleepState = 'dreaming';
+      var df = document.getElementById('dreamFrag');
+      if (df && session.dream.fragments.length) df.textContent = session.dream.fragments[0].gist;
+      setSleepVisuals(); renderSleepState();
+      dreamShownUntil = elapsed + DREAM_SHOW_MS;
+    }
+    if (sleepState === 'dreaming' && dreamShownUntil > 0 && elapsed >= dreamShownUntil && !session.wakeRequested) {
+      sleepState = 'sleeping';
+      setSleepVisuals(); renderSleepState();
+    }
+  }
+  session.termination = session.wakeRequested
+    ? 'woken early by the visitor\u2019s Wake control (origin: visitor)'
+    : 'the bounded interval elapsed';
+  if (cfg.mode === 'DREAM-00' && !session.dream)
+    session.termination += '; DREAM-00 ran: rest with no dream inference (the control mode)';
+  /* ---- Wake ---- */
+  sleepState = 'waking';
+  setSleepVisuals(); renderSleepState();
+  showCaption('Waking up');
+  setActivity('Waking up');
+  await waitMs(WAKE_BEAT_MS);
+  var dream = session.dream;
+  sleepSession = null;
+  resting = false;
+  sleepState = 'awake';
+  if (pin) pin.classList.remove('resting');
+  setSleepVisuals();
+  hideCaption();
+  if (petAnim === 'rest') { petAnim = 'idle'; renderPet(); }
+  setActivity('On the rug');
+  lastRestEndAt = Date.now();
+  renderSleepState();
+  journalAppend('wake',
+    'Wake: the pet woke from sleep ' + session.id + ' (' + session.termination + '). '
+    + (dream ? 'A dream occurred: ' + dream.id + '. ' : 'No dream occurred this sleep. ')
+    + 'Ordinary activity selection resumes'
+    + (dream ? ', after the waking ponder its dream calls for (JD\u2019s ruling)' : '') + '.');
+  xlog('wake', {sleepId: session.id, termination: session.termination,
+    wokeBy: session.wakeRequested || 'interval', dreamId: dream ? dream.id : null});
+  roomLog('the pet woke up (' + session.termination + ')' + (dream ? '; it dreamed (' + dream.id + ')' : ''));
+  /* JD's amendment (Dec 8 2026): immediately upon waking, if a dream
+   * has occurred, ponder is called with the dream's output as the
+   * input. This is the pet's first cognitive act on waking, and this
+   * waking's one directed ponder, run before ordinary deliberation
+   * resumes. The dream stays classified as a Dream, the ponder is
+   * classified as a Ponder, and neither becomes an Experience. If no
+   * dream occurred, waking proceeds exactly as before, with no
+   * forced ponder. */
+  if (dream) {
+    wakingPonder = true;
+    var pSeed = (dream.seed ^ 2654435761) >>> 0;
+    journalAppend('ponder',
+      'Waking ponder (JD\u2019s ruling, Dec 8 2026): the pet\u2019s first act on waking from sleep '
+      + session.id + ' is a directed ponder whose input is its dream, ' + dream.id + ' (subject: "'
+      + dreamPonderSubject(dream) + '"). The material enters classified as a Dream; this beat is classified '
+      + 'as a Ponder; neither is an Experience, and the dream itself chose no action.');
+    await ponderBeat({mode: 'directed', subject: dreamPonderSubject(dream), seed: pSeed, dreamId: dream.id});
+    dream.ponderedOnWaking = true;
+    dream.wakePonderSeed = pSeed;
+    /* The dream record's back-reference. The ledgers are append-only,
+     * so the reference is its own appended event naming the dream,
+     * alongside the flag on the panel's record object. */
+    xlog('dream_pondered', {dreamId: dream.id, sleepId: session.id, ponderSeed: pSeed,
+      note: 'pondered on waking, per JD\u2019s ruling; the back-reference is an appended event because the ledger is append-only'});
+    renderDreamRecord();
+    wakingPonder = false;
+  }
+  return 'slept in its bed (' + session.termination + ')'
+    + (dream ? '; one dream cycle ran (' + dream.id + ', ' + dream.mode + ', seed ' + dream.seed
+        + '), and on waking the pet pondered the dream before anything else (JD\u2019s ruling)'
+      : '; no dream cycle ran this sleep');
+}
+
+/* The sky's Wake control: an experimental instrument for ending a
+ * sleep early, journaled with origin visitor. It is the only
+ * interruption a sleep accepts besides its own bound. */
+function wakePetVisitor(){
+  if (!sleepSession || (sleepState !== 'sleeping' && sleepState !== 'dreaming')) return;
+  sleepSession.wakeRequested = 'visitor';
+  journalAppend('wake', 'The sky Wake control was used during sleep ' + sleepSession.id
+    + ' (origin: visitor; an experimental instrument). The pet is being woken.');
+  xlog('wake_request', {sleepId: sleepSession.id, origin: 'visitor'});
+  roomLog('the sky woke the pet (the Wake control; origin: visitor)');
+}
+
+/* ---- Sleep state presentation ---- */
+var SLEEP_STATE_WORDS = { awake: 'Awake', resting: 'Resting', sleeping: 'Sleeping', dreaming: 'Dreaming', waking: 'Waking' };
+function setSleepVisuals(){
+  var pin = document.getElementById('petInRoom');
+  if (pin) {
+    pin.classList.toggle('sleeping', sleepState === 'sleeping');
+    pin.classList.toggle('dreaming', sleepState === 'dreaming');
+  }
+  var z = document.getElementById('sleepZ');
+  if (z) z.hidden = !(sleepState === 'sleeping' || sleepState === 'dreaming');
+  var df = document.getElementById('dreamFrag');
+  if (df && sleepState !== 'dreaming') df.hidden = true;
+  else if (df) df.hidden = false;
+}
+function renderSleepState(){
+  var el = document.getElementById('sleepStateLine');
+  if (el) {
+    el.textContent = 'Pet state: ' + (SLEEP_STATE_WORDS[sleepState] || 'Awake')
+      + (sleepSession ? ' (' + sleepSession.id + ', mode ' + sleepSession.mode + ')' : '')
+      + (sleepState === 'awake' && lastDream ? ' \u00b7 last dream: ' + lastDream.id + ' (' + lastDream.mode + ')' : '');
+  }
+  var btn = document.getElementById('wakePetBtn');
+  if (btn) btn.disabled = !(sleepState === 'sleeping' || sleepState === 'dreaming');
+}
+function renderDreamRecord(){
+  var el = document.getElementById('dreamRecord');
+  if (!el) return;
+  if (!lastDream) {
+    el.textContent = 'No dream recorded yet. When the pet sleeps in a mode other than DREAM-00, one bounded dream cycle may run, and its record will stand here, classified as a Dream.';
+    return;
+  }
+  var r = lastDream;
+  el.textContent = 'Dream ' + r.id + ' \u00b7 classification: Dream (not an experience, not a memory)'
+    + ' \u00b7 during ' + r.sleepId + ' \u00b7 mode ' + r.mode
+    + ' \u00b7 seed ' + r.seed + ' (' + r.rng + ')'
+    + (r.alpha !== null && r.alpha !== undefined ? ' \u00b7 alpha ' + r.alpha : '')
+    + ' \u00b7 window: last ' + r.windowEvents + ' log events, ' + r.eligible + ' eligible'
+    + ' \u00b7 fragments, in dream order: '
+    + (r.fragments.length ? r.fragments.map(function(f){ return '[' + f.seq + '] ' + f.gist; }).join(' \u2192 ') : '(none in the window)')
+    + ' \u00b7 termination: ' + r.termination
+    + ' \u00b7 pondered on waking: ' + (r.ponderedOnWaking ? 'yes (the waking ponder took this dream as its input, per JD\u2019s ruling)' : 'not yet')
+    + '. SCAFFOLD: the recombination is real and seeded; associative generation awaits the model.';
+}
+function syncDreamCfgFromControls(){
+  var m = document.getElementById('dreamModeSel');
+  var a = document.getElementById('dreamAlpha');
+  var w = document.getElementById('dreamWindow');
+  if (!state.dreamCfg || typeof state.dreamCfg !== 'object')
+    state.dreamCfg = {mode: 'DREAM-03', alpha: 0.35, window: 150};
+  if (m && DREAM_MODES[m.value]) state.dreamCfg.mode = m.value;
+  if (a) { var av = parseFloat(a.value); if (isFinite(av)) state.dreamCfg.alpha = Math.max(0, Math.min(1, av)); }
+  if (w) { var wv = parseInt(w.value, 10); if (isFinite(wv)) state.dreamCfg.window = Math.max(10, Math.min(500, wv)); }
+  scheduleSave();
+}
+function syncDreamCfgToControls(){
+  var cfg = dreamCfg();
+  var m = document.getElementById('dreamModeSel'); if (m) m.value = cfg.mode;
+  var a = document.getElementById('dreamAlpha'); if (a) a.value = cfg.alpha;
+  var w = document.getElementById('dreamWindow'); if (w) w.value = cfg.window;
 }
 
 /* ================= Embodied visitors: the front door =================
@@ -2708,6 +3170,34 @@ function catThink(){
     return;
   }
 
+  /* The sleeping pet: she may visit its bed, and it does not wake
+   * the sleeper. This is the wake policy's cat clause: her life goes
+   * on around the sleep, the events are recorded, and the sleeper
+   * sleeps. (Her ordinary distraction cannot target a sleeping pet at
+   * all: its targets are the maze, the screen and the journal, and a
+   * sleeping pet is at none of them, so no furniture-casualty-class
+   * exception is needed; nothing she does in this room wakes it.) */
+  if ((sleepState === 'sleeping' || sleepState === 'dreaming')
+      && now - catBedVisitAt > 90000 && Math.random() < 0.12) {
+    catBedVisitAt = now;
+    if (Math.random() < 0.5) {
+      setCatBehavior('nap', 'napping beside the pet\u2019s bed');
+      catMoveTo(Math.max(4, ANCHORS.petbed.x - 11), Math.min(95, ANCHORS.petbed.y + 5), false);
+      catBusyUntil = now + 12000;
+      xlog('cat_sleep_disturbance', {didNotWake: true, form: 'napped beside the pet\u2019s bed', sleepId: sleepSession ? sleepSession.id : null});
+      journalAppend('cat', catName() + ' curled up beside the sleeping pet\u2019s bed and napped there. The sleeper slept on; the event is recorded as one that did not wake the pet (scripted companion).');
+      roomLog(catName() + ' is napping beside the pet\u2019s bed; the pet sleeps on (recorded, not a waking)');
+    } else {
+      setCatBehavior('knead', 'kneading the pet\u2019s blanket');
+      catMoveTo(ANCHORS.petbed.x - 3, ANCHORS.petbed.y + 6, false);
+      catBusyUntil = now + 7000;
+      xlog('cat_sleep_disturbance', {didNotWake: true, form: 'sat on the end of the bed and kneaded the blanket', sleepId: sleepSession ? sleepSession.id : null});
+      journalAppend('cat', catName() + ' sat on the end of the sleeping pet\u2019s bed and kneaded its blanket. The sleeper slept on; the event is recorded as one that did not wake the pet (scripted companion).');
+      roomLog(catName() + ' sat on the pet\u2019s bed and kneaded the blanket; the pet sleeps on (recorded, not a waking)');
+    }
+    return;
+  }
+
   /* Company: a content cat settles beside the pet and purrs. */
   var moodNow = catMood();
   if ((moodNow === 'content' || moodNow === 'playful')
@@ -2866,6 +3356,7 @@ function addToShelf(item){
   journalAppend('reading', (item.kind === 'book' ? 'Shelved a book for the pet: "' : 'Received an article for the pet: "')
     + item.title + '"' + (item.authors ? ' by ' + item.authors : '')
     + '. Shelved and journaled at the computer desk; comprehension waits on live generation.');
+  xlog('reading', {action: 'shelved', title: item.title, kind: item.kind});
   roomLog('shelved "' + item.title + '" at the computer desk (page journal: reading event)');
   return true;
 }
@@ -2916,6 +3407,7 @@ function performRead(item){
   journalAppend('reading', 'Read together at the computer desk: "' + item.title + '"'
     + (item.authors ? ' by ' + item.authors : '')
     + '. Shelved and journaled only: the pet cannot summarise it until live generation lands.');
+  xlog('reading', {action: 'read', title: item.title, kind: item.kind});
   roomLog('read "' + item.title + '" together at the computer desk (page journal: reading event; no summary claimed)');
 }
 function readShelfItem(idx){
@@ -3042,6 +3534,7 @@ function startMaze(){
   mazeSteps = 0; mazeState = 'running';
   setMazeStatus('Exploring... the runner checks every corridor it has not seen yet (depth-first).');
   journalAppend('maze', 'Maze run started at the computer desk (15 by 11). The runner explores on its own.');
+  xlog('maze', {event: 'started'});
   stopMazeTimer();
   mazeTimer = setInterval(mazeTick, 150);
   drawMaze(); renderMazeMeta();
@@ -3073,6 +3566,7 @@ function finishMaze(){
   stopMazeTimer();
   setMazeStatus('Solved in ' + mazeSteps + ' steps. The runner basks in the tensor glow.');
   journalAppend('maze', 'Maze solved at the computer desk in ' + mazeSteps + ' steps (depth-first search, page demo).');
+  xlog('maze', {event: 'solved', steps: mazeSteps});
   roomLog('the maze runner solved a maze at the computer desk in ' + mazeSteps + ' steps (demo)');
   drawMaze(); renderMazeMeta();
 }
@@ -3246,6 +3740,15 @@ function init(){
   document.getElementById('catRenameBtn').addEventListener('click', function(){ grantCatRename(); });
   document.getElementById('laserBtn').addEventListener('click', function(){ setLaser(!laserOn, false); });
   document.getElementById('xlogExportBtn').addEventListener('click', exportXlog);
+  /* Rest, Sleep & Dream: the Wake control and the dream configuration. */
+  document.getElementById('wakePetBtn').addEventListener('click', wakePetVisitor);
+  ['dreamModeSel', 'dreamAlpha', 'dreamWindow'].forEach(function(id){
+    var el = document.getElementById(id);
+    if (el) el.addEventListener('change', syncDreamCfgFromControls);
+  });
+  syncDreamCfgToControls();
+  renderSleepState();
+  renderDreamRecord();
   document.querySelectorAll('.catspot').forEach(function(g){
     var spot = g.getAttribute('data-spot');
     g.addEventListener('click', function(){ catSpotClick(spot); });
