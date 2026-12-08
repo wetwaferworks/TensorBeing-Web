@@ -325,8 +325,26 @@ textarea{
 .pet-rest{animation:petBob 6.5s ease-in-out infinite}
 .petinroom.pondering .stage{filter:drop-shadow(0 0 14px rgba(169,112,255,.9))}
 .petinroom.resting .stage{opacity:.82}
+
+/* Sleeping and dreaming: the pet in its own bed. Z's drift up while it
+   sleeps; while it dreams, a soft violet glow breathes on the stage and
+   the first dream fragment shows above it as a thought fragment. */
+.petinroom.sleeping .stage{opacity:.7}
+.petinroom.dreaming .stage{animation:dreamGlow 2.4s ease-in-out infinite}
+@keyframes dreamGlow{0%,100%{filter:drop-shadow(0 0 6px rgba(169,112,255,.45))}
+  50%{filter:drop-shadow(0 0 16px rgba(169,112,255,.95))}}
+.sleepz{position:absolute;left:76%;bottom:94%;font-weight:800;font-size:15px;color:#CDEFFF;
+  animation:sleepZFloat 2.8s ease-in-out infinite;white-space:nowrap;z-index:4;pointer-events:none}
+.sleepz[hidden]{display:none}
+@keyframes sleepZFloat{0%{opacity:0;transform:translateY(3px)}30%{opacity:1}
+  100%{opacity:0;transform:translateY(-10px)}}
+.dreamfrag{position:absolute;left:50%;bottom:120%;transform:translateX(-50%);width:230px;
+  color:#D9BFFF;font-style:italic;font-size:12px;line-height:1.35;text-align:center;z-index:4;
+  text-shadow:0 2px 8px rgba(0,0,0,.75);pointer-events:none}
+.dreamfrag[hidden]{display:none}
 @media (prefers-reduced-motion: reduce){
   .pet-ponder,.pet-rest{animation:none}
+  .petinroom.dreaming .stage,.sleepz{animation:none}
 }
 
 /* Deliberate plan rendering */
