@@ -252,9 +252,71 @@
               </select>
             </div>
           </div>
-          <p class="dim small" style="margin-top:14px">The pet's face is the prototype's, kept,
-          and still drawn from the demo state in this page: the room moves it around, but the
-          wasm engine session live in this page does not drive the face, and its
+          <div class="row2">
+            <div>
+              <label class="flabel" for="hairSel">Hairstyle</label>
+              <select id="hairSel">
+                <option value="tuft">Tuft</option>
+                <option value="bob">Bob</option>
+                <option value="long">Long</option>
+                <option value="mohawk">Mohawk</option>
+                <option value="bun">Bun</option>
+                <option value="bald">Bald</option>
+              </select>
+            </div>
+            <div>
+              <label class="flabel" for="hatSel">Hat</label>
+              <select id="hatSel">
+                <option value="none">None</option>
+                <option value="cap">Cap</option>
+                <option value="beanie">Beanie</option>
+                <option value="santa">Santa hat</option>
+              </select>
+            </div>
+          </div>
+          <div class="row2">
+            <div>
+              <label class="flabel" for="shirtSel">Shirt / outfit top</label>
+              <select id="shirtSel">
+                <option value="tee">Tee (pet's color)</option>
+                <option value="hoodie">Hoodie (pet's color)</option>
+                <option value="sweater">Cream sweater</option>
+                <option value="dress">Dress (pet's color)</option>
+                <option value="overalls">Overalls</option>
+              </select>
+            </div>
+            <div>
+              <label class="flabel" for="pantsSel">Trousers</label>
+              <select id="pantsSel">
+                <option value="jeans">Jeans</option>
+                <option value="slacks">Slacks</option>
+                <option value="shorts">Shorts</option>
+              </select>
+            </div>
+          </div>
+          <div class="row2">
+            <div>
+              <label class="flabel" for="shoesSel">Footwear</label>
+              <select id="shoesSel">
+                <option value="canvas">Canvas shoes</option>
+                <option value="sneakers">Pink sneakers</option>
+                <option value="boots">Boots</option>
+                <option value="bare">Bare feet</option>
+              </select>
+            </div>
+            <div></div>
+          </div>
+          <p class="dim small" id="bodyNote" style="margin-top:10px">Bootstrap body: until a
+          self-image is DECIDED through the engine (Propose, then Decide, below), the character
+          wears the neutral bootstrap clothing set, however the wardrobe selections above are
+          staged. The bootstrap body is a labeled starting state, not an engine-confirmed
+          self-image.</p>
+          <p class="dim small" style="margin-top:14px">The pet has a body now: a small modular
+          pixel-art character (head, torso, two arms, two legs, layered clothes and face),
+          drawn on a canvas from this page's body state (AvatarState, in the State rail's
+          company below). The room's activities drive its poses and walking; the emotion
+          state drives its face; the renderer invents neither. The wasm engine session live
+          in this page does not drive the body, and its
           <span class="mono">interpret</span> op still refuses (no transformer forward in wasm
           yet). What the engine does hold is the pet's self-image record:</p>
 
@@ -274,10 +336,12 @@
 
           <h3 class="display">The closet rail <span class="badge demo">demo</span></h3>
           <p class="dim small">Outfits to browse, drawn from this page's demo state. Picking
-          one dresses the demo face in the room (color, shape, accessory above are the same
-          controls); it does <b>not</b> change the engine's self-image record, because the
-          bridge cannot propose a custom record yet. The decided record's garment count is
-          in the mirror, not on this rail.</p>
+          one dresses the demo body in the room (color, shape, accessory above are the same
+          controls, and the newer outfits also stage the modular wardrobe layers); it does
+          <b>not</b> change the engine's self-image record, because the bridge cannot propose
+          a custom record yet. Wardrobe layers are worn once a self-image is decided; before
+          that the character keeps its labeled bootstrap set. The decided record's garment
+          count is in the mirror, not on this rail.</p>
           <div class="outfitrail" id="outfitRail"></div>
         </div>
       </div>
@@ -546,7 +610,7 @@
         <div class="petcaption" id="petCaption" hidden></div>
         <div class="sleepz" id="sleepZ" hidden>Z z z</div>
         <div class="dreamfrag" id="dreamFrag" hidden></div>
-        <div class="stage" id="petStage" title="Click to bounce"></div>
+        <div class="stage" id="petStage" title="Click to bounce"><canvas id="petCanvas" width="32" height="48" role="img" aria-label="Your tensor pet: a small modular pixel-art character (head, torso, arms, legs, layered clothes), drawn from the page's body state"></canvas></div>
       </div>
 
       <div class="catinroom" id="catInRoom" title="Miso, Chief Purring Officer (scripted companion). Click to say hello.">
@@ -886,6 +950,12 @@
         <span class="small" id="sleepStateLine">Pet state: Awake</span>
         <button class="btn ghost" type="button" id="wakePetBtn" disabled>Wake the pet</button>
       </div>
+      <h3 class="display">Body (AvatarState) <span class="badge demo">page layer</span></h3>
+      <p class="dim small">The structured body state, mirroring the harness's AnimState
+      fields (clip, frame, tick, position, facing, posture). Read-only here: the room's
+      activity machinery writes it, this panel only reports it. Pose and facing changes
+      are recorded in the experiment log as <span class="mono">body_pose</span> events.</p>
+      <div id="bodyStateBox" class="engresult">Body: not drawn yet.</div>
       <div class="dlrow" style="align-items:center">
         <label class="small" for="dreamModeSel">Dream mode
           <select id="dreamModeSel">
