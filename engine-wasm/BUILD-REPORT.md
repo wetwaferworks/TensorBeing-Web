@@ -23,14 +23,19 @@ A verified partial port, working end to end for everything it claims:
 - The transformer forward is NOT ported; `interpret` refuses honestly. The
   metacognate composer is a labelled placeholder.
 
-Smoke result: **self-test ALL PASS (58 check() assertions, 0 failures)**
-under node, libm worst deviation vs host `Math.*` ~1.8e-15 over samples,
-journal export visible to the host (4,430 bytes). Module:
+Smoke result: **self-test ALL PASS, 0 failures** under node. The count,
+stated plainly: the battery holds 58 `check()` calls in `src/tpw_api.c`;
+52 of them print individual PASS lines in the smoke output, and the
+other 6 are the libm spot checks (lines 444–449), which count into the
+module's failure counter like every other check (any failure among them
+breaks the ALL PASS verdict) but whose lines do not appear in the
+harness output. Libm worst deviation vs host `Math.*` ~1.8e-15 over
+samples, journal export visible to the host (4,430 bytes). Module:
 `build/engine.wasm`, 151,694 bytes, 41 exports, only 2 undefined symbols
 (the two intended host imports). Count note: the original report's "32/32"
 understated the original battery, which counts 35 assertions; the flag-32
-battery adds 23, for 58. The module's own failure counter is the verdict
-either way: 0.
+battery adds 23, for 58 check() calls. The module's own failure counter
+is the verdict either way: 0.
 
 ## Exact build commands
 

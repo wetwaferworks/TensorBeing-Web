@@ -14,9 +14,10 @@ doctrine). Runtime code is pure C. No model weights live in this repo.
     is the single vendoring source)
 - Toolchain: LLVM 20.1.8 (official Linux-X64 tarball), `clang --target=wasm32`
   + `wasm-ld`. Build: `./build.sh` (see BUILD-REPORT.md). Smoke: `node
-  test/smoke.mjs`, self-test ALL PASS (58 check() assertions, 0 failures;
-  the first build report's "32" understated the original battery, which
-  counts 35).
+  test/smoke.mjs`, self-test ALL PASS, 0 failures (58 check() calls in
+  `src/tpw_api.c`: 52 print individual PASS lines, the other 6 are the
+  libm spot checks, which fail the run without printing; the first build
+  report's "32" understated the original battery, which counts 35).
 
 ## JD's format rulings, as implemented
 

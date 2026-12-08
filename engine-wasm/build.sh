@@ -5,15 +5,26 @@
 # EM_ASM/EM_JS, no vendor headers or macros (the project's standing rule).
 # The libc/libm surface is the in-house shim in shim/ (LithoRoot doctrine).
 #
-# Toolchain: an LLVM with clang + wasm-ld. Point LLVM at it if the default
-# bench location is not yours:
-#   LLVM=/path/to/llvm ./build.sh
+# Toolchain: an LLVM with clang + wasm-ld. Resolution order:
+#   1. LLVM=/path/to/llvm ./build.sh   (explicit override)
+#   2. the bench LLVM at $HOME/workspace/bench-tmp/llvm, when present there
+#   3. clang + wasm-ld found on PATH (any distro LLVM with the wasm target)
+# If none of these exist, fetch an LLVM tarball and use option 1;
+# BUILD-REPORT.md ("Exact build commands") has the details.
 set -e
 cd "$(dirname "$0")"
-LLVM=${LLVM:-"$HOME/workspace/bench-tmp/llvm"}
-CLANG="$LLVM/bin/clang"
-WASMLD="$LLVM/bin/wasm-ld"
+if [ -n "$LLVM" ]; then
+    CLANG="$LLVM/bin/clang"; WASMLD="$LLVM/bin/wasm-ld"
+elif [ -x "$HOME/workspace/bench-tmp/llvm/bin/clang" ]; then
+    CLANG="$HOME/workspace/bench-tmp/llvm/bin/clang"
+    WASMLD="$HOME/workspace/bench-tmp/llvm/bin/wasm-ld"
+elif command -v clang >/dev/null 2>&1 && command -v wasm-ld >/dev/null 2>&1; then
+    CLANG=$(command -v clang); WASMLD=$(command -v wasm-ld)
+else
+    echo "build.sh: no LLVM toolchain found: set LLVM=/path/to/llvm (see BUILD-REPORT.md)"; exit 1
+fi
 [ -x "$CLANG" ] || { echo "build.sh: no clang at $CLANG (set LLVM=...)"; exit 1; }
+[ -x "$WASMLD" ] || { echo "build.sh: no wasm-ld at $WASMLD (set LLVM=...)"; exit 1; }
 mkdir -p build
 
 # -ffp-contract=off is NTSE doctrine (a fused multiply-add may not change a
