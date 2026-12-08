@@ -87,7 +87,16 @@ function defaultState(){
      * counters persist with the rest of the page state. */
     dreamCfg:{mode:'DREAM-03', alpha:0.35, window:150},
     sleepCount:0,
-    dreamCount:0
+    dreamCount:0,
+    /* The being's bed, in its own colors, and the being's art (see
+     * the bed and art sections below). artHung holds artwork ids in
+     * the two wall slots (null = empty); artHungAt their hang times,
+     * so a replacement retires the longest-hung piece. */
+    bed: defaultBed(),
+    art:[],
+    artHung:[null, null],
+    artHungAt:[0, 0],
+    artCount:0
   };
 }
 var state = defaultState();
@@ -109,6 +118,12 @@ function loadPersisted(){
         if (typeof state.cat.nameSince !== 'number') state.cat.nameSince = Date.now();
         if (typeof state.cat.renames !== 'number') state.cat.renames = 0;
         if (!Array.isArray(state.xlog)) state.xlog = [];
+        if (!state.bed || typeof state.bed.blanket !== 'string' || typeof state.bed.pillow !== 'string')
+          state.bed = defaultBed();
+        if (!Array.isArray(state.art)) state.art = [];
+        if (!Array.isArray(state.artHung) || state.artHung.length !== 2) state.artHung = [null, null];
+        if (!Array.isArray(state.artHungAt) || state.artHungAt.length !== 2) state.artHungAt = [0, 0];
+        if (typeof state.artCount !== 'number') state.artCount = state.art.length;
         var maxId = 1;
         state.messages.forEach(function(m){ if (m.id > maxId) maxId = m.id; });
         /* States saved before the Tensor Beings rename (2026-12-08) carry
@@ -247,6 +262,379 @@ function exportXlog(){
   roomLog('exported the experiment event log (' + (state.xlog || []).length + ' events) as JSON');
 }
 
+/* ================= The being's bed, in its own colors =================
+   The blanket and the pillow on the being's bed are page state: a
+   visitor picks their colors from the swatches in the Deliberate
+   panel, the bed in the home wears them at once, the choice persists
+   with the rest of the page state, and every change is journaled
+   with its origin. The defaults are the colors the bed was first
+   drawn with, so an untouched home looks exactly as it always did. */
+var BED_BLANKETS = [
+  ['#7A4FD0','Tensor violet'],['#B03A5B','Berry'],['#4CC9F0','Signal sky'],
+  ['#3E9B4F','Sprout green'],['#FF9A3C','Warm orange'],['#FFD93C','Crayon gold'],
+  ['#5B3FA0','Deep violet'],['#8E8EA3','Soft grey']
+];
+var BED_PILLOWS = [
+  ['#FFF4E0','Cream'],['#FFD93C','Crayon gold'],['#FF6B9D','Berry pink'],
+  ['#4CC9F0','Signal sky'],['#D9BFFF','Pale lilac'],['#7BD88F','Sprout green'],
+  ['#F4C79B','Peach'],['#2A1A4A','Midnight']
+];
+function defaultBed(){ return { blanket:'#7A4FD0', pillow:'#FFF4E0' }; }
+function renderBed(){
+  var b = state.bed || defaultBed();
+  var bl = document.getElementById('bedBlanket');
+  if (bl) bl.setAttribute('fill', b.blanket);
+  var sh = document.getElementById('bedBlanketShade');
+  if (sh) sh.setAttribute('fill', bodyShade(b.blanket, 1.22));
+  var pi = document.getElementById('bedPillow');
+  if (pi) pi.setAttribute('fill', b.pillow);
+  [['blanketSwatches','blanket'], ['pillowSwatches','pillow']].forEach(function(pair){
+    var box = document.getElementById(pair[0]);
+    if (!box) return;
+    box.querySelectorAll('.swatch').forEach(function(btn){
+      btn.setAttribute('aria-pressed', btn.dataset.color === b[pair[1]] ? 'true' : 'false');
+    });
+  });
+}
+function setBedColor(slot, color, origin){
+  if (!state.bed) state.bed = defaultBed();
+  state.bed[slot] = color;
+  renderBed();
+  scheduleSave();
+  xlog('bed_colors', { slot: slot, color: color, blanket: state.bed.blanket,
+    pillow: state.bed.pillow, origin: origin });
+  journalAppend('home', 'The being\u2019s bed was redecorated: the ' + slot + ' is now ' + color
+    + ' (blanket ' + state.bed.blanket + ', pillow ' + state.bed.pillow
+    + '; origin: ' + origin + ').');
+  roomLog('the being\u2019s bed was redecorated: the ' + slot + ' is now ' + color + ' (origin: ' + origin + ')');
+}
+function buildBedSwatches(){
+  [['blanketSwatches', BED_BLANKETS, 'blanket'], ['pillowSwatches', BED_PILLOWS, 'pillow']]
+  .forEach(function(cfg){
+    var box = document.getElementById(cfg[0]);
+    if (!box) return;
+    cfg[1].forEach(function(pair){
+      var btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'swatch';
+      btn.dataset.color = pair[0];
+      btn.style.background = pair[0];
+      btn.title = pair[1];
+      btn.setAttribute('aria-label', pair[1]);
+      btn.setAttribute('aria-pressed', 'false');
+      btn.addEventListener('click', function(){ setBedColor(cfg[2], pair[0], 'visitor'); });
+      box.appendChild(btn);
+    });
+  });
+}
+
+/* ================= The being's art =================
+   The painting easel, the two frames on the wall, and the gallery.
+
+   HONESTY, up front: the painter is a PROCEDURAL PAINTER ON THE
+   ENVIRONMENT SIDE. A seeded draw (mulberry32, the house's seeded
+   RNG) picks a palette and a motif and lays down a 20x15 pixel
+   canvas, deterministically: paintArtwork(seed) is a pure function,
+   so any piece can be re-derived from the seed recorded with it.
+   This is the mount point for model-generated art when generation
+   lands; today no model paints, and the panel badge says so.
+
+   Each artwork is a record {id, seed, palette, motif, title, grid,
+   createdAt, origin}, journaled in the page journal and in the
+   experiment log (art_created). Hanging is the being's own act,
+   scored in Deliberate like everything else: a piece goes into a
+   free wall slot, or, when both frames are full, replaces the piece
+   that has hung the longest (art_hung / art_replaced). A visitor may
+   invite the being to paint (origin being-visitor-occasion); the
+   invitation never hangs anything. */
+var ART_W = 20, ART_H = 15;
+var ART_PALETTES = [
+  { name:'violet dusk',  colors:['#2A1A4A','#5B3FA0','#A970FF','#7BD88F','#FFD93C','#FFF4E0'] },
+  { name:'signal sky',   colors:['#0E2A4A','#1D6FA5','#4CC9F0','#7BD88F','#FFD93C','#FFF4E0'] },
+  { name:'berry garden', colors:['#3A1030','#B03A5B','#FF6B9D','#3E9B4F','#FFD93C','#FFF4E0'] },
+  { name:'crayon box',   colors:['#5B3FA0','#FF9A3C','#FF6B9D','#4CC9F0','#FFD93C','#FFF4E0'] },
+  { name:'deep sea',     colors:['#0B2239','#14507A','#2E86AB','#7BD88F','#CDEFFF','#FFD93C'] },
+  { name:'ember',        colors:['#2E0E0E','#8C2F1B','#E25822','#FF9A3C','#FFD93C','#FFF4E0'] }
+];
+function artGridFill(v){
+  var g = [];
+  for (var y = 0; y < ART_H; y++) { var r = []; for (var x = 0; x < ART_W; x++) r.push(v); g.push(r); }
+  return g;
+}
+function artDisc(g, cx, cy, r, v){
+  for (var y = 0; y < ART_H; y++) for (var x = 0; x < ART_W; x++) {
+    var dx = x - cx, dy = (y - cy) * 1.35;
+    if (dx * dx + dy * dy <= r * r) g[y][x] = v;
+  }
+}
+function artRect(g, x0, y0, x1, y1, v){
+  for (var y = Math.max(0, y0); y <= Math.min(ART_H - 1, y1); y++)
+    for (var x = Math.max(0, x0); x <= Math.min(ART_W - 1, x1); x++) g[y][x] = v;
+}
+var ART_PAINTERS = {
+  'sun over hills': function(g, rng){
+    var y, x;
+    for (y = 0; y < ART_H; y++) for (x = 0; x < ART_W; x++)
+      g[y][x] = y < 4 ? 0 : y < 7 ? 1 : 2;
+    var sx = 4 + Math.floor(rng() * 12), sy = 3 + Math.floor(rng() * 2);
+    artDisc(g, sx, sy, 3.1, 4); artDisc(g, sx, sy, 2.1, 4);
+    var ph = rng() * 6.28;
+    for (x = 0; x < ART_W; x++) {
+      var hy = 10 + Math.round(Math.sin(x * 0.45 + ph) * 1.2);
+      for (y = hy; y < ART_H; y++) g[y][x] = 3;
+      for (y = ART_H - 2; y < ART_H; y++) g[y][x] = 1;
+    }
+  },
+  'moon and stars': function(g, rng){
+    var i, x, y;
+    for (i = 0; i < 30; i++) g[Math.floor(rng() * 10)][Math.floor(rng() * ART_W)] = rng() < 0.3 ? 4 : 5;
+    artDisc(g, 15, 3, 2.6, 5);
+    artDisc(g, 16.2, 2.4, 2.2, 0); /* the crescent's bite */
+    for (y = 12; y < ART_H; y++) for (x = 0; x < ART_W; x++) g[y][x] = 1;
+    for (i = 0; i < 8; i++) g[12][Math.floor(rng() * ART_W)] = 3;
+  },
+  'the cat, asleep in the sun': function(g, rng){
+    var x, y;
+    for (y = 0; y < 10; y++) for (x = 0; x < ART_W; x++) g[y][x] = 1;
+    for (y = 10; y < ART_H; y++) for (x = 0; x < ART_W; x++) g[y][x] = 0;
+    for (y = 0; y < 10; y++) for (x = 0; x < ART_W; x++)
+      if (x > 11 - y * 0.35 && rng() < 0.24) g[y][x] = 4; /* sunbeam flecks */
+    artDisc(g, 10, 12.2, 6.2, 2); /* the rug */
+    artDisc(g, 10, 11.8, 3.6, 5); /* the cat, a light loaf */
+    artDisc(g, 6.6, 11.0, 1.5, 5); /* her head */
+    g[9][6] = 5; g[9][8] = 5;     /* her ears */
+    g[10][7] = 0;                 /* one closed eye */
+    g[12][14] = 5; g[11][15] = 5; g[10][15] = 5; /* the tail, curled up */
+  },
+  'a house with a lit window': function(g, rng){
+    var i, x, y;
+    for (i = 0; i < 14; i++) g[Math.floor(rng() * 6)][Math.floor(rng() * ART_W)] = 5;
+    artDisc(g, 17, 2, 1.4, 5);
+    for (y = 12; y < ART_H; y++) for (x = 0; x < ART_W; x++) g[y][x] = 3;
+    artRect(g, 6, 6, 13, 11, 2);            /* the house */
+    artRect(g, 5, 5, 14, 5, 1); artRect(g, 6, 4, 13, 4, 1); /* the roof */
+    artRect(g, 12, 2, 12, 4, 1);            /* the chimney */
+    artRect(g, 9, 9, 10, 11, 0);            /* the door */
+    artRect(g, 11, 7, 12, 8, 4);            /* the lit window */
+    g[13][3] = 4; g[13][16] = 4;            /* path stones, catching the light */
+  },
+  'waves': function(g, rng){
+    var x, y, b;
+    for (b = 0; b < 5; b++) {
+      var base = b * 3, col = [1, 2, 3, 2, 1][b], ph = rng() * 6.28;
+      for (x = 0; x < ART_W; x++) {
+        var yy = base + Math.round(Math.sin(x * 0.7 + ph) * 0.8);
+        for (y = Math.max(0, yy); y <= Math.min(ART_H - 1, yy + 2); y++) g[y][x] = col;
+        if (rng() < 0.16) g[Math.max(0, yy)][x] = 5; /* foam */
+      }
+    }
+  },
+  'garden rows': function(g, rng){
+    var x, y, i;
+    for (y = 0; y < ART_H; y++) for (x = 0; x < ART_W; x++) g[y][x] = y < 5 ? 0 : y < 9 ? 1 : 1;
+    for (y = 9; y < ART_H; y++) for (x = 0; x < ART_W; x++) g[y][x] = (x % 4 === 3) ? 0 : 1;
+    var stems = [2, 5, 8, 11, 14, 17];
+    for (i = 0; i < stems.length; i++) {
+      var sx = stems[i] + (rng() < 0.5 ? 0 : 1), top = 4 + Math.floor(rng() * 2);
+      for (y = top; y < 10; y++) g[y][sx] = 3;
+      artDisc(g, sx, top - 1, 1.3, i % 2 ? 4 : 2); /* the flower head */
+      g[top - 1][sx] = 5;
+    }
+  },
+  'a stack of tensors': function(g, rng){
+    var i;
+    for (i = 0; i < 8; i++) {
+      var w = 2 + Math.floor(rng() * 5), h = 1 + Math.floor(rng() * 3);
+      var x0 = Math.floor(rng() * (ART_W - w)), y0 = Math.floor(rng() * (ART_H - h));
+      artRect(g, x0, y0, x0 + w - 1, y0 + h - 1, 1 + Math.floor(rng() * 5));
+    }
+    for (i = 0; i < 10; i++) g[Math.floor(rng() * ART_H)][Math.floor(rng() * ART_W)] = 5;
+  }
+};
+var ART_MOTIFS = Object.keys(ART_PAINTERS);
+/* The painter itself: a pure function of the seed. Same seed, same
+ * picture, forever; that is what makes a painting replayable data
+ * rather than a shrug. */
+function paintArtwork(seed){
+  var rng = rngFromSeed(seed >>> 0);
+  var pal = ART_PALETTES[Math.floor(rng() * ART_PALETTES.length)];
+  var motif = ART_MOTIFS[Math.floor(rng() * ART_MOTIFS.length)];
+  var grid = artGridFill(0);
+  ART_PAINTERS[motif](grid, rng, pal);
+  return { paletteName: pal.name, colors: pal.colors, motif: motif, grid: grid };
+}
+function titleOfArt(artId){
+  var a = (state.art || []).filter(function(x){ return x.id === artId; })[0];
+  return a ? a.title : artId;
+}
+function unhungArt(){
+  var hung = (state.artHung || []).filter(Boolean);
+  return (state.art || []).filter(function(a){ return hung.indexOf(a.id) < 0; });
+}
+function hoursSinceArt(){
+  if (!state.art || !state.art.length) return 24;
+  var t = Date.parse(state.art[state.art.length - 1].createdAt);
+  return isFinite(t) ? Math.max(0, (Date.now() - t) / 3600000) : 24;
+}
+function createArtwork(origin, seed){
+  var painted = paintArtwork(seed);
+  state.artCount = (state.artCount || 0) + 1;
+  var art = { id:'art-' + state.artCount, seed: seed >>> 0,
+    palette: { name: painted.paletteName, colors: painted.colors },
+    motif: painted.motif, title: painted.motif + ' in ' + painted.paletteName,
+    grid: painted.grid, createdAt: new Date().toISOString(), origin: origin };
+  if (!Array.isArray(state.art)) state.art = [];
+  state.art.push(art);
+  xlog('art_created', { artworkId: art.id, seed: art.seed, palette: art.palette.name,
+    motif: art.motif, origin: origin });
+  journalAppend('art', state.beingName + ' painted "' + art.title + '" at the easel '
+    + '(procedural, environment-made; seed ' + art.seed + '; origin: ' + origin + ').');
+  renderArt();
+  scheduleSave();
+  return art;
+}
+/* Hang one piece. A free slot is taken first; replacement (only when
+ * allowReplace, which is the hang-art activity's prerogative, not a
+ * fresh painting's) retires the longest-hung piece. Returns
+ * {slot (1-based), replaced (artwork id or null)}, or null when both
+ * frames are full and replacement was not allowed. */
+function hangArtwork(artId, origin, allowReplace){
+  if (!Array.isArray(state.artHung)) state.artHung = [null, null];
+  if (!Array.isArray(state.artHungAt)) state.artHungAt = [0, 0];
+  var slot = state.artHung.indexOf(null);
+  var replaced = null;
+  if (slot < 0) {
+    if (!allowReplace) return null;
+    slot = state.artHungAt[1] < state.artHungAt[0] ? 1 : 0;
+    replaced = state.artHung[slot];
+  }
+  state.artHung[slot] = artId;
+  state.artHungAt[slot] = Date.now();
+  if (replaced) {
+    xlog('art_replaced', { slot: slot + 1, artworkId: artId, replacedArtworkId: replaced, origin: origin });
+    journalAppend('art', state.beingName + ' took down "' + titleOfArt(replaced) + '" and hung "'
+      + titleOfArt(artId) + '" in wall slot ' + (slot + 1) + ' in its place (origin: ' + origin + ').');
+  } else {
+    xlog('art_hung', { slot: slot + 1, artworkId: artId, origin: origin });
+    journalAppend('art', state.beingName + ' hung "' + titleOfArt(artId) + '" in wall slot '
+      + (slot + 1) + ' (origin: ' + origin + ').');
+  }
+  renderArt();
+  scheduleSave();
+  return { slot: slot + 1, replaced: replaced };
+}
+/* Paint one piece. A being-deliberate painting is hung into a free
+ * frame as the second half of the same visit; a visitor-occasion
+ * painting is never hung by the invitation. */
+function beingPaint(origin, seed){
+  var s = (typeof seed === 'number' && isFinite(seed)) ? (seed >>> 0)
+    : (((Date.now() % 2147483647) ^ Math.imul((state.artCount || 0) + 1, 40503)) >>> 0);
+  var art = createArtwork(origin, s);
+  var hung = origin === 'being-deliberate' ? hangArtwork(art.id, origin, false) : null;
+  return { art: art, hung: hung };
+}
+/* The hang-art act itself: the newest waiting piece goes up. */
+function beingHangArt(origin){
+  var waiting = unhungArt();
+  if (!waiting.length) return null;
+  var art = waiting[waiting.length - 1];
+  var res = hangArtwork(art.id, origin, true);
+  if (res) res.art = art;
+  return res;
+}
+/* ---- rendering: the easel miniature, the wall frames, the gallery ---- */
+var WALL_SLOT_RECTS = [ {x:405, y:19, w:32, h:30}, {x:405, y:71, w:32, h:30} ];
+var EASEL_ART_RECT = { x:47, y:201, w:56, h:45 };
+function artSvgCells(art, rect){
+  var cw = rect.w / ART_W, ch = rect.h / ART_H, s = '';
+  for (var y = 0; y < ART_H; y++) for (var x = 0; x < ART_W; x++) {
+    s += '<rect x="' + (rect.x + x * cw).toFixed(1) + '" y="' + (rect.y + y * ch).toFixed(1)
+      + '" width="' + (cw + 0.4).toFixed(1) + '" height="' + (ch + 0.4).toFixed(1)
+      + '" fill="' + art.palette.colors[art.grid[y][x]] + '"/>';
+  }
+  return s;
+}
+function drawArtCanvas(cv, art, scale){
+  if (!cv || !art) return;
+  cv.width = ART_W * scale; cv.height = ART_H * scale;
+  var c2 = cv.getContext('2d');
+  if (!c2) return;
+  for (var y = 0; y < ART_H; y++) for (var x = 0; x < ART_W; x++) {
+    c2.fillStyle = art.palette.colors[art.grid[y][x]];
+    c2.fillRect(x * scale, y * scale, scale, scale);
+  }
+}
+function renderArt(){
+  var eg = document.getElementById('easelArtG');
+  if (eg) eg.innerHTML = (state.art && state.art.length)
+    ? artSvgCells(state.art[state.art.length - 1], EASEL_ART_RECT) : '';
+  for (var i = 0; i < 2; i++) {
+    var g = document.getElementById('wallArt' + i + 'G');
+    if (!g) continue;
+    var id = state.artHung ? state.artHung[i] : null;
+    var art = id ? (state.art || []).filter(function(a){ return a.id === id; })[0] : null;
+    g.innerHTML = art ? artSvgCells(art, WALL_SLOT_RECTS[i]) : '';
+  }
+  var line = document.getElementById('artCountLine');
+  if (line) {
+    var hungN = (state.artHung || []).filter(Boolean).length;
+    line.textContent = (!state.art || !state.art.length)
+      ? 'No paintings yet. The easel is ready when it is.'
+      : state.art.length + ' painting(s) made \u00B7 ' + hungN + ' on the wall \u00B7 '
+        + unhungArt().length + ' waiting in the gallery';
+  }
+  var gal = document.getElementById('artGallery');
+  if (!gal) return;
+  gal.innerHTML = '';
+  if (!state.art || !state.art.length) {
+    var p = document.createElement('p');
+    p.className = 'artempty';
+    p.textContent = 'Nothing here yet. When the being paints, its pieces gather here, newest first, whether or not they reach the wall.';
+    gal.appendChild(p);
+    return;
+  }
+  state.art.slice().reverse().forEach(function(art){
+    var slot = (state.artHung || []).indexOf(art.id);
+    var btn = document.createElement('button');
+    btn.type = 'button'; btn.className = 'artitem';
+    var cv = document.createElement('canvas');
+    cv.width = ART_W * 3; cv.height = ART_H * 3;
+    cv.setAttribute('aria-hidden', 'true');
+    btn.appendChild(cv);
+    var meta = document.createElement('span');
+    var t = document.createElement('span'); t.className = 'atitle'; t.textContent = '"' + art.title + '"';
+    var m = document.createElement('span'); m.className = 'ameta';
+    m.textContent = art.motif + ' \u00B7 palette ' + art.palette.name + ' \u00B7 seed ' + art.seed
+      + ' \u00B7 ' + new Date(art.createdAt).toLocaleString()
+      + ' \u00B7 ' + (slot >= 0 ? 'on the wall: slot ' + (slot + 1) : 'not hung')
+      + ' \u00B7 origin: ' + art.origin;
+    meta.appendChild(t);
+    meta.appendChild(document.createElement('br'));
+    meta.appendChild(m);
+    btn.appendChild(meta);
+    btn.addEventListener('click', function(){ showArtOverlay(art.id); });
+    gal.appendChild(btn);
+    drawArtCanvas(cv, art, 3);
+  });
+}
+function showArtOverlay(artId){
+  var art = (state.art || []).filter(function(a){ return a.id === artId; })[0];
+  var ov = document.getElementById('artOverlay');
+  if (!art || !ov) return;
+  drawArtCanvas(document.getElementById('artOverlayCanvas'), art, 12);
+  var t = document.getElementById('artOverlayTitle');
+  if (t) t.textContent = '"' + art.title + '"';
+  var m = document.getElementById('artOverlayMeta');
+  if (m) m.textContent = art.motif + ' \u00B7 palette ' + art.palette.name + ' \u00B7 seed ' + art.seed
+    + ' \u00B7 painted ' + new Date(art.createdAt).toLocaleString()
+    + ' \u00B7 procedural, environment-made (seeded); the mount point for model-generated art later';
+  ov.hidden = false;
+}
+function closeArtOverlay(){
+  var ov = document.getElementById('artOverlay');
+  if (ov) ov.hidden = true;
+}
+
 /* ================= Modular character body =================
    Gizmo's Modular Character Body System, Implementation Brief v0.1
    (Dec 8, 2026), built for this page. The circular placeholder is
@@ -330,7 +718,7 @@ var HAIR_STYLES = ['tuft', 'bob', 'long', 'mohawk', 'bun', 'bald'];
 var HAIR_COLORS = { tuft:'#8A5A33', bob:'#5B3A22', long:'#3E2A18', mohawk:'#B03A5B', bun:'#2E2A26', bald:'#8A5A33' };
 var SHIRT_STYLES = ['tee', 'hoodie', 'sweater', 'dress', 'overalls'];
 var PANTS_STYLES = ['jeans', 'slacks', 'shorts'];
-var SHOE_STYLES = ['canvas', 'sneakers', 'boots', 'bare'];
+var SHOE_STYLES = ['canvas', 'sneakers', 'boots', 'slippers', 'bare'];
 var HAT_STYLES = ['none', 'cap', 'beanie', 'santa'];
 function defaultWardrobe(){ return { hair:'bob', shirt:'tee', pants:'jeans', shoes:'canvas', hat:'none' }; }
 /* The bootstrap clothing set: fixed, neutral, and labeled. It is what
@@ -410,6 +798,7 @@ function pantsColorOf(style){
 function shoeColorOf(style){
   if (style === 'sneakers') return '#FF6B9D';
   if (style === 'boots') return '#6E452A';
+  if (style === 'slippers') return '#C74A6B';
   if (style === 'bare') return '#F4C79B';
   return '#FFF6E8'; /* canvas */
 }
@@ -736,6 +1125,12 @@ var SPR = {
     "KDDDDDDDK",
     ".KKKKKKK."
   ],
+  brush: [
+    "...RR",
+    "..RR.",
+    ".WW..",
+    "WW..."
+  ],
   lyingHead: [
     "...KKKKKKK...",
     ".KKSSSSSSSKK.",
@@ -825,6 +1220,7 @@ var BODY_POSES = {
   walk:     { posture:'stand', arms:['down', 'down'], legs:'walk' },
   bounce:   { posture:'stand', arms:['down', 'down'], legs:'stand' },
   ponder:   { posture:'stand', arms:['down', 'chin'], legs:'stand' },
+  paint:    { posture:'stand', arms:['down', 'fwd'], legs:'stand', prop:'brush' },
   wardrobe: { posture:'stand', arms:['down', 'up'], legs:'stand' },
   mirror:   { posture:'stand', arms:['down', 'down'], legs:'stand' },
   door:     { posture:'stand', arms:['down', 'up'], legs:'stand' },
@@ -849,6 +1245,7 @@ var STATION_BODY = {
   computer:   { pose:'game', facing:'up' },
   cushion:    { pose:'meditate', facing:'down' },
   contemplate:{ pose:'study', facing:'up' },
+  easel:      { pose:'paint', facing:'up' },
   catbed:     { pose:'petcat', facing:'down' },
   catbowl:    { pose:'feed', facing:'down' },
   catlitter:  { pose:'scoop', facing:'down' },
@@ -1147,6 +1544,7 @@ function bodyComposeFront(ctx, pal, outfit, def, expr, frame, bobY, back){
   /* props and expressive indicators */
   if (def.prop === 'book') bodyDrawMap(ctx, SPR.book, 11, 24 + bobY, pal);
   if (def.prop === 'controller') bodyDrawMap(ctx, SPR.controller, 12, 25 + bobY, pal);
+  if (def.prop === 'brush') bodyDrawMap(ctx, SPR.brush, 23, 22 + bobY, pal);
   if (expr.indicator === 'heart') { bodyRect(ctx, 26, 2 + bobY, 2, 2, '#FF6B9D'); bodyRect(ctx, 25, 3 + bobY, 4, 1, '#FF6B9D'); bodyRect(ctx, 26, 4 + bobY, 2, 1, '#FF6B9D'); }
   if (expr.indicator === 'sparkle') { bodyRect(ctx, 26, 2 + bobY, 1, 3, '#FFD93C'); bodyRect(ctx, 25, 3 + bobY, 3, 1, '#FFD93C'); }
   if (bodyPose === 'ponder') { bodyRect(ctx, 25, 1 + bobY, 3, 4, '#FFF6E8'); bodyRect(ctx, 26, 2 + bobY, 1, 1, '#26142F'); bodyRect(ctx, 26, 4 + bobY, 1, 1, '#26142F'); }
@@ -1197,6 +1595,7 @@ function bodyComposeSide(ctx, pal, outfit, def, expr, frame, bobY){
   else if (outfit.hat === 'santa' || state.accessory === 'santa') bodyDrawMap(ctx, SPR.hatSanta, 9, 1 + bobY, pal);
   if (def.prop === 'book') bodyDrawMap(ctx, SPR.book, 8, 24 + bobY, pal);
   if (def.prop === 'controller') bodyDrawMap(ctx, SPR.controller, 9, 25 + bobY, pal);
+  if (def.prop === 'brush') bodyDrawMap(ctx, SPR.brush, 9, 23 + bobY, pal);
 }
 function bodyComposeLying(ctx, pal, outfit, expr){
   /* Lying down (rest on the rug, sleep and dream in the bed): the
@@ -2048,6 +2447,51 @@ var OUTFITS = [
   {name:'Midnight mohawk', note:'hoodie, beanie', color:'#B03A5B', shape:'imp', accessory:'none',
    wardrobe:{hair:'mohawk', shirt:'hoodie', pants:'slacks', shoes:'sneakers', hat:'beanie'}}
 ];
+/* The ten starter outfits (JD's closet, Dec 8 2026): ten named
+ * presets, every one a different color, shorts and jeans both in
+ * the mix, shoes and slippers both in the mix. Each stages its
+ * garments exactly like the rail always has; the road from staged
+ * to worn is the existing avatar path, Propose then Decide, and the
+ * Decide is what seals it and records body_worn. No new machinery:
+ * a preset is data, the decision is the engine's. */
+var STARTER_OUTFITS = [
+  {name:'Starter: Tensor violet tee', note:'tee, jeans and canvas shoes', color:'#A970FF', shape:'orb', accessory:'none',
+   wardrobe:{hair:'bob', shirt:'tee', pants:'jeans', shoes:'canvas', hat:'none'}},
+  {name:'Starter: Warm orange shorts', note:'tee, shorts and sneakers', color:'#FF9A3C', shape:'orb', accessory:'none',
+   wardrobe:{hair:'tuft', shirt:'tee', pants:'shorts', shoes:'sneakers', hat:'none'}},
+  {name:'Starter: Berry pink dress', note:'dress, shorts and slippers', color:'#FF6B9D', shape:'blob', accessory:'none',
+   wardrobe:{hair:'long', shirt:'dress', pants:'shorts', shoes:'slippers', hat:'none'}},
+  {name:'Starter: Signal sky overalls', note:'overalls, jeans, boots and a cap', color:'#4CC9F0', shape:'orb', accessory:'none',
+   wardrobe:{hair:'tuft', shirt:'overalls', pants:'jeans', shoes:'boots', hat:'cap'}},
+  {name:'Starter: Sprout green hoodie', note:'hoodie, slacks and canvas shoes', color:'#7BD88F', shape:'orb', accessory:'none',
+   wardrobe:{hair:'bun', shirt:'hoodie', pants:'slacks', shoes:'canvas', hat:'none'}},
+  {name:'Starter: Crayon gold sweater', note:'sweater, slacks and boots', color:'#FFD93C', shape:'orb', accessory:'none',
+   wardrobe:{hair:'bob', shirt:'sweater', pants:'slacks', shoes:'boots', hat:'none'}},
+  {name:'Starter: Pale lilac lounger', note:'hoodie, shorts and slippers', color:'#D9BFFF', shape:'blob', accessory:'none',
+   wardrobe:{hair:'long', shirt:'hoodie', pants:'shorts', shoes:'slippers', hat:'none'}},
+  {name:'Starter: Crimson stagehand', note:'tee, slacks, boots and a beanie', color:'#B03A5B', shape:'imp', accessory:'none',
+   wardrobe:{hair:'mohawk', shirt:'tee', pants:'slacks', shoes:'boots', hat:'beanie'}},
+  {name:'Starter: Teal tinkerer', note:'overalls, shorts, canvas shoes and a cap', color:'#2EC4B6', shape:'orb', accessory:'none',
+   wardrobe:{hair:'bun', shirt:'overalls', pants:'shorts', shoes:'canvas', hat:'cap'}},
+  {name:'Starter: Midnight scholar', note:'sweater, jeans, slippers and a beanie', color:'#5B3FA0', shape:'orb', accessory:'none',
+   wardrobe:{hair:'bob', shirt:'sweater', pants:'jeans', shoes:'slippers', hat:'beanie'}}
+];
+OUTFITS = OUTFITS.concat(STARTER_OUTFITS);
+/* Stage one outfit: the demo face and the wardrobe layers take the
+ * preset's values, and the log says plainly that staging is not
+ * wearing. The being wears the look when a self-image is decided. */
+function applyOutfit(o){
+  state.color = o.color; state.shape = o.shape; state.accessory = o.accessory;
+  var ss = document.getElementById('shapeSel'); if (ss) ss.value = o.shape;
+  var as = document.getElementById('accSel'); if (as) as.value = o.accessory;
+  if (o.wardrobe) {
+    state.wardrobe = JSON.parse(JSON.stringify(o.wardrobe));
+    syncWardrobeControls();
+  }
+  renderBeing(); scheduleSave();
+  roomLog('tried on the "' + o.name + '" outfit at the closet (demo rail: the demo face changed; the engine record did not'
+    + (o.wardrobe ? (bodyConfirmed() ? '; the wardrobe layers are worn' : '; the wardrobe layers are staged, worn once a self-image is decided') : '') + ')');
+}
 function buildOutfitRail(){
   var rail = document.getElementById('outfitRail');
   if (!rail) return;
@@ -2060,18 +2504,9 @@ function buildOutfitRail(){
     var note = document.createElement('span'); note.className = 'onote'; note.textContent = o.note;
     btn.appendChild(dot); btn.appendChild(label); btn.appendChild(note);
     btn.addEventListener('click', function(){
-      state.color = o.color; state.shape = o.shape; state.accessory = o.accessory;
-      document.getElementById('shapeSel').value = o.shape;
-      document.getElementById('accSel').value = o.accessory;
-      if (o.wardrobe) {
-        state.wardrobe = JSON.parse(JSON.stringify(o.wardrobe));
-        syncWardrobeControls();
-      }
+      applyOutfit(o);
       rail.querySelectorAll('.outfit').forEach(function(b){ b.setAttribute('aria-pressed', 'false'); });
       btn.setAttribute('aria-pressed', 'true');
-      renderBeing(); scheduleSave();
-      roomLog('tried on the "' + o.name + '" outfit at the closet (demo rail: the demo face changed; the engine record did not'
-        + (o.wardrobe ? (bodyConfirmed() ? '; the wardrobe layers are worn' : '; the wardrobe layers are staged, worn once a self-image is decided') : '') + ')');
     });
     rail.appendChild(btn);
   });
@@ -2117,6 +2552,7 @@ var ANCHORS = {
   computer:   {x:81,   y:33},
   cushion:    {x:14,   y:79},
   contemplate:{x:81,   y:80},
+  easel:      {x:13,   y:64},
   catbed:     {x:45,   y:88},
   catbowl:    {x:75,   y:88},
   catlitter:  {x:16,   y:89},
@@ -2138,7 +2574,7 @@ function travelMs(){
 var PLACE_LABELS = {
   home:'the rug', closet:'the closet', mirror:'the mirror',
   computer:'the computer desk', cushion:'the meditation cushion',
-  contemplate:'the contemplation desk', catbed:'the cat\u2019s bed corner',
+  contemplate:'the contemplation desk', easel:'the painting easel', catbed:'the cat\u2019s bed corner',
   catbowl:'the cat\u2019s feeding bowl', catlitter:'the litter box',
   cattoys:'the toy box', door:'the front door', jd:'JD',
   beingbed:'the being\u2019s own bed'
@@ -2225,6 +2661,17 @@ function visitStation(place, viaWander, origin){
     roomLog(catVisit(origin || 'being-visitor'));
     return;
   }
+  if (place === 'easel') {
+    /* A click on the easel is an invitation, not an order: the being
+     * paints (origin: being-visitor-occasion), and the piece waits in
+     * the gallery. Hanging it is the being's own deliberate act. */
+    setActivity('Painting at the easel');
+    var paintedV = beingPaint('being-visitor-occasion');
+    roomLog('a visitor invited the being to the easel; it painted "' + paintedV.art.title
+      + '" (procedural, environment-made; seed ' + paintedV.art.seed
+      + '). The piece waits in the gallery until the being chooses to hang it');
+    return;
+  }
   if (place === 'closet') {
     setActivity('Browsing the closet');
     openPop('popStatus', true);
@@ -2267,7 +2714,7 @@ function goToStation(place, viaWander){
   if ((sleepState === 'sleeping' || sleepState === 'dreaming') && place !== 'beingbed') {
     /* A sleeping being is not dragged around the room by the sky. The
      * Wake control in the Deliberate panel is the way to rouse it. */
-    roomLog('the being is asleep in its bed; a click does not drag it around the room. The Wake the being control in the Deliberate panel will rouse it.');
+    roomLog('the being is asleep in its bed; a click does not drag it around the home. The Wake the being control in the Deliberate panel will rouse it.');
     return;
   }
   travelTo(place, function(){ visitStation(place, viaWander); });
@@ -2374,7 +2821,25 @@ var ACTIVITY_DEFS = {
   closet: { label:'Browse the closet', terms:function(){ return [
     {v:(emo('Pride') - 55) * 0.20, t:'Pride is at ' + emo('Pride')},
     {v:(emo('Amusement') - 85) * 0.10, t:'Amusement is at ' + emo('Amusement')} ]; } },
-  wander: { label:'Wander the room', terms:function(){ return [
+  /* Painting at the easel: the pull rises the longer it has been
+   * since the last piece (a bare easel and an empty gallery pull
+   * hardest at first), and Interest and Amusement lean in. The art
+   * itself is procedural and environment-made (see the art section);
+   * the choosing, as ever at this layer, is the scheduler's rule. */
+  paint: { label:'Paint at the easel', terms:function(){ var hrs = hoursSinceArt(); return [
+    {v:Math.min(20, hrs * 2.5), t: !state.art.length ? 'it has never painted; the easel stands ready and the frames are bare'
+      : hrs < 1 ? 'it painted not long ago'
+      : 'about ' + Math.round(hrs) + ' hour(s) since its last painting'},
+    {v:(emo('Interest') - 100) * 0.15, t:'Interest is at ' + emo('Interest')},
+    {v:(emo('Amusement') - 85) * 0.10, t:'Amusement is at ' + emo('Amusement')} ]; } },
+  /* Hanging a finished painting: offered only while an unhung piece
+   * exists (deliberate() scores it in, by hand, like catshoo and the
+   * door). The slot it takes, a free frame or the longest-hung
+   * piece's, is decided at the wall by the same act. */
+  hangart: { label:'Hang a painting on the wall', terms:function(){ var n = unhungArt().length; return [
+    {v:n * 7, t: n + ' finished painting(s) not on the wall yet'},
+    {v:(emo('Pride') - 55) * 0.15, t:'Pride is at ' + emo('Pride')} ]; } },
+  wander: { label:'Wander the home', terms:function(){ return [
     {v:(emo('Excitement') - 80) * 0.20, t:'Excitement is at ' + emo('Excitement')},
     {v:(emo('Boredom') - 55) * 0.15, t:'Boredom is at ' + emo('Boredom')} ]; } },
   rest: { label:'Rest on the rug', terms:function(){ var hrs = hoursSinceRest(); return [
@@ -2442,7 +2907,7 @@ var ACTIVITY_DEFS = {
 };
 var STATION_ACTIVITY = {
   mirror:'mirror', cushion:'meditate', contemplate:'contemplate',
-  computer:'computer', closet:'closet', beingbed:'sleep',
+  computer:'computer', closet:'closet', beingbed:'sleep', easel:'paint',
   catbowl:'catfeed', catlitter:'catscoop', cattoys:'catplay'
   /* catbed is deliberately unmapped: it is a clickable station (a
    * social visit), not a Deliberate registry activity of its own. */
@@ -2609,7 +3074,7 @@ async function ponderBeat(p){
   setActivity(p.subject ? 'Pondering: ' + p.subject : 'Pondering, no subject');
   roomLog((p.mode === 'directed'
       ? 'paused to ponder the choice: "' + p.subject + '"'
-      : 'stopped mid-room and pondered, no subject')
+      : 'stopped in the middle of its home and pondered, no subject')
     + ' (presentation of the Ponder state; no excitation ran; seed ' + p.seed + ')');
   await waitMs(p.mode === 'directed' ? 4200 : 5000);
   if (pin) pin.classList.remove('pondering');
@@ -2691,6 +3156,27 @@ async function executeActivity(sel, rng, planSeed){
     if (!okSleep) return 'set aside: you took the being elsewhere before it could get to its bed';
     return await startSleep('being-deliberate', planSeed);
   }
+  if (id === 'paint') {
+    var okPaint = await travelPromise('easel');
+    if (!okPaint) return 'set aside: you took the being elsewhere before it could paint';
+    bodySetPose('paint', { facing:'up' });
+    setActivity('Painting at the easel');
+    var paintedD = beingPaint('being-deliberate', planSeed);
+    return 'painted "' + paintedD.art.title + '" at the easel (procedural, environment-made; seed '
+      + paintedD.art.seed + ')'
+      + (paintedD.hung
+        ? '; it hung the new piece in wall slot ' + paintedD.hung.slot + ' as the second half of the visit'
+        : '; both wall frames are full, so the piece waits in the gallery for a hanging decision');
+  }
+  if (id === 'hangart') {
+    var okHang = await travelPromise('easel');
+    if (!okHang) return 'set aside: you took the being elsewhere before it could hang a painting';
+    var hungD = beingHangArt('being-deliberate');
+    if (!hungD) return 'reached the easel and found nothing waiting to hang after all';
+    return 'hung "' + hungD.art.title + '" in wall slot ' + hungD.slot
+      + (hungD.replaced ? ', taking down "' + titleOfArt(hungD.replaced) + '", the piece that had hung the longest' : '')
+      + ' (the hanging was the being\u2019s own choice, scored like everything else)';
+  }
   if (id === 'wander') {
     var spots = ['mirror', 'computer', 'closet', 'cushion', 'contemplate'];
     var spot = spots[Math.floor(rng() * spots.length)];
@@ -2698,7 +3184,7 @@ async function executeActivity(sel, rng, planSeed){
     var back = await travelPromise('home');
     if (!back) return 'set aside mid-wander: you took the being elsewhere';
     roomLog('wandered over toward ' + (PLACE_LABELS[spot] || spot) + ' and back to the rug');
-    return 'wandered the room, looked in at ' + (PLACE_LABELS[spot] || spot)
+    return 'wandered the home, looked in at ' + (PLACE_LABELS[spot] || spot)
       + ', and came back to the rug (the amble itself is presentation)';
   }
   var arrived = await travelPromise(sel.place);
@@ -2764,6 +3250,13 @@ async function deliberate(origin){
     ranked.push(scoreOne({id:'door', place:'door'}, rng, Date.now()));
     ranked.sort(function(a, b){ return b.total - a.total; });
   }
+  if (unhungArt().length) {
+    /* A finished painting waiting in the gallery is on the table:
+     * "hang it on the wall" joins the registry for this cycle only,
+     * scored by the same rule, like the shoo and the door. */
+    ranked.push(scoreOne({id:'hangart', place:'easel'}, rng, Date.now()));
+    ranked.sort(function(a, b){ return b.total - a.total; });
+  }
   var sel = ranked[0];
   var plan = { n:delibCycleNo, ts:new Date(), origin:origin, seed:seed,
     registry:ACTIVITY_REGISTRY.map(function(e){ return e.id; }),
@@ -2780,15 +3273,27 @@ async function deliberate(origin){
   var margin = ranked.length > 1 ? sel.total - ranked[1].total : 99;
   var draw = rng();
   var catNeed = pressingCatNeed();
+  /* When art is the cycle's winner or a near-winner, the directed
+   * ponder takes an art subject in the being's own terms: what to
+   * paint, or whether the home feels like theirs. It fits the
+   * existing seam only: the same one-ponder cap, the same beat. */
+  var artSubject = null, artReason = null;
+  if (sel.id === 'paint') { artSubject = 'what to paint'; artReason = 'painting is the choice itself'; }
+  else if (sel.id === 'hangart') { artSubject = 'whether the home feels like theirs'; artReason = 'hanging its own art is the choice itself'; }
+  else if (ranked[1] && ranked[1].id === 'paint' && margin < 10) {
+    artSubject = 'what to paint'; artReason = 'painting was a near-winner this cycle (margin ' + margin.toFixed(1) + ')';
+  } else if (ranked[1] && ranked[1].id === 'hangart' && margin < 10) {
+    artSubject = 'whether the home feels like theirs'; artReason = 'hanging its art was a near-winner this cycle (margin ' + margin.toFixed(1) + ')';
+  }
   if (catNeed || margin < 10 || draw < 0.35) {
     plan.ponder = catNeed
       ? { mode:'directed', subject:catNeed.question, cat:true, seed:(seed ^ 0x9E3779B9) >>> 0,
           reason: catNeed.why + (sel.id === catNeed.activityId
             ? '; the scores chose the matching care'
             : '; the scores chose "' + sel.label + '" first') }
-      : { mode:'directed', subject:sel.label, seed:(seed ^ 0x9E3779B9) >>> 0,
-          reason: margin < 10 ? 'the top scores were close (margin ' + margin.toFixed(1) + ')'
-                              : 'the seeded draw called for a pause first' };
+      : { mode:'directed', subject: artSubject || sel.label, seed:(seed ^ 0x9E3779B9) >>> 0,
+          reason: artReason || (margin < 10 ? 'the top scores were close (margin ' + margin.toFixed(1) + ')'
+                              : 'the seeded draw called for a pause first') };
     renderPlan();
     await ponderBeat(plan.ponder);
   }
@@ -5018,7 +5523,7 @@ function init(){
   renderCat();
   renderCatSprite();
   renderXlogCount();
-  xlog('session', {note: 'room opened; the log resumes'});
+  xlog('session', {note: 'home opened; the log resumes'});
   catEl().addEventListener('click', petTheCat);
   document.getElementById('catFeedBtn').addEventListener('click', function(){ roomLog(catCare('feed', 'visitor')); });
   document.getElementById('catScoopBtn').addEventListener('click', function(){ roomLog(catCare('scoop', 'visitor')); });
@@ -5035,6 +5540,27 @@ function init(){
   syncDreamCfgToControls();
   renderSleepState();
   renderDreamRecord();
+  /* The being's bed colors and its art: swatches, the bed as saved,
+   * the easel and the wall as saved, and the frames' own clicks. */
+  buildBedSwatches();
+  renderBed();
+  renderArt();
+  document.getElementById('artInviteBtn').addEventListener('click', function(){ goToStation('easel', false); });
+  document.getElementById('artOverlayClose').addEventListener('click', closeArtOverlay);
+  var artOv = document.getElementById('artOverlay');
+  if (artOv) artOv.addEventListener('click', function(e){ if (e.target === artOv) closeArtOverlay(); });
+  document.querySelectorAll('.wallslot').forEach(function(g){
+    var idx = Number(g.getAttribute('data-slot'));
+    var open = function(){
+      var id = state.artHung ? state.artHung[idx] : null;
+      if (id) showArtOverlay(id);
+      else roomLog('that frame on the wall is empty; the being hangs what it paints there, by its own choice');
+    };
+    g.addEventListener('click', open);
+    g.addEventListener('keydown', function(e){
+      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(); }
+    });
+  });
   document.querySelectorAll('.catspot').forEach(function(g){
     var spot = g.getAttribute('data-spot');
     g.addEventListener('click', function(){ catSpotClick(spot); });

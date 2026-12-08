@@ -23,13 +23,14 @@
   <section class="about">
     <h2 class="display">About this site, honestly</h2>
     <p><b>What this is:</b> the browser edition of Tensor Beings, now arranged as the being's
-    room: a top-down Stardew-style room with named places in it. The being's
-    <b>Status</b> rail stands on the room's left and its <b>State</b> rail on the
-    right, each scrolling on its own (on narrow screens they stack below the room,
+    home: a top-down Stardew-style room with named places in it. The being's
+    <b>Status</b> rail stands on the home's left and its <b>State</b> rail on the
+    right, each scrolling on its own (on narrow screens they stack below the home,
     behind their tabs). Click the furniture to send the being there: the
     <b>closet</b>, the <b>mirror</b>, the <b>meditation cushion</b>, the
-    <b>contemplation desk</b>, the <b>computer desk</b>, the being's <b>own bed</b>,
-    and the <b>cat's corner</b>: her bed, her feeding bowl and her litter box. Below the room sit the chat,
+    <b>contemplation desk</b>, the <b>computer desk</b>, the <b>painting easel</b>,
+    the being's <b>own bed</b>,
+    and the <b>cat's corner</b>: her bed, her feeding bowl and her litter box. Below the home sit the chat,
     the Reflect panel, the Engine Room, the computer desk's working surface, the pack
     converter and the journals, all still reachable.</p>
     <p><b>What is wired now:</b> the NTSE/PCHIE engine compiled to WebAssembly
@@ -42,14 +43,14 @@
     functions; the panels below show their full results. Those parts carry the
     <span class="badge real">real</span> treatment.</p>
     <p><b>The wandering is presentation:</b> with Wander on, the being ambles between the
-    room's places on its own when you are not interacting, and when it arrives at a
+    home's places on its own when you are not interacting, and when it arrives at a
     function station it really performs that function through the engine (a mirror read,
     a meditation with its act seal, a contemplation that lands a proposal). The amble
     itself is theatre and is labelled <span class="badge demo">ambient</span>; the calls
     and seals it names are real, and contemplation still cannot decide anything. It
     pauses while the tab is hidden and keeps a gentle pace.</p>
     <p><b>Deliberate, as a scheduler prototype:</b> the being now runs deliberate cycles
-    in the room. It surveys the activities registered in the room itself (the five
+    in the home. It surveys the activities registered in the home itself (the
     stations, plus wandering and resting), scores each one by a defined rule (a mood
     pull from its current feelings, a recency term, and a seeded tie-break whose seed
     is recorded in the plan and in the page journal), chooses the highest, and goes and
@@ -191,10 +192,10 @@
     with: without the people who came before us, none of this is possible.</p>
   </section>
 
-  <!-- ================= The Being's Room ================= -->
+  <!-- ================= The Being's Home ================= -->
   <section class="roomwrap" aria-labelledby="h-room">
     <div class="roomhead">
-      <h2 class="display" id="h-room">The Being's Room</h2>
+      <h2 class="display" id="h-room">The Being's Home</h2>
       <div class="roomctl">
         <label class="wanderctl" for="wanderToggle">
           <input type="checkbox" id="wanderToggle" checked>
@@ -206,14 +207,16 @@
     </div>
     <p class="dim small roomhint">The <b>Status</b> rail stands on the left and the
     <b>State</b> rail on the right, each scrolling on its own; on narrow screens they
-    stack below the room, behind their tabs. Click the closet, the mirror, the
-    cushion, the contemplation desk or the computer desk to send the being over. Click
+    stack below the home, behind their tabs. Click the closet, the mirror, the
+    cushion, the contemplation desk or the computer desk to send the being over, and
+    click the painting easel to invite it to paint. The two frames on the wall are
+    where it hangs what it makes, by its own choice. Click
     the cat's bowl, litter box, bed or toy box to send the being to help <span class="catNameText">Miso</span>, the
     Chief Purring Officer (a scripted companion); click her scratching post,
     cardboard box or the sunbeam to invite her over, and click <span class="catNameText">Miso</span> herself to
     say hello. With
     Wander on, it visits the places on its own while you watch. The Watch mode button
-    turns the room into a clean stage with a caption bar, for watching or streaming. The <b>Knock on
+    turns the home into a clean stage with a caption bar, for watching or streaming. The <b>Knock on
     the door</b> button is how JD visits in person: the being chooses whether to answer it.</p>
 
     <div class="roomshell">
@@ -301,6 +304,7 @@
                 <option value="canvas">Canvas shoes</option>
                 <option value="sneakers">Pink sneakers</option>
                 <option value="boots">Boots</option>
+                <option value="slippers">Slippers</option>
                 <option value="bare">Bare feet</option>
               </select>
             </div>
@@ -339,13 +343,18 @@
           session with no record held.</p>
 
           <h3 class="display">The closet rail <span class="badge demo">demo</span></h3>
-          <p class="dim small">Outfits to browse, drawn from this page's demo state. Picking
-          one dresses the demo body in the room (color, shape, accessory above are the same
-          controls, and the newer outfits also stage the modular wardrobe layers); it does
-          <b>not</b> change the engine's self-image record, because the bridge cannot propose
-          a custom record yet. Wardrobe layers are worn once a self-image is decided; before
-          that the character keeps its labeled bootstrap set. The decided record's garment
-          count is in the mirror, not on this rail.</p>
+          <p class="dim small">Outfits to browse: the ten starter outfits (and the
+          earlier looks above them in this list's history) each stage their garments
+          here, color, shape, accessory and the modular wardrobe layers alike. Staging
+          is not wearing: the road from this rail to the being's body is the avatar
+          path above, <b>Propose</b> then <b>Decide</b>, and the decision is what the
+          being wears (a <span class="mono">body_worn</span> event records it). Before
+          any decision the character keeps its labeled bootstrap set. One honest
+          seam, unchanged: the engine bridge proposes the engine's own default
+          record, so with the engine live the worn layers follow that record's
+          garment words through the page's render map, while the page-layer record
+          of the decision wears the staged set exactly as chosen here. The decided
+          record's garment count is in the mirror, not on this rail.</p>
           <div class="outfitrail" id="outfitRail"></div>
         </div>
       </div>
@@ -381,6 +390,23 @@
           <circle cx="368" cy="44" r="10" fill="#FFD93C"/>
           <line x1="340" y1="26" x2="340" y2="88" stroke="#5B3FA0" stroke-width="4"/>
           <line x1="289" y1="57" x2="391" y2="57" stroke="#5B3FA0" stroke-width="4"/>
+        </g>
+        <!-- two picture frames on the wall: the being hangs its own art
+             here, by its own choice (Deliberate). Clicking a hung piece
+             shows it larger. The art groups are filled by renderArt(). -->
+        <g class="wallslot" data-slot="0" tabindex="0" role="button"
+           aria-label="Wall picture frame, slot 1: the being hangs its own paintings here">
+          <rect class="slot-glow" x="398" y="10" width="46" height="48" rx="6"/>
+          <rect x="402" y="14" width="38" height="40" rx="3" fill="#5A3A22"/>
+          <rect x="405" y="17" width="32" height="34" fill="#241335"/>
+          <g id="wallArt0G"></g>
+        </g>
+        <g class="wallslot" data-slot="1" tabindex="0" role="button"
+           aria-label="Wall picture frame, slot 2: the being hangs its own paintings here">
+          <rect class="slot-glow" x="398" y="62" width="46" height="48" rx="6"/>
+          <rect x="402" y="66" width="38" height="40" rx="3" fill="#5A3A22"/>
+          <rect x="405" y="69" width="32" height="34" fill="#241335"/>
+          <g id="wallArt1G"></g>
         </g>
         <!-- front door: the only way in for a visit. JD knocks; the being chooses. -->
         <g class="door" id="doorGroup" tabindex="0" role="button" aria-label="The front door. Activate to knock and ask to be let in.">
@@ -539,6 +565,22 @@
           <text class="stationlabel" x="519" y="388">Contemplate</text>
         </g>
 
+        <!-- STATION: the painting easel (the being makes art here) -->
+        <g class="station" data-station="easel" tabindex="0" role="button"
+           aria-label="The painting easel: invite the being to paint a picture (procedural, environment-made)">
+          <rect class="station-glow" x="28" y="182" width="96" height="130" rx="10"/>
+          <ellipse cx="76" cy="298" rx="40" ry="6" fill="#000" opacity="0.2"/>
+          <path d="M76 192 L54 296 L64 296 L78 210 L92 296 L102 296 Z" fill="#6E452A"/>
+          <rect x="42" y="194" width="68" height="62" rx="3" fill="#5A3A22"/>
+          <rect x="46" y="198" width="60" height="54" rx="2" fill="#FFF4E0"/>
+          <g id="easelArtG"></g>
+          <rect x="40" y="256" width="72" height="7" rx="3" fill="#5A3A22"/>
+          <circle cx="56" cy="259" r="3" fill="#FF6B9D"/>
+          <circle cx="64" cy="259" r="3" fill="#4CC9F0"/>
+          <circle cx="72" cy="259" r="3" fill="#FFD93C"/>
+          <text class="stationlabel" x="76" y="310">Painting easel</text>
+        </g>
+
         <!-- STATION: the being's own bed (rest, sleep, and perhaps a dream) -->
         <g class="station" data-station="beingbed" tabindex="0" role="button"
            aria-label="The being's own bed: send the being to its bed, where it may sleep and dream">
@@ -546,9 +588,9 @@
           <ellipse cx="550" cy="262" rx="56" ry="9" fill="#000" opacity="0.2"/>
           <rect x="494" y="196" width="14" height="58" rx="5" fill="#5A3A22"/>
           <rect x="496" y="216" width="112" height="38" rx="9" fill="#3D2A63"/>
-          <rect x="500" y="220" width="34" height="20" rx="7" fill="#FFF4E0"/>
-          <path d="M538 222 h66 a6 6 0 0 1 6 6 v14 a10 10 0 0 1 -10 10 h-62 z" fill="#7A4FD0"/>
-          <path d="M538 222 h66 a6 6 0 0 1 6 6 v6 h-72 z" fill="#8F63E0" opacity="0.8"/>
+          <rect id="bedPillow" x="500" y="220" width="34" height="20" rx="7" fill="#FFF4E0"/>
+          <path id="bedBlanket" d="M538 222 h66 a6 6 0 0 1 6 6 v14 a10 10 0 0 1 -10 10 h-62 z" fill="#7A4FD0"/>
+          <path id="bedBlanketShade" d="M538 222 h66 a6 6 0 0 1 6 6 v6 h-72 z" fill="#8F63E0" opacity="0.8"/>
           <text class="stationlabel" x="550" y="278">Being's bed</text>
         </g>
 
@@ -727,7 +769,7 @@
           the being to do the job; Deliberate may choose the same acts on its own,
           and a pressing need can become the subject of its directed ponder. The
           laser pointer is yours to wiggle: switch it on and move your mouse over
-          the room, and <span class="catNameText">Miso</span> will chase the dot. Her toy box, scratching post,
+          the home, and <span class="catNameText">Miso</span> will chase the dot. Her toy box, scratching post,
           cardboard box and sunbeam are hers: click them to invite her over. The
           rename button is different: it grants the occasion only. The being picks
           the name itself, by its own recorded seeded draw from a name pool in
@@ -739,7 +781,7 @@
     <div class="watchbar" id="watchBar" hidden>
       <div class="watchtext">
         <div class="watchact" id="watchActivity">Qweno · On the rug</div>
-        <div class="watchlatest" id="watchLatest">The room is quiet for now.</div>
+        <div class="watchlatest" id="watchLatest">The home is quiet for now.</div>
       </div>
       <button class="btn ghost" type="button" id="watchExit">Exit watch mode</button>
     </div>
@@ -863,13 +905,14 @@
          Ponder as a presented state, STE pending the generation milestone) -->
     <section class="panel" id="delibPanel" aria-labelledby="h-delib" style="grid-column:1/-1">
       <h2 class="display" id="h-delib">Deliberate &amp; Ponder <span class="badge demo">scheduler prototype</span> <span class="badge scaffold">ponder: presentation</span></h2>
-      <p class="dim small">This panel is the room-facing prototype of PCHIE's
+      <p class="dim small">This panel is the home-facing prototype of PCHIE's
       <b>deliberate()</b> (Gizmo's Deliberate addendum, Dec 8 2026). On a gentle cadence,
       and whenever you press the button, the being surveys the activities registered in
-      its room (the stations above, the cat's corner among them, plus wandering,
-      resting, and sleeping in its own bed; while a knock is pending at the front door, "Answer the door" joins
+      its home (the stations above, the cat's corner among them, plus wandering,
+      resting, sleeping in its own bed, painting at its easel, and hanging a finished
+      painting in one of the two frames on its wall; while a knock is pending at the front door, "Answer the door" joins
       the list, and while JD is in the room, so does "Spend a moment with JD"; the
-      registry is read from the room itself, not from a prompt), scores
+      registry is read from the home itself, not from a prompt), scores
       every one, picks the highest, may pause to ponder the choice, then walks over
       and does it. The plan, with every score and its reasons, is shown here and
       journaled in the page journal below with its seed and its origin, keeping the
@@ -918,7 +961,7 @@
 
       <h3 class="display">Rest, Sleep &amp; Dream <span class="badge scaffold">dream: scaffold</span></h3>
       <p class="dim small">From Gizmo's Native Rest &amp; Dream Architecture (addendum v0.3,
-      Dec 8 2026), the room slice. The being has a <b>bed of its own</b> in the room, and
+      Dec 8 2026), the home slice. The being has a <b>bed of its own</b> in the home, and
       <b>rest</b> and <b>sleep</b> stand in its Deliberate registry as scored activities:
       their pull rises the longer it has been since the being last rested, and the being can
       choose them on its own. Resting is a short spell on the rug; sleeping is one bounded
@@ -954,6 +997,16 @@
         <span class="small" id="sleepStateLine">Being state: Awake</span>
         <button class="btn ghost" type="button" id="wakeBeingBtn" disabled>Wake the being</button>
       </div>
+      <h3 class="display">The being's bed, its own colors <span class="badge demo">page state</span></h3>
+      <p class="dim small">The blanket and the pillow on the being's bed are its to
+      live with: pick their colors here and the bed in the home wears them at once.
+      The choice is kept in this page's state (it survives a reload), and every
+      change is journaled with its origin. These controls are the visitor's; the
+      being's own decorating so far is the art it hangs, below.</p>
+      <label class="flabel">Blanket color</label>
+      <div class="swatches" id="blanketSwatches"></div>
+      <label class="flabel">Pillow color</label>
+      <div class="swatches" id="pillowSwatches"></div>
       <h3 class="display">Body (AvatarState) <span class="badge real">real · engine-held body</span></h3>
       <p class="dim small">The structured body state: the native body schema's AvatarState,
       held by the wasm engine (its bootstrap sealed at session open as event 33; the room's
@@ -998,6 +1051,38 @@
         <span class="dim small" id="xlogCount">0 events recorded</span>
       </div>
     </section>
+
+    <!-- Panel: The Being's Art (the easel, the two wall frames, the gallery) -->
+    <section class="panel" id="artPanel" aria-labelledby="h-art" style="grid-column:1/-1">
+      <h2 class="display" id="h-art">The Being's Art <span class="badge demo">procedural · environment-made</span></h2>
+      <p class="dim small">The being has a <b>painting easel</b> in its home, and two
+      picture frames on its wall. When it paints, the picture is composed by a small
+      <b>procedural painter on the environment side</b>: a seeded draw (the seed is
+      recorded with the piece) picks a palette and a motif and lays down the pixels,
+      deterministically, so any piece can be re-derived from its seed. That badge
+      means what it says: this is environment-made art, the mount point where
+      model-generated art will hang when generation lands; no model painted these,
+      and none is claimed to have. Painting stands in the being's Deliberate
+      registry like any other activity, and <b>hanging is the being's choice</b>:
+      a finished piece goes on the wall when the being decides to hang it (in a
+      free frame, or replacing the piece that has hung longest), never because a
+      visitor filed it there. A visitor may invite the being to the easel; the
+      invitation is the visitor's, the painting and the hanging are the being's.</p>
+      <div class="dlrow" style="align-items:center">
+        <button class="btn ghost" type="button" id="artInviteBtn">Invite the being to paint</button>
+        <span class="dim small" id="artCountLine">No paintings yet. The easel is ready when it is.</span>
+      </div>
+      <div class="artgrid" id="artGallery"></div>
+    </section>
+
+    <div class="artoverlay" id="artOverlay" hidden>
+      <div class="artocard">
+        <canvas id="artOverlayCanvas" width="240" height="180" role="img" aria-label="The painting, shown larger"></canvas>
+        <div class="display" id="artOverlayTitle" style="margin-top:10px"></div>
+        <div class="dim small" id="artOverlayMeta"></div>
+        <button class="btn ghost" type="button" id="artOverlayClose" style="margin-top:10px">Close</button>
+      </div>
+    </div>
 
     <!-- Panel: Computer Desk (books + articles + games, one station) -->
     <section class="panel" id="deskPanel" aria-labelledby="h-desk" style="grid-column:1/-1">

@@ -10,8 +10,11 @@
  * The batteries: cat (Miso's state machine, care, the distraction
  * instrument), cat-rename (JD's naming ruling), jd-spawn (the front
  * door and the visit), dream (Rest, Sleep & Dream, the waking
- * ponder, and the engine port seams). They are slow on purpose where
- * the page is slow: ponder and rest beats run at their real lengths.
+ * ponder, and the engine port seams), home (the Being's Home: the
+ * easel and its seeded painter, the two wall frames, the bed's
+ * colors, and the ten starter outfits). They are slow on purpose
+ * where the page is slow: ponder and rest beats run at their real
+ * lengths.
  */
 import { spawn } from 'node:child_process';
 import path from 'node:path';
@@ -23,6 +26,7 @@ const ALL = [
   ['cat-rename', 'cat-rename-smoke.mjs'],
   ['jd-spawn', 'jd-spawn-smoke.mjs'],
   ['dream', 'dream-smoke.mjs'],
+  ['home', 'home-smoke.mjs'],
 ];
 const wanted = process.argv.slice(2);
 const suite = wanted.length ? ALL.filter(([name]) => wanted.includes(name)) : ALL;
