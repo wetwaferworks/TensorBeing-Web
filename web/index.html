@@ -64,6 +64,26 @@
     generate, one feedback round through both hemispheres, evaluate, then the ledger.
     The <b>Watch mode</b> button by the room turns the page into a clean stage with a
     caption bar, for observing or streaming the pet's afternoon.</p>
+    <p><b>Stepping into the room:</b> JD does not have to be the voice in the sky.
+    The room has a front door, and to visit he knocks on it. The knock is an event
+    the pet can perceive, and what happens next is the pet's choice: "Answer the
+    door" joins its Deliberate registry while the knock is pending, scored by the
+    same rule as everything else it might do, and the pet may well choose something
+    else instead. A closed door is a legitimate outcome here, recorded as data,
+    never an error; if the pet is asleep, the knock does not wake it. If the pet
+    answers, JD steps inside as a small figure in the room: the only avatar in it
+    driven live by a person, badged as the human himself. He walks around, and what
+    he says appears over his head, lands in the chat as his, and is journaled with
+    its own origin, <span class="mono">jd-in-room</span>, kept distinct from sky
+    actions (origin <span class="mono">visitor</span>) and from the pet's own
+    deliberate acts, because the ledger distinguishes who did what. He is a guest
+    in the pet's home, not its deity. The panels and buttons (the sky view) remain
+    available at all times: those are the lab instruments, and the experiment
+    needs them. The knock is for visiting. The pet's replies to him are the same
+    scripted chat layer, labelled as such, until generation lands. The spawn
+    mechanism is built generically, with room in its registry for a second
+    embodied visitor (Elfie) to be added by configuration later; she has not been
+    given a body in the room yet, and this page does not pretend otherwise.</p>
     <p><b>The Chief Purring Officer:</b> every Tensor Pet gets a cat. Ours is Miso,
     and she is a <span class="badge demo">scripted companion</span>: an environmental
     NPC, not a model, with basic cat behaviors (she wanders and scampers the room,
@@ -156,6 +176,7 @@
           <span>Wander</span> <span class="badge demo">ambient</span>
         </label>
         <button class="btn ghost" type="button" id="watchBtn">Watch mode</button>
+        <button class="btn ghost" type="button" id="knockBtn">Knock on the door</button>
       </div>
     </div>
     <p class="dim small roomhint">Hover the left edge for <b>Status</b>, the right edge
@@ -166,7 +187,8 @@
     cardboard box or the sunbeam to invite her over, and click <span class="catNameText">Miso</span> herself to
     say hello. With
     Wander on, it visits the places on its own while you watch. The Watch mode button
-    turns the room into a clean stage with a caption bar, for watching or streaming.</p>
+    turns the room into a clean stage with a caption bar, for watching or streaming. The <b>Knock on
+    the door</b> button is how JD visits in person: the pet chooses whether to answer it.</p>
 
     <div class="room" id="room">
      <div class="roomscene">
@@ -198,6 +220,26 @@
           <circle cx="368" cy="44" r="10" fill="#FFD93C"/>
           <line x1="340" y1="26" x2="340" y2="88" stroke="#5B3FA0" stroke-width="4"/>
           <line x1="289" y1="57" x2="391" y2="57" stroke="#5B3FA0" stroke-width="4"/>
+        </g>
+        <!-- front door: the only way in for a visit. JD knocks; the pet chooses. -->
+        <g class="door" id="doorGroup" tabindex="0" role="button" aria-label="The front door. Activate to knock and ask to be let in.">
+          <rect class="door-glow" x="218" y="6" width="66" height="120" rx="10" fill="#FFD93C" opacity="0"/>
+          <g id="doorClosedG">
+            <rect x="224" y="10" width="54" height="112" rx="4" fill="#4A2C15"/>
+            <rect x="230" y="16" width="42" height="106" rx="3" fill="#6E452A"/>
+            <rect x="237" y="24" width="28" height="34" rx="3" fill="#5B3822"/>
+            <rect x="237" y="66" width="28" height="44" rx="3" fill="#5B3822"/>
+            <circle cx="264" cy="72" r="3.5" fill="#FFD93C"/>
+          </g>
+          <g id="doorOpenG" style="display:none">
+            <rect x="224" y="10" width="54" height="112" rx="4" fill="#4A2C15"/>
+            <rect x="230" y="16" width="42" height="106" fill="#170B2C"/>
+            <polygon points="230,122 272,122 288,170 214,170" fill="#FFD93C" opacity="0.16"/>
+            <polygon points="230,16 230,122 212,134 212,28" fill="#6E452A"/>
+            <circle cx="218" cy="76" r="3" fill="#FFD93C"/>
+          </g>
+          <rect x="226" y="126" width="50" height="9" rx="3" fill="#B03A5B" opacity="0.85"/>
+          <text class="stationlabel" x="251" y="150">Front door</text>
         </g>
         <!-- rug -->
         <ellipse cx="320" cy="332" rx="138" ry="64" fill="#6E45BE" opacity="0.55"/>
@@ -405,6 +447,15 @@
       </div>
 
       <div class="laserdot" id="laserDot" hidden></div>
+
+      <div class="doorcaption" id="doorCaption" hidden>Knock, knock.</div>
+
+      <!-- JD, embodied: the only avatar in the room driven live by a person.
+           He exists here only while a visit is on: knocked, answered, in. -->
+      <div class="jdinroom" id="jdInRoom" hidden>
+        <div class="jdcaption" id="jdCaption" hidden></div>
+        <div class="jdstage" id="jdStage" title="JD, in the room: a guest in the pet's home, controlled live by JD himself"></div>
+      </div>
      </div>
 
       <!-- Status pop-out (left edge) -->
@@ -534,6 +585,18 @@
       <div class="roomlogtitle">What it's been up to
         <span class="dim xs">(this visit · the narration is presentation; the engine calls and seals it names are real)</span></div>
       <ul class="roomlog" id="roomLog"></ul>
+    </div>
+
+    <div class="jdbar" id="jdBar" hidden>
+      <span class="jdstatus" id="jdStatus"></span>
+      <form class="jdform" id="jdForm" hidden>
+        <label class="sr-only" for="jdInput">Say something, standing in the room</label>
+        <input type="text" id="jdInput" maxlength="240" autocomplete="off"
+               placeholder="Say something, standing in the room...">
+        <button class="btn" type="submit">Say it</button>
+      </form>
+      <button class="btn ghost" type="button" id="jdLeaveBtn" hidden>Step out</button>
+      <button class="btn ghost" type="button" id="jdAwayBtn" hidden>Step away from the door</button>
     </div>
 
     <div class="watchbar" id="watchBar" hidden>
@@ -690,7 +753,9 @@
       <b>deliberate()</b> (Gizmo's Deliberate addendum, Dec 8 2026). On a gentle cadence,
       and whenever you press the button, the pet surveys the activities registered in
       its room (the stations above, the cat's corner among them, plus wandering and
-      resting; the registry is read from the room itself, not from a prompt), scores
+      resting; while a knock is pending at the front door, "Answer the door" joins
+      the list, and while JD is in the room, so does "Spend a moment with JD"; the
+      registry is read from the room itself, not from a prompt), scores
       every one, picks the highest, may pause to ponder the choice, then walks over
       and does it. The plan, with every score and its reasons, is shown here and
       journaled in the page journal below with its seed and its origin, keeping the

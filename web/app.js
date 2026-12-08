@@ -397,7 +397,9 @@ function renderChat(){
   log.innerHTML = html;
   var nodes = log.querySelectorAll('.msg');
   state.messages.forEach(function(m, i){
-    nodes[i].querySelector('.who').textContent = m.from === 'user' ? 'You' : state.petName + ' · scripted';
+    nodes[i].querySelector('.who').textContent = m.from === 'user' ? 'You'
+      : m.from === 'jd' ? 'JD (in the room)'
+      : state.petName + ' · scripted';
     nodes[i].querySelector('.mt').textContent = m.text;
   });
   log.scrollTop = log.scrollHeight;
@@ -428,6 +430,14 @@ function statePool(){
 function petSay(text){
   setTimeout(function(){ addMessage('pet', text); scheduleSave(); }, 450);
 }
+/* The scripted reply selection, shared by the sky chat and by JD
+ * speaking in the room: same layer, same honesty badge either way. */
+function replyFor(text, kind){
+  if (kind === 'feelings') return feelingsText();
+  if (/feel|feeling|mood|how are you/i.test(text)) return feelingsText();
+  if (/^(hi|hello|hey)\b/i.test(text)) return pickReply(REPLIES.hello);
+  return pickReply(statePool());
+}
 function sendChat(rawText, kind){
   var text = (rawText || '').trim();
   if (!text) return;
@@ -435,12 +445,7 @@ function sendChat(rawText, kind){
   state.chatCount += 1;
   nudge({Interest: 6, Amusement: 4});
   if (state.chatCount === 1) journalAppend('chat', 'First chat with ' + state.petName + '. The conversation begins.');
-  var reply;
-  if (kind === 'feelings') reply = feelingsText();
-  else if (/feel|feeling|mood|how are you/i.test(text)) reply = feelingsText();
-  else if (/^(hi|hello|hey)\b/i.test(text)) reply = pickReply(REPLIES.hello);
-  else reply = pickReply(statePool());
-  petSay(reply);
+  petSay(replyFor(text, kind));
   scheduleSave();
 }
 function feedPet(){
@@ -896,7 +901,12 @@ var ANCHORS = {
   catbed:     {x:45,   y:88},
   catbowl:    {x:75,   y:88},
   catlitter:  {x:16,   y:89},
-  cattoys:    {x:64,   y:87}
+  cattoys:    {x:64,   y:87},
+  /* The front door (where the pet goes to answer a knock) and the
+   * spot beside JD while he is in the room. ANCHORS.jd is recomputed
+   * from his live position each time the pet goes to him. */
+  door:       {x:39,   y:33},
+  jd:         {x:30,   y:47}
 };
 var petPlace = 'home';
 var traveling = false;
@@ -910,7 +920,7 @@ var PLACE_LABELS = {
   computer:'the computer desk', cushion:'the meditation cushion',
   contemplate:'the contemplation desk', catbed:'the cat\u2019s bed corner',
   catbowl:'the cat\u2019s feeding bowl', catlitter:'the litter box',
-  cattoys:'the toy box'
+  cattoys:'the toy box', door:'the front door', jd:'JD'
 };
 function travelTo(place, done){
   var pet = document.getElementById('petInRoom');
@@ -1152,7 +1162,21 @@ var ACTIVITY_DEFS = {
   /* Only offered while a cat interruption is unanswered (deliberate()
    * scores it in, by hand, when catDistractPending is set). */
   catshoo: { label:function(){ return 'Shoo ' + catName() + ' gently back to her corner'; }, terms:function(){ return [
-    {v:55, t:catName() + ' interrupted the pet\u2019s work and the interruption is unanswered'} ]; } }
+    {v:55, t:catName() + ' interrupted the pet\u2019s work and the interruption is unanswered'} ]; } },
+  /* Only offered while a knock is pending at the front door
+   * (deliberate() scores it in, by hand, like catshoo). The pull is
+   * warm but not unbeatable: a pressing cat need or a strong mood can
+   * still win, and then the knock simply stays pending. A closed door
+   * is a legitimate outcome, recorded as data. */
+  door: { label:'Answer the door', terms:function(){ return [
+    {v:38, t:'Someone is knocking at the door'},
+    {v:(emo('Interest') - 100) * 0.10, t:'Interest is at ' + emo('Interest')} ]; } },
+  /* Only in the registry while JD is in the room (buildActivityRegistry
+   * adds it then, and only then): his presence is a fact the pet can
+   * weigh, with a warm pull while he is present. */
+  jdvisit: { label:'Spend a moment with JD', terms:function(){ return [
+    {v:24, t:'JD is in the room, a guest in this home'},
+    {v:(emo('Interest') - 100) * 0.15, t:'Interest is at ' + emo('Interest')} ]; } }
 };
 var STATION_ACTIVITY = {
   mirror:'mirror', cushion:'meditate', contemplate:'contemplate',
@@ -1174,6 +1198,11 @@ function buildActivityRegistry(){
   ACTIVITY_REGISTRY.push({id:'catrename', place:'catbed'});
   ACTIVITY_REGISTRY.push({id:'wander', place:'home'});
   ACTIVITY_REGISTRY.push({id:'rest', place:'home'});
+  /* JD's presence is a registry fact only while he is actually in the
+   * room; buildActivityRegistry() is called again on spawn and on
+   * step-out so the registry tracks the room. */
+  if (typeof VISITORS !== 'undefined' && VISITORS.jd && VISITORS.jd.state === 'inroom')
+    ACTIVITY_REGISTRY.push({id:'jdvisit', place:'jd'});
 }
 
 /* ---- Seeded RNG (mulberry32): the tie-break is reproducible from the
@@ -1351,6 +1380,26 @@ async function executeActivity(sel, rng, planSeed){
     if (!okRen) return 'set aside: you took the pet elsewhere before it could rename the cat';
     return petRenameCat('pet-deliberate', rng, planSeed);
   }
+  if (id === 'door') {
+    /* The pet chose to answer. It walks to the door; if the knock
+     * expired while it was walking, that is what the plan records. */
+    var okDoor = await travelPromise('door');
+    if (!okDoor) return 'set aside: you took the pet elsewhere before it could answer the door';
+    if (!knockPending) return 'reached the door, but the knock had already expired; the visitor had stepped away (recorded as data)';
+    return answerDoor();
+  }
+  if (id === 'jdvisit') {
+    /* Go and be with the guest: the anchor beside JD is recomputed
+     * from where he is actually standing. */
+    jdAnchorBeside();
+    var okJd = await travelPromise('jd');
+    if (!okJd) return 'set aside: you took the pet elsewhere before it could visit with JD';
+    nudge({Joy: 3, Satisfaction: 2});
+    showCaption('Hello, JD!');
+    setTimeout(function(){ hideCaption(); }, 2400);
+    setActivity('With JD, in the room');
+    return 'spent a moment with JD in the room; he is a guest in this home, and the pet chose his company (demo state)';
+  }
   if (id === 'catshoo') {
     var okShoo = await travelPromise('catbed');
     if (!okShoo) return 'set aside: you took the pet elsewhere before it could answer the cat';
@@ -1415,6 +1464,7 @@ async function deliberate(origin){
   planInFlight = true;
   delibCycleNo += 1;
   var dPending = catDistractPending; /* an unanswered cat interruption, if any */
+  var kPending = knockPending; /* a knock waiting at the front door, if any */
   var seed = ((Date.now() % 2147483647) ^ Math.imul(delibCycleNo, 2654435761)) >>> 0;
   var rng = rngFromSeed(seed);
   var ranked = scoreActivities(rng).sort(function(a, b){ return b.total - a.total; });
@@ -1422,6 +1472,14 @@ async function deliberate(origin){
     /* The interruption is on the table: "shoo her gently" joins the
      * registry for this cycle only, scored by the same rule. */
     ranked.push(scoreOne({id:'catshoo', place:'catbed'}, rng, Date.now()));
+    ranked.sort(function(a, b){ return b.total - a.total; });
+  }
+  if (kPending) {
+    /* The knock is on the table: "Answer the door" joins the registry
+     * for this cycle only, scored by the same rule. Choosing anything
+     * else does not dismiss the knock; it stays pending until it is
+     * answered or its window closes. */
+    ranked.push(scoreOne({id:'door', place:'door'}, rng, Date.now()));
     ranked.sort(function(a, b){ return b.total - a.total; });
   }
   var sel = ranked[0];
@@ -1465,6 +1523,17 @@ async function deliberate(origin){
       interruptionTarget: dPending.target});
     catDistractPending = null;
   }
+  if (kPending) {
+    /* The cycle is also the pet's answer (or not) to the knock. Both
+     * outcomes are first-class data in the experiment log. */
+    if (sel.id === 'door' && VISITORS.jd.state === 'inroom') {
+      xlog('knock_answered', {visitor:'jd', origin:'jd-at-door', cycle: plan.n, cycleOrigin: origin});
+    } else if (sel.id !== 'door' && knockPending) {
+      plan.outcome += ' (The knock at the door is still waiting; the pet chose "' + sel.label + '" first.)';
+      xlog('knock_considered', {visitor:'jd', origin:'jd-at-door', cycle: plan.n, choice: sel.id,
+        note: 'the pet chose something else; the knock remains pending'});
+    }
+  }
   renderPlan();
   roomLog('deliberate outcome: ' + plan.outcome);
   journalAppend('deliberate',
@@ -1477,6 +1546,12 @@ async function deliberate(origin){
     + (plan.ponder
         ? 'Directed ponder over the selection first (presentation of the Ponder state only; seed ' + plan.ponder.seed + '; ' + plan.ponder.reason + '). '
         : 'No ponder beat this cycle. ')
+    + (kPending
+        ? 'A knock was pending at the front door during this cycle (origin: jd-at-door); '
+          + (sel.id === 'door' && VISITORS.jd.state === 'inroom'
+              ? 'the pet answered it. '
+              : 'the pet did not answer it this cycle. ')
+        : '')
     + 'Outcome: ' + plan.outcome);
   xlog('deliberate', { cycle: plan.n, origin: origin, seed: seed, selected: sel.id,
     selectedScore: Math.round(sel.total * 10) / 10,
@@ -1484,6 +1559,9 @@ async function deliberate(origin){
     ponderSubject: plan.ponder ? plan.ponder.subject : null,
     ponderCat: !!(plan.ponder && plan.ponder.cat),
     answeredInterruption: !!dPending,
+    knockPending: !!kPending,
+    answeredKnock: !!(kPending && sel.id === 'door' && VISITORS.jd.state === 'inroom'),
+    jdInRoom: VISITORS.jd.state === 'inroom',
     outcome: plan.outcome,
     petTopFeeling: topEmotions(1)[0],
     catState: {hunger: Math.round(state.cat.hunger), happiness: Math.round(state.cat.happiness),
@@ -1496,10 +1574,418 @@ function delibTick(){
   if (!auto || !auto.checked) return;
   if (document.hidden || planInFlight || traveling || pondering || resting) return;
   var now = Date.now();
+  if (knockPending) {
+    /* A knock pulls the pet's next cycle forward, the way an
+     * unanswered interruption does: the door deserves a timely
+     * decision, whichever way it goes. */
+    deliberate('scheduler');
+    return;
+  }
   if (now - lastInteract < 20000) return;
   if (now - pageStartAt < 30000) return;
   if (lastDelibAt && now - lastDelibAt < 95000) return;
   deliberate('scheduler');
+}
+
+/* ================= Embodied visitors: the front door =================
+   JD's direction (2026-12-08): "Right now I'm kind of just the voice
+   in the sky. I don't want to be God." So the room has a front door,
+   and visiting is not teleporting: JD knocks, the knock is an event
+   the pet can perceive, and the pet chooses whether to answer. The
+   sky controls (panels, buttons, stations) stay available at all
+   times: those are the lab instruments. The knock is for visiting.
+
+   The spawn system is GENERIC by design: a visitor is an entry in
+   VISITORS (identity, provenance origin, element ids) plus an avatar
+   renderer in visitorSVG(). JD is the only embodied visitor wired
+   today, and the only avatar in the room driven live by a person.
+   ELFIE IS RESERVED, not built: per JD's "you have a way to spawn
+   into the room", a second visitor named Elfie can be added later by
+   configuration (an entry here, an element in the room, a renderer
+   case) rather than by redesign. She has no direction to be embodied
+   yet, so no Elfie avatar exists in this pass.
+
+   Provenance: a knock and its outcomes carry origin 'jd-at-door';
+   everything JD does once inside carries 'jd-in-room'. Both are kept
+   distinct from sky actions ('visitor') and from the pet's own
+   deliberate acts ('pet-deliberate'), per the ledger's discipline. */
+var VISITORS = {
+  jd: { name:'JD', plate:'JD', human:true, origin:'jd-in-room', doorOrigin:'jd-at-door',
+        elId:'jdInRoom', stageId:'jdStage', captionId:'jdCaption',
+        state:'away', pos:{x:39, y:47} }
+  /* elfie: reserved. Not instantiated: no element, no renderer, no
+   * knock flow. Adding her is configuration, not redesign. */
+};
+var KNOCK_WINDOW_MS = 45000;   /* a knock stays live about 45 seconds */
+var KNOCK_COOLDOWN_MS = 20000; /* and the door rests before the next */
+var knockPending = null;       /* {at, expiresAt} while a knock waits */
+var knockCooldownUntil = 0;
+var jdNotice = null, jdNoticeAt = 0;   /* transient line for the jdBar */
+var jdCaptionTimer = null;
+var catJDAt = 0, petNoticeJDAt = 0;    /* reaction throttles */
+var audioCtx = null;
+
+function jdInRoom(){ return VISITORS.jd.state === 'inroom'; }
+
+/* JD's avatar: a small person in the room's flat SVG style, drawn from
+ * what is his: the grey hoodie with the neon-green drawstrings, long
+ * dark hair, a beard, and a nameplate that says JD. A future visitor's
+ * renderer would be a second case here. */
+function visitorSVG(id){
+  if (id !== 'jd') return '';
+  return '<svg viewBox="0 0 120 168" role="img" aria-label="JD, in the room">'
+    + '<ellipse cx="60" cy="158" rx="30" ry="6" fill="#000" opacity="0.25"/>'
+    + '<rect x="38" y="0" width="44" height="17" rx="8" fill="#FFD93C"/>'
+    + '<text class="jdplate-svg" x="60" y="13">JD</text>'
+    + '<rect x="45" y="112" width="12" height="36" rx="4" fill="#2A1A4A"/>'
+    + '<rect x="63" y="112" width="12" height="36" rx="4" fill="#2A1A4A"/>'
+    + '<ellipse cx="49" cy="150" rx="9" ry="4" fill="#17102B"/>'
+    + '<ellipse cx="71" cy="150" rx="9" ry="4" fill="#17102B"/>'
+    + '<rect x="28" y="66" width="11" height="40" rx="5" fill="#59616E"/>'
+    + '<rect x="81" y="66" width="11" height="40" rx="5" fill="#59616E"/>'
+    + '<rect x="36" y="58" width="48" height="58" rx="12" fill="#6B7280"/>'
+    + '<rect x="48" y="98" width="24" height="12" rx="3" fill="#59616E"/>'
+    + '<path d="M55 62 v16 M65 62 v16" stroke="#A6FF5E" stroke-width="3" stroke-linecap="round" fill="none"/>'
+    + '<circle cx="60" cy="42" r="17" fill="#E8B08A"/>'
+    + '<path d="M43 40 a17 17 0 0 1 34 0 l0 12 l-6 0 l0 -9 a11 11 0 0 0 -22 0 l0 9 l-6 0 z" fill="#4A3226"/>'
+    + '<path d="M49 52 a11 8 0 0 0 22 0 l0 3 a11 7 0 0 1 -22 0 z" fill="#4A3226"/>'
+    + '<circle cx="54" cy="43" r="1.8" fill="#241335"/><circle cx="66" cy="43" r="1.8" fill="#241335"/>'
+    + '<path d="M56 50 q4 3 8 0" stroke="#241335" stroke-width="1.6" fill="none" stroke-linecap="round"/>'
+    + '</svg>';
+}
+
+/* A gentle knock sound, synthesized on the visitor's own click
+ * gesture (WebAudio needs one). Pure garnish: the knock stands
+ * without it, and any failure here is swallowed. */
+function knockSound(){
+  try {
+    var AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    if (!audioCtx) audioCtx = new AC();
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+    var t0 = audioCtx.currentTime;
+    [0, 0.19, 0.52].forEach(function(off){
+      var o = audioCtx.createOscillator(), g = audioCtx.createGain();
+      o.type = 'sine';
+      o.frequency.setValueAtTime(180, t0 + off);
+      o.frequency.exponentialRampToValueAtTime(75, t0 + off + 0.09);
+      g.gain.setValueAtTime(0.0001, t0 + off);
+      g.gain.exponentialRampToValueAtTime(0.45, t0 + off + 0.012);
+      g.gain.exponentialRampToValueAtTime(0.0001, t0 + off + 0.12);
+      o.connect(g); g.connect(audioCtx.destination);
+      o.start(t0 + off); o.stop(t0 + off + 0.14);
+    });
+  } catch (e) { /* silence is fine */ }
+}
+function doorKnockFx(){
+  var g = document.getElementById('doorGroup');
+  if (g) {
+    g.classList.add('knocking');
+    setTimeout(function(){ g.classList.remove('knocking'); }, 1000);
+  }
+  var cap = document.getElementById('doorCaption');
+  if (cap) {
+    cap.hidden = false;
+    setTimeout(function(){ cap.hidden = true; }, 3000);
+  }
+}
+function setDoorOpen(open){
+  var c = document.getElementById('doorClosedG'), o = document.getElementById('doorOpenG');
+  if (c) c.style.display = open ? 'none' : '';
+  if (o) o.style.display = open ? '' : 'none';
+}
+
+/* ---- The knock ---- */
+function jdKnock(){
+  var v = VISITORS.jd;
+  if (v.state !== 'away') return;
+  var now = Date.now();
+  if (now < knockCooldownUntil) { roomLog('the door is still settling from the last knock; give it a moment'); return; }
+  lastInteract = now;
+  knockSound();
+  doorKnockFx();
+  if (resting) {
+    /* The knock does not wake the pet. That is the pet's right, and
+     * the log treats it as data, not as a failed visit. */
+    journalAppend('knock', 'A knock at the front door (origin: jd-at-door). The pet was asleep; the knock did not wake it, and there was no answer. Recorded as data.');
+    xlog('knock', {visitor:'jd', origin:'jd-at-door', outcome:'unanswered-asleep'});
+    roomLog('you knocked; the pet is asleep and did not stir (a closed door is a legitimate outcome)');
+    jdNotice = 'No answer: the pet is asleep, and the knock did not wake it. That is recorded, as data.';
+    jdNoticeAt = now;
+    knockCooldownUntil = now + KNOCK_COOLDOWN_MS;
+    catKnockReact();
+    renderJdBar();
+    return;
+  }
+  v.state = 'atdoor';
+  knockPending = {at: now, expiresAt: now + KNOCK_WINDOW_MS};
+  lastDelibAt = 0; /* pull the pet's next deliberate cycle forward */
+  journalAppend('knock', 'A knock at the front door (origin: jd-at-door). The pet may answer or not; the choice is its own, and either outcome is recorded.');
+  xlog('knock', {visitor:'jd', origin:'jd-at-door', outcome:'pending', windowMs: KNOCK_WINDOW_MS});
+  roomLog('knock, knock: JD is at the front door, waiting to be let in (or not)');
+  setActivity('Someone is at the door');
+  catKnockReact();
+  renderJdBar();
+}
+function jdStepAway(){
+  var v = VISITORS.jd;
+  if (v.state !== 'atdoor') return;
+  knockPending = null;
+  v.state = 'away';
+  knockCooldownUntil = Date.now() + 10000;
+  journalAppend('knock', 'JD stepped away from the front door before it was answered (origin: jd-at-door).');
+  xlog('knock', {visitor:'jd', origin:'jd-at-door', outcome:'withdrawn'});
+  roomLog('JD stepped away from the door');
+  renderJdBar();
+}
+function knockTick(){
+  var v = VISITORS.jd;
+  if (v.state === 'atdoor' && knockPending && Date.now() > knockPending.expiresAt) {
+    knockPending = null;
+    v.state = 'away';
+    knockCooldownUntil = Date.now() + KNOCK_COOLDOWN_MS;
+    jdNotice = 'No answer this time. The pet chose other things; a closed door is a legitimate outcome, and it is in the log.';
+    jdNoticeAt = Date.now();
+    journalAppend('knock', 'The knock at the front door went unanswered and its window closed (origin: jd-at-door). JD was not let in and no entry was forced. Recorded as data.');
+    xlog('knock', {visitor:'jd', origin:'jd-at-door', outcome:'expired-unanswered'});
+    roomLog('the knock at the door went unanswered; JD stepped back from the door');
+    renderJdBar();
+  }
+  if (jdNotice && Date.now() - jdNoticeAt > 9000) { jdNotice = null; renderJdBar(); }
+  var kb = document.getElementById('knockBtn');
+  if (kb && v.state === 'away') kb.disabled = Date.now() < knockCooldownUntil;
+}
+
+/* ---- The answer: the pet opens the door ---- */
+function answerDoor(){
+  if (!knockPending) return 'reached the door, but the knock was no longer waiting';
+  var v = VISITORS.jd;
+  knockPending = null;
+  v.state = 'inroom';
+  setDoorOpen(true);
+  v.pos = {x:39, y:47};
+  var el = v.el || document.getElementById(v.elId);
+  if (el) {
+    el.style.transitionDuration = '0s';
+    el.style.left = v.pos.x + '%';
+    el.style.top = v.pos.y + '%';
+    el.hidden = false;
+    setTimeout(function(){ el.style.transitionDuration = ''; }, 60);
+  }
+  buildActivityRegistry(); /* his presence is now a registry fact */
+  journalAppend('visit', 'The pet answered the door and JD stepped into the room (origin: jd-in-room). He is a guest in the pet\u2019s home; the pet chose to let him in.');
+  xlog('jd_spawn', {visitor:'jd', origin:'jd-in-room', via:'the pet answered the door'});
+  roomLog('the pet answered the door: JD is in the room, a guest in ' + state.petName + '\u2019s home');
+  showCaption('Hello, JD!');
+  setTimeout(function(){ hideCaption(); }, 2600);
+  setActivity('Greeting JD at the door');
+  catReactToJD('arrived');
+  renderJdBar();
+  return 'answered the door: JD stepped inside and the pet greeted its guest (he is in the room now; his words will carry the jd-in-room origin)';
+}
+function jdStepOut(){
+  var v = VISITORS.jd;
+  if (v.state !== 'inroom') return;
+  v.state = 'away';
+  var el = v.el || document.getElementById(v.elId);
+  if (el) el.hidden = true;
+  setDoorOpen(false);
+  buildActivityRegistry(); /* the presence activity leaves with him */
+  journalAppend('visit', 'JD stepped out of the room and the front door closed behind him (origin: jd-in-room).');
+  xlog('jd_despawn', {visitor:'jd', origin:'jd-in-room'});
+  roomLog('JD stepped out of the room');
+  setActivity('On the rug');
+  renderJdBar();
+}
+
+/* ---- Presence UI: the bar under the room tells JD where he stands ---- */
+function renderJdBar(){
+  var v = VISITORS.jd;
+  var bar = document.getElementById('jdBar'), status = document.getElementById('jdStatus'),
+      form = document.getElementById('jdForm'), leave = document.getElementById('jdLeaveBtn'),
+      away = document.getElementById('jdAwayBtn'), knock = document.getElementById('knockBtn'),
+      door = document.getElementById('doorGroup');
+  if (!bar || !knock) return;
+  if (door) door.classList.toggle('knockpending', v.state === 'atdoor');
+  knock.hidden = (v.state === 'inroom');
+  if (v.state === 'inroom') {
+    bar.hidden = false; form.hidden = false; leave.hidden = false; away.hidden = true;
+    status.textContent = 'You are in the room, a guest in ' + state.petName + '\u2019s home. '
+      + 'Walk by clicking a floor spot, or with the arrow keys / WASD while the room has focus. '
+      + 'Say something here and it lands in the room as yours.';
+  } else if (v.state === 'atdoor') {
+    bar.hidden = false; form.hidden = true; leave.hidden = true; away.hidden = false;
+    var auto = document.getElementById('delibAuto');
+    status.textContent = 'You are at the front door, waiting. Answering is the pet\u2019s choice, '
+      + 'weighed in its Deliberate cycles'
+      + (auto && !auto.checked ? ' (auto-deliberate is off: press "Deliberate now" to give the pet its chance to choose)' : '')
+      + '. The knock stays live for about 45 seconds.';
+    knock.disabled = true;
+    knock.textContent = 'At the door, waiting\u2026';
+  } else {
+    knock.disabled = Date.now() < knockCooldownUntil;
+    knock.textContent = 'Knock on the door';
+    if (jdNotice) {
+      bar.hidden = false; form.hidden = true; leave.hidden = true; away.hidden = true;
+      status.textContent = jdNotice;
+    } else {
+      bar.hidden = true;
+    }
+  }
+}
+
+/* ---- Movement: the same glide the pet travels with ---- */
+function jdAnchorBeside(){
+  var v = VISITORS.jd;
+  ANCHORS.jd = {
+    x: Math.max(6, Math.min(94, v.pos.x + (v.pos.x >= 50 ? -11 : 11))),
+    y: Math.max(30, Math.min(94, v.pos.y + 2))
+  };
+}
+function petFaceToward(x){
+  var pet = document.getElementById('petInRoom'), stage = document.getElementById('petStage');
+  if (!pet || !stage) return;
+  var px = parseFloat(pet.style.left);
+  if (isNaN(px)) px = ANCHORS[petPlace].x;
+  stage.style.transform = (x < px) ? 'scaleX(-1)' : '';
+}
+function moveVisitor(id, x, y){
+  var v = VISITORS[id];
+  if (!v || v.state !== 'inroom') return;
+  x = Math.max(4, Math.min(96, x));
+  y = Math.max(29, Math.min(95, y)); /* the floor; he does not climb the walls */
+  var el = v.el || document.getElementById(v.elId);
+  if (!el) return;
+  if (x < v.pos.x - 1) el.classList.add('face-left');
+  else if (x > v.pos.x + 1) el.classList.remove('face-left');
+  el.style.left = x + '%';
+  el.style.top = y + '%';
+  v.pos = {x: x, y: y};
+  petFaceToward(x);
+  /* The pet notices a guest who comes close, and the cat notices
+   * too; both reactions are throttled so walking is not spam. */
+  var pa = ANCHORS[petPlace];
+  var dp = Math.sqrt(Math.pow(x - pa.x, 2) + Math.pow(y - pa.y, 2));
+  if (dp < 16 && Date.now() - petNoticeJDAt > 12000) {
+    petNoticeJDAt = Date.now();
+    roomLog(state.petName + ' noticed JD nearby (he is a guest in its home)');
+  }
+  var dc = Math.sqrt(Math.pow(x - catPos.x, 2) + Math.pow(y - catPos.y, 2));
+  if (dc < 18) catReactToJD('nearby');
+}
+
+/* ---- Attention: the pet comes over when he speaks or approaches ---- */
+function petAttendJD(){
+  petFaceToward(VISITORS.jd.pos.x);
+  if (traveling || planInFlight || pondering || resting) return;
+  var v = VISITORS.jd.pos, pa = ANCHORS[petPlace];
+  var d = Math.sqrt(Math.pow(v.x - pa.x, 2) + Math.pow(v.y - pa.y, 2));
+  if (d < 17) return; /* already beside him */
+  jdAnchorBeside();
+  travelTo('jd', function(){
+    roomLog(state.petName + ' came over to where JD is standing');
+  });
+}
+
+/* ---- Speech in the room ---- */
+function jdBubble(text){
+  var v = VISITORS.jd;
+  var cap = document.getElementById(v.captionId);
+  if (!cap) return;
+  cap.textContent = text;
+  cap.hidden = false;
+  if (jdCaptionTimer) clearTimeout(jdCaptionTimer);
+  jdCaptionTimer = setTimeout(function(){ cap.hidden = true; }, 5200);
+}
+function visitorSay(id, rawText){
+  var v = VISITORS[id];
+  if (!v || v.state !== 'inroom') return;
+  var text = (rawText || '').trim();
+  if (!text) return;
+  lastInteract = Date.now();
+  jdBubble(text);
+  addMessage(id, text);
+  state.chatCount += 1;
+  nudge({Interest: 5, Amusement: 3});
+  journalAppend('jd', v.name + ' (in the room) said: "' + text + '" (origin: ' + v.origin + '). '
+    + 'The pet\u2019s reply is the scripted chat layer, as labelled there.');
+  xlog('jd_say', {visitor: id, origin: v.origin, text: text});
+  roomLog(v.name + ', standing in the room, said: "' + text + '"');
+  petAttendJD();
+  catReactToJD('voice');
+  petSay(replyFor(text, null));
+  scheduleSave();
+}
+
+/* ---- Miso and the guest: she reacts like a cat, which is to say
+ * on her own terms. Scripted companion reactions, journaled in the
+ * experiment log as cat behavior toward the visitor. ---- */
+function catKnockReact(){
+  var asleep = (catBehavior === 'nap' || catBehavior === 'sunbathe' || catBehavior === 'boxnap');
+  if (asleep) {
+    xlog('cat_visitor', {visitor:'jd', why:'knock', reaction:'slept through it'});
+    roomLog(catName() + ' slept through the knock (scripted companion)');
+    return;
+  }
+  if (catBehavior === 'hide') {
+    xlog('cat_visitor', {visitor:'jd', why:'knock', reaction:'stayed hidden'});
+    roomLog(catName() + ' heard the knock from her hiding place and stayed put (scripted companion)');
+    return;
+  }
+  if (catBehavior === 'distract' || !catFree()) {
+    xlog('cat_visitor', {visitor:'jd', why:'knock', reaction:'noted it from where she sat'});
+    return;
+  }
+  var r = Math.random();
+  if (r < 0.5) {
+    setCatBehavior('wander', 'a knock at the front door');
+    catMoveTo(CAT_SPOTS.door.x, CAT_SPOTS.door.y, true);
+    xlog('cat_visitor', {visitor:'jd', why:'knock', reaction:'ran to the door'});
+    roomLog(catName() + ' ran to the front door at the knock (scripted companion)');
+  } else if (r < 0.68) {
+    catSay('mrrp!', 1800);
+    xlog('cat_visitor', {visitor:'jd', why:'knock', reaction:'startled, then ignored it'});
+    roomLog(catName() + ' startled at the knock, then ignored it (scripted companion)');
+  } else {
+    xlog('cat_visitor', {visitor:'jd', why:'knock', reaction:'ignored it entirely'});
+    roomLog(catName() + ' ignored the knock entirely (scripted companion)');
+  }
+}
+function catReactToJD(why){
+  if (why !== 'arrived' && Date.now() - catJDAt < 15000) return;
+  catJDAt = Date.now();
+  var asleep = (catBehavior === 'nap' || catBehavior === 'sunbathe' || catBehavior === 'boxnap');
+  if (asleep) {
+    xlog('cat_visitor', {visitor:'jd', why: why, reaction:'ignored him (asleep)'});
+    return;
+  }
+  if (catBehavior === 'hide') {
+    xlog('cat_visitor', {visitor:'jd', why: why, reaction:'stayed hidden'});
+    roomLog(catName() + ' stayed hidden from the guest (scripted companion)');
+    return;
+  }
+  if (!catFree() || catBehavior === 'distract') {
+    xlog('cat_visitor', {visitor:'jd', why: why, reaction:'busy; noted him only'});
+    return;
+  }
+  var v = VISITORS.jd.pos;
+  var r = Math.random();
+  if (r < 0.4) {
+    setCatBehavior('wander', 'investigating the guest');
+    catMoveTo(Math.max(4, Math.min(96, v.x + (v.x >= 50 ? 8 : -8))), Math.min(95, v.y + 4), true);
+    xlog('cat_visitor', {visitor:'jd', why: why, reaction:'came to investigate him'});
+    roomLog(catName() + ' came over to investigate the guest (scripted companion)');
+  } else if (r < 0.65) {
+    setCatBehavior('purr', 'rubbed past the guest');
+    catMoveTo(Math.max(4, Math.min(96, v.x + (v.x >= 50 ? -7 : 7))), Math.min(95, v.y + 3), false);
+    catSay('purrr', 1800);
+    catBusyUntil = Date.now() + 3500;
+    xlog('cat_visitor', {visitor:'jd', why: why, reaction:'rubbed past him, purring'});
+    roomLog(catName() + ' rubbed past JD\u2019s legs, purring (scripted companion)');
+  } else {
+    xlog('cat_visitor', {visitor:'jd', why: why, reaction:'ignored him entirely'});
+    roomLog(catName() + ' ignored the guest entirely, as is her right (scripted companion)');
+  }
 }
 
 /* ================= The Cat: Miso, Chief Purring Officer =================
@@ -1541,7 +2027,8 @@ var laserOn = false, laserPos = null, laserPetSession = false;
 var CAT_SPOTS = {
   bed:{x:45, y:92}, box:{x:44, y:45}, sun:{x:62, y:60}, post:{x:27, y:90},
   bowl:{x:79, y:91}, water:{x:85, y:91}, litter:{x:11, y:92}, toys:{x:64, y:90},
-  desk:{x:79, y:22}, cdesk:{x:79, y:74}, closet:{x:11, y:33}, rug:{x:50, y:70}
+  desk:{x:79, y:22}, cdesk:{x:79, y:74}, closet:{x:11, y:33}, rug:{x:50, y:70},
+  door:{x:34, y:38}
 };
 var CAT_FLOOR = [
   {x:35, y:58}, {x:63, y:60}, {x:42, y:76}, {x:68, y:78}, {x:26, y:66},
@@ -2688,6 +3175,56 @@ function init(){
   document.addEventListener('keydown', function(e){ if (e.key === 'Escape') setWatch(false); });
   renderPlan();
   renderPonderCard();
+  /* Embodied visiting: the front door, the knock, and JD in the room.
+   * The door itself is clickable to knock, as is the button. While he
+   * is in the room, clicking a bare floor spot walks him there, and
+   * the arrow keys / WASD walk him while a form field does not have
+   * focus. */
+  VISITORS.jd.el = document.getElementById('jdInRoom');
+  var jdStageEl = document.getElementById('jdStage');
+  if (jdStageEl) jdStageEl.innerHTML = visitorSVG('jd');
+  document.getElementById('knockBtn').addEventListener('click', jdKnock);
+  var doorEl = document.getElementById('doorGroup');
+  if (doorEl) {
+    doorEl.addEventListener('click', jdKnock);
+    doorEl.addEventListener('keydown', function(e){
+      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); jdKnock(); }
+    });
+  }
+  document.getElementById('jdForm').addEventListener('submit', function(e){
+    e.preventDefault();
+    var input = document.getElementById('jdInput');
+    visitorSay('jd', input.value);
+    input.value = '';
+  });
+  document.getElementById('jdLeaveBtn').addEventListener('click', jdStepOut);
+  document.getElementById('jdAwayBtn').addEventListener('click', jdStepAway);
+  var roomClickEl = document.getElementById('room');
+  if (roomClickEl) roomClickEl.addEventListener('click', function(e){
+    if (!jdInRoom()) return;
+    if (e.target.closest && e.target.closest('.station,.catspot,.popzone,.petinroom,.catinroom,.jdinroom,button,input,select,textarea,a,label')) return;
+    var scene = document.querySelector('.roomscene');
+    if (!scene) return;
+    var rect = scene.getBoundingClientRect();
+    if (!rect.width || !rect.height) return;
+    moveVisitor('jd', (e.clientX - rect.left) / rect.width * 100,
+                      (e.clientY - rect.top) / rect.height * 100);
+  });
+  document.addEventListener('keydown', function(e){
+    if (!jdInRoom()) return;
+    var t = e.target;
+    if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT')) return;
+    var step = 5, p = VISITORS.jd.pos, x = p.x, y = p.y;
+    if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') x -= step;
+    else if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') x += step;
+    else if (e.key === 'ArrowUp' || e.key === 'w' || e.key === 'W') y -= step;
+    else if (e.key === 'ArrowDown' || e.key === 's' || e.key === 'S') y += step;
+    else return;
+    if (e.key.indexOf('Arrow') === 0) e.preventDefault();
+    moveVisitor('jd', x, y);
+  });
+  setInterval(knockTick, 1000);
+  renderJdBar();
   /* The cat: capped catch-up drift for time away, then settle her at
    * her bed corner and start her clocks. */
   if (!state.cat) state.cat = defaultCat();
