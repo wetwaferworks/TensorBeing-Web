@@ -1,0 +1,557 @@
+/* tpw_api.c - the exported surface of the TensorPets-Web engine module, plus
+ * the synthetic-pack writers and the self-test the smoke harness runs.
+ *
+ * Layout of the API (all names exported; see build.sh):
+ *   memory/host : tpw_alloc, tpw_free, tpw_memfs_add/size/read, tpw_last_error
+ *   UDEC (lead) : tpw_udec_open/close/bits/tensors/gen/deep_check,
+ *                 tpw_udec_load_tensor, tpw_udec_decode_row, tpw_udec_dtc_apply
+ *   uniform     : tpw_upack_open/close/deep_check, tpw_upack_load_tensor,
+ *                 tpw_upack_decode_row, tpw_u8dtc_dot_all
+ *   pet         : tpw_pet_open/close, tpw_pet_seat (the harness's native seat
+ *                 path; uniform packs), tpw_pet_seat_udec (JD's default:
+ *                 a UDEC pack deep-checked and bound into BOTH hemispheres
+ *                 by the adapter; see its comment for why the harness's own
+ *                 seat routes cannot take a UDEC pack at this source HEAD),
+ *                 tpw_pet_verify, tpw_pet_journal_write/verify
+ *   tests       : tpw_test_make_udec_pack, tpw_test_make_uniform_pack,
+ *                 tpw_selftest
+ *
+ * JD's format ruling (2026-12-08): the decimal family leads. Default seat
+ * format is UDEC8 (TPW_DEFAULT_SEAT below); UDEC12 is the preferred step-up;
+ * the uniform ladder remains supported as the secondary path. */
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <math.h>
+
+#include "plusone/u_dec.h"
+#include "plusone/u_pack.h"
+#include "u8_dtc.h"
+#include "udec_dtc_lane.h"
+#include "tpw_memfs.h"
+#include "tpw_adapter.h"
+#include "pchie_c/pet_session.h"
+#include "pchie_c/pet_seat.h"
+
+#define TPW_DEFAULT_SEAT_FAMILY 32   /* UDEC */
+#define TPW_DEFAULT_SEAT_BITS 8      /* UDEC8; UDEC12 is the step-up */
+
+static char g_err[1024];
+static void set_err(const char *s) { snprintf(g_err, sizeof g_err, "%s", s ? s : ""); }
+const char *tpw_last_error(void) { return g_err; }
+
+void *tpw_alloc(size_t n) { return malloc(n); }
+void tpw_free(void *p) { free(p); }
+
+int tpw_memfs_add(const char *name, const void *data, size_t len) {
+    return tpw_memfs_register_ref(name, data, len) ? 0 : -1;
+}
+int tpw_memfs_size(const char *name) {
+    tpw_mfile *f = tpw_memfs_find(name);
+    return f && !f->is_dir ? (int)f->len : -1;
+}
+int tpw_memfs_read(const char *name, size_t off, void *dst, size_t n) {
+    tpw_mfile *f = tpw_memfs_find(name);
+    if (!f || f->is_dir || off > f->len) return -1;
+    if (off + n > f->len) n = f->len - off;
+    memcpy(dst, f->data + off, n);
+    return (int)n;
+}
+
+/* ---------------- UDEC (lead path) ---------------- */
+static ud_pack g_ud;
+static int g_ud_open;
+static const ud_tensor *g_ud_t;
+static uint8_t *g_ud_cd;
+static uint16_t *g_ud_sc;
+
+int tpw_udec_open(const char *path) {
+    if (g_ud_open) { ud_close(&g_ud); g_ud_open = 0; }
+    free(g_ud_cd); free(g_ud_sc); g_ud_cd = NULL; g_ud_sc = NULL; g_ud_t = NULL;
+    char why[512];
+    if (ud_open(&g_ud, path, why, sizeof why)) { set_err(why); return -1; }
+    g_ud_open = 1;
+    return 0;
+}
+void tpw_udec_close(void) {
+    if (g_ud_open) ud_close(&g_ud);
+    g_ud_open = 0;
+    free(g_ud_cd); free(g_ud_sc); g_ud_cd = NULL; g_ud_sc = NULL; g_ud_t = NULL;
+}
+int tpw_udec_bits(void) { return g_ud_open ? g_ud.bits : -1; }
+uint32_t tpw_udec_tensors(void) { return g_ud_open ? g_ud.n : 0; }
+uint64_t tpw_udec_gen(void) { return g_ud_open ? g_ud.gen : 0; }
+int tpw_udec_deep_check(void) {
+    if (!g_ud_open) { set_err("no UDEC pack open"); return -1; }
+    char why[512];
+    if (ud_deep_check(&g_ud, why, sizeof why)) { set_err(why); return -1; }
+    return 0;
+}
+int tpw_udec_load_tensor(uint32_t i) {
+    if (!g_ud_open || i >= g_ud.n) { set_err("tpw_udec_load_tensor: bad index"); return -1; }
+    free(g_ud_cd); free(g_ud_sc); g_ud_cd = NULL; g_ud_sc = NULL;
+    g_ud_t = &g_ud.t[i];
+    if (ud_read_tensor(&g_ud, g_ud_t, &g_ud_cd, &g_ud_sc)) { set_err("tpw_udec_load_tensor: read failed"); g_ud_t = NULL; return -1; }
+    return 0;
+}
+int tpw_udec_decode_row(uint32_t row, float *out) {
+    if (!g_ud_t || row >= g_ud_t->rows) { set_err("tpw_udec_decode_row: no tensor or bad row"); return -1; }
+    int GB = ud_gbytes(g_ud.bits);
+    ud_decode_row(g_ud_cd + (size_t)row * g_ud_t->ngr * GB, g_ud_sc + (size_t)row * g_ud_t->ngr,
+                  (int)g_ud_t->cols, g_ud.bits, out);
+    return 0;
+}
+/* One activation vector through the DTC lane over the loaded tensor.
+ * lane: TPW_UDTC_SPLIT (primary) or TPW_UDTC_FULL. y receives rows floats. */
+int tpw_udec_dtc_apply(int lane, const float *x, float *y) {
+    if (!g_ud_t) { set_err("tpw_udec_dtc_apply: no tensor loaded"); return -1; }
+    int C = (int)g_ud_t->cols, R = (int)g_ud_t->rows;
+    tpw_udec_dtc D;
+    float *lsg = (float *)malloc((size_t)(2 * ud_hmax(g_ud.bits) + 1) * sizeof(float));
+    uint8_t *ldg = (uint8_t *)malloc((size_t)(2 * ud_hmax(g_ud.bits) + 1) * (size_t)ud_nplaces(g_ud.bits));
+    float *TF = NULL, *TP = NULL;
+    int rc = -1;
+    if (!lsg || !ldg) { set_err("tpw_udec_dtc_apply: out of memory (lookups)"); goto done; }
+    if (tpw_udec_dtc_init(&D, g_ud.bits, lsg, ldg)) { set_err("tpw_udec_dtc_apply: bad width"); goto done; }
+    if (lane == TPW_UDTC_SPLIT) {
+        TP = (float *)malloc((size_t)C * (size_t)D.NP * 10 * sizeof(float));
+        if (!TP) { set_err("tpw_udec_dtc_apply: out of memory (split tables)"); goto done; }
+    } else {
+        TF = (float *)malloc((size_t)C * (size_t)D.NC * sizeof(float));
+        if (!TF) { set_err("tpw_udec_dtc_apply: out of memory (full table; UDEC16 full is ~20000 entries per activation)"); goto done; }
+    }
+    tpw_udec_dtc_build(&D, x, C, TF, TP);
+    {
+        const float *TFv[1] = { TF };
+        const float *TPv[1] = { TP };
+        float *Y[1] = { y };
+        tpw_udec_dtc_run(&D, lane, R, C, g_ud_cd, g_ud_sc, TFv, TPv, 1, Y);
+    }
+    rc = 0;
+done:
+    free(lsg); free(ldg); free(TF); free(TP);
+    return rc;
+}
+
+/* ---------------- uniform (secondary path) ---------------- */
+static up_pack g_up;
+static int g_up_open;
+static const up_tensor *g_up_t;
+static uint8_t *g_up_cd;
+static uint16_t *g_up_sc;
+
+int tpw_upack_open(const char *path) {
+    if (g_up_open) { free(g_up.t); g_up.t = NULL; g_up_open = 0; }
+    free(g_up_cd); free(g_up_sc); g_up_cd = NULL; g_up_sc = NULL; g_up_t = NULL;
+    char why[512];
+    if (up_open(&g_up, path, why, sizeof why)) { set_err(why); return -1; }
+    g_up_open = 1;
+    return 0;
+}
+void tpw_upack_close(void) {
+    if (g_up_open) { free(g_up.t); g_up.t = NULL; }
+    g_up_open = 0;
+    free(g_up_cd); free(g_up_sc); g_up_cd = NULL; g_up_sc = NULL; g_up_t = NULL;
+}
+int tpw_upack_deep_check(void) {
+    if (!g_up_open) { set_err("no uniform pack open"); return -1; }
+    char why[512];
+    if (up_deep_check(&g_up, why, sizeof why)) { set_err(why); return -1; }
+    return 0;
+}
+int tpw_upack_load_tensor(uint32_t i) {
+    if (!g_up_open || i >= g_up.n) { set_err("tpw_upack_load_tensor: bad index"); return -1; }
+    free(g_up_cd); free(g_up_sc); g_up_cd = NULL; g_up_sc = NULL;
+    g_up_t = &g_up.t[i];
+    if (up_read_tensor(&g_up, g_up_t, &g_up_cd, &g_up_sc)) { set_err("tpw_upack_load_tensor: read failed"); g_up_t = NULL; return -1; }
+    return 0;
+}
+int tpw_upack_decode_row(uint32_t row, float *out) {
+    if (!g_up_t || row >= g_up_t->rows) { set_err("tpw_upack_decode_row: no tensor or bad row"); return -1; }
+    int GB = up_gbytes(g_up.bits);
+    up_decode_row(g_up_cd + (size_t)row * g_up_t->ngr * GB, g_up_sc + (size_t)row * g_up_t->ngr,
+                  (int)g_up_t->cols, g_up.bits, out);
+    return 0;
+}
+/* U8 DTC: out[r] = dot(decode(row r), x) for every row of the loaded tensor,
+ * through the table lane (u8_dtc.h), not by decoding. Bits must be 8 and
+ * cols a whole number of groups (the lane's own uf_ok rule). */
+int tpw_u8dtc_dot_all(const float *x, float *out) {
+    if (!g_up_t || g_up.bits != 8) { set_err("tpw_u8dtc_dot_all: needs a loaded U8 tensor"); return -1; }
+    int C = (int)g_up_t->cols, R = (int)g_up_t->rows;
+    if (!u8t_ok(g_up.bits, C)) { set_err("tpw_u8dtc_dot_all: cols not a whole number of 128-groups"); return -1; }
+    float *T = (float *)malloc(u8t_floats(C) * sizeof(float));
+    if (!T) { set_err("tpw_u8dtc_dot_all: out of memory (table)"); return -1; }
+    u8t_build(x, 0, C, T);
+    const float *Tv[1] = { T };
+    int GB = up_gbytes(8);
+    for (int r = 0; r < R; r++)
+        u8t_row(0, g_up_cd + (size_t)r * g_up_t->ngr * GB, g_up_sc + (size_t)r * g_up_t->ngr, C, Tv, 1, out + r);
+    free(T);
+    return 0;
+}
+
+/* ---------------- pet session ---------------- */
+static pchie_pet_session g_sess;
+static pchie_rec_interpreter g_left, g_right;
+static int g_pet_open;
+
+int tpw_pet_open(const char *self_dir, const char *persona) {
+    if (g_pet_open) { pchie_pet_session_close(&g_sess); g_pet_open = 0; }
+    memset(&g_sess, 0, sizeof g_sess);
+    g_left = tpw_interpreter_new(PCHIE_IV_LEFT);
+    g_right = tpw_interpreter_new(PCHIE_IV_RIGHT);
+    pchie_metacognate meta = tpw_metacognate_new();
+    pchie_err err;
+    pchie_err_clear(&err);
+    /* required_bits = 0 (any width): the harness's width rule speaks the
+     * uniform ladder's language (U4/U6/U8). The web port's seat policy is
+     * family-aware and lives in the adapter: UDEC packs verify with
+     * ud_open, uniform packs with up_open, each by its own family's rules. */
+    if (!pchie_pet_session_open(&g_sess, g_left, g_right, meta, 0, &err)) {
+        set_err(err.msg);
+        return -1;
+    }
+    g_pet_open = 1;
+    if (self_dir && *self_dir) {
+        if (!pchie_pet_session_load_self(&g_sess, self_dir, persona ? persona : "", &err)) {
+            set_err(err.msg);
+            return -1;
+        }
+    }
+    return 0;
+}
+void tpw_pet_close(void) {
+    if (g_pet_open) pchie_pet_session_close(&g_sess);
+    g_pet_open = 0;
+}
+/* The harness's native seat path (pet_session_seat -> seat_all): streams and
+ * verifies the pack through nq2_stream, which at this source HEAD accepts
+ * the uniform family only. UDEC packs are refused here by design of the
+ * source; use tpw_pet_seat_udec for the default decimal pipeline. */
+int tpw_pet_seat(const char *pack) {
+    if (!g_pet_open) { set_err("tpw_pet_seat: no session"); return -1; }
+    pchie_err err;
+    pchie_err_clear(&err);
+    pchie_pet_seating out;
+    if (!pchie_pet_session_seat(&g_sess, pack, stdout, &out, &err)) { set_err(err.msg); return -1; }
+    return 0;
+}
+/* JD's default pipeline: a UDEC pack (UDEC8 unless a wider one is given)
+ * seated as BOTH hemispheres.
+ *
+ * Why this is a port-level ceremony and not the harness's switch path: at
+ * the vendored source HEAD, EVERY harness seat route (seat_all,
+ * load_hemisphere_pack, and the directed switch_hemisphere_pack) verifies
+ * through nq2_stream, and nq2_stream accepts the uniform family only
+ * (flag 8, bits 4/6/8). A flag-32 UDEC pack is refused by all of them; the
+ * switch path was tried first and its refusal is the evidence. So the port
+ * seats UDEC the honest way available today:
+ *   1. the pack is verified by the UDEC family's own rules: ud_open plus
+ *      ud_deep_check (the full generation-hash recomputation);
+ *   2. each hemisphere's adapter load_pack runs (it re-verifies with
+ *      ud_open before binding and keeps the old pack on any failure).
+ * The binding is NOT journal-sealed, because the harness cannot seal what
+ * its stream verifier cannot read; the session journal still verifies for
+ * everything it does record. Extending nq2_stream to flag 32 upstream is
+ * the top convergence follow-up (PORT-INVENTORY.md). */
+int tpw_pet_seat_udec(const char *pack) {
+    if (!g_pet_open) { set_err("tpw_pet_seat_udec: no session"); return -1; }
+    ud_pack U;
+    char why[512];
+    if (ud_open(&U, pack, why, sizeof why)) { set_err(why); return -1; }
+    int bits = U.bits;
+    (void)bits;
+    if (ud_deep_check(&U, why, sizeof why)) { ud_close(&U); set_err(why); return -1; }
+    ud_close(&U);
+    pchie_err err;
+    pchie_err_clear(&err);
+    if (!g_left.ops->load_pack(g_left.self, pack, &err)) { set_err(err.msg); return -1; }
+    if (!g_right.ops->load_pack(g_right.self, pack, &err)) { set_err(err.msg); return -1; }
+    return 0;
+}
+int tpw_pet_verify(void) {
+    if (!g_pet_open) return -1;
+    return pchie_pet_session_verify(&g_sess) ? 1 : 0;
+}
+int tpw_pet_journal_write(const char *path) {
+    if (!g_pet_open) { set_err("tpw_pet_journal_write: no session"); return -1; }
+    pchie_err err;
+    pchie_err_clear(&err);
+    if (!pchie_pet_session_write_journal(&g_sess, path, &err)) { set_err(err.msg); return -1; }
+    return 0;
+}
+int tpw_pet_journal_verify(const char *path, uint8_t *head_out, size_t *n_out) {
+    pchie_err err;
+    pchie_err_clear(&err);
+    uint8_t head[32];
+    size_t n = 0;
+    if (!pchie_pet_journal_verify_file(path, head, &n, &err)) { set_err(err.msg); return -1; }
+    if (head_out) memcpy(head_out, head, 32);
+    if (n_out) *n_out = n;
+    return 0;
+}
+
+/* ---------------- synthetic pack writers (tests + demos) ---------------- */
+/* One shared container writer for both families: the on-disk layout is the
+ * same; only the flag, the header field rules and the generation recipe
+ * differ (ud_open / up_open are the specification, read side by side). */
+typedef struct { const char *name; uint32_t rows, cols; const float *w; } tpw_tt;
+
+static uint64_t tpw_align(uint64_t x) { return (x + UP_ALIGN - 1) / UP_ALIGN * UP_ALIGN; }
+
+static int tpw_write_pack(const char *path, int family, int bits, uint32_t n, const tpw_tt *tt) {
+    int GB = family == 32 ? ud_gbytes(bits) : up_gbytes(bits);
+    ud_tensor *T = (ud_tensor *)calloc(n, sizeof(ud_tensor));
+    uint8_t **cds = (uint8_t **)calloc(n, sizeof(uint8_t *));
+    uint16_t **scs = (uint16_t **)calloc(n, sizeof(uint16_t *));
+    if (!T || !cds || !scs) { free(T); free(cds); free(scs); return -1; }
+    uint64_t tw = 0, tg = 0;
+    for (uint32_t i = 0; i < n; i++) {
+        snprintf(T[i].name, sizeof T[i].name, "%s", tt[i].name);
+        T[i].rows = tt[i].rows;
+        T[i].cols = tt[i].cols;
+        T[i].ngr = (tt[i].cols + UP_G - 1) / UP_G;
+        T[i].cbytes = (uint64_t)T[i].rows * T[i].ngr * (uint64_t)GB;
+        T[i].sbytes = (uint64_t)T[i].rows * T[i].ngr * 2;
+        tw += (uint64_t)T[i].rows * T[i].cols;
+        tg += (uint64_t)T[i].rows * T[i].ngr;
+        cds[i] = (uint8_t *)malloc((size_t)T[i].cbytes);
+        scs[i] = (uint16_t *)malloc((size_t)T[i].sbytes);
+        if (!cds[i] || !scs[i]) goto oom;
+        for (uint32_t r = 0; r < T[i].rows; r++) {
+            if (family == 32)
+                ud_quant_row(tt[i].w + (size_t)r * T[i].cols, (int)T[i].cols, bits,
+                             cds[i] + (size_t)r * T[i].ngr * GB, scs[i] + (size_t)r * T[i].ngr);
+            else
+                up_quant_row(tt[i].w + (size_t)r * T[i].cols, (int)T[i].cols, bits,
+                             cds[i] + (size_t)r * T[i].ngr * GB, scs[i] + (size_t)r * T[i].ngr);
+        }
+    }
+    {
+        uint64_t hdr = 4 + 12 + 16 + 4 + 8ull * n + 8 + 4 + 24 + 8;
+        for (uint32_t i = 0; i < n; i++) hdr += 2 + strlen(T[i].name) + 12 + 32;
+        uint64_t body = tpw_align(hdr);
+        uint64_t cur = body;
+        for (uint32_t i = 0; i < n; i++) {
+            T[i].coff = cur;
+            cur = tpw_align(cur + T[i].cbytes);
+            T[i].soff = cur;
+            cur += T[i].sbytes;
+            if (i + 1 < n) cur = tpw_align(cur);
+        }
+        uint64_t fsize = cur;
+        /* generation: the family's recipe over the header parameters, the
+         * tensor table, then codes and scales (ud_deep_check / up_deep_check) */
+        uint64_t g;
+        if (family == 32) g = ud_gen_prefix(bits, n, T);
+        else {
+            uint32_t bb = (uint32_t)bits;
+            g = up_fnv(UP_FNV0, "NQ2U", 4);
+            g = up_fnv(g, &bb, 4);
+            g = up_fnv(g, &n, 4);
+            for (uint32_t i = 0; i < n; i++) {
+                g = up_fnv(g, T[i].name, strlen(T[i].name));
+                g = up_fnv(g, &T[i].rows, 4);
+                g = up_fnv(g, &T[i].cols, 4);
+            }
+        }
+        for (uint32_t i = 0; i < n; i++) {
+            g = up_fnv(g, cds[i], (size_t)T[i].cbytes);
+            g = up_fnv(g, scs[i], (size_t)T[i].sbytes);
+        }
+        FILE *f = fopen(path, "wb");
+        if (!f) goto oom;
+        uint8_t *img = (uint8_t *)calloc(1, (size_t)fsize);
+        if (!img) { fclose(f); goto oom; }
+        uint8_t *p = img;
+#define W4(v) do { uint32_t x = (uint32_t)(v); memcpy(p, &x, 4); p += 4; } while (0)
+#define W8(v) do { uint64_t x = (uint64_t)(v); memcpy(p, &x, 8); p += 8; } while (0)
+#define W2(v) do { uint16_t x = (uint16_t)(v); memcpy(p, &x, 2); p += 2; } while (0)
+        memcpy(p, "NQ2\0", 4); p += 4;
+        W4(3); W4(UP_G); W4(1u << bits); W8(tw); W8(tg); W4(n);
+        for (uint32_t i = 0; i < n; i++) W8((uint64_t)T[i].rows * T[i].ngr);
+        W8(g); W4(family);
+        if (family == 32) { int hm = ud_hmax(bits); W4(bits); W4(hm); W4(hm); }
+        else { W4(bits); W4(up_qmax(bits)); W4(up_off(bits)); }
+        W4(1); W4(UP_ALIGN); W4(0); W8(body);
+        for (uint32_t i = 0; i < n; i++) {
+            size_t L = strlen(T[i].name);
+            W2(L); memcpy(p, T[i].name, L); p += L;
+            W4(T[i].rows); W4(T[i].cols); W4(T[i].ngr);
+            W8(T[i].coff); W8(T[i].cbytes); W8(T[i].soff); W8(T[i].sbytes);
+            memcpy(img + T[i].coff, cds[i], (size_t)T[i].cbytes);
+            memcpy(img + T[i].soff, scs[i], (size_t)T[i].sbytes);
+        }
+#undef W4
+#undef W8
+#undef W2
+        int bad = fwrite(img, 1, (size_t)fsize, f) != (size_t)fsize;
+        fclose(f);
+        free(img);
+        if (bad) goto oom;
+    }
+    for (uint32_t i = 0; i < n; i++) { free(cds[i]); free(scs[i]); }
+    free(cds); free(scs); free(T);
+    return 0;
+oom:
+    for (uint32_t i = 0; i < n; i++) { free(cds[i]); free(scs[i]); }
+    free(cds); free(scs); free(T);
+    return -1;
+}
+
+/* Deterministic test weights (the harness's splitmix frand, reseeded). */
+static uint64_t g_ts;
+static float tpw_frand(void) {
+    uint64_t z = (g_ts += 0x9e3779b97f4a7c15ull);
+    z = (z ^ (z >> 30)) * 0xbf58476d1ce4e5b9ull;
+    z = (z ^ (z >> 27)) * 0x94d049bb133111ebull;
+    z ^= z >> 31;
+    return (float)((z >> 11) * (1.0 / 9007199254740992.0)) * 2.f - 1.f;
+}
+static int tpw_make_pack(const char *path, int family, int bits) {
+    enum { R1 = 5, C1 = 384, R2 = 3, C2 = 256 };
+    float *w1 = (float *)malloc((size_t)R1 * C1 * sizeof(float));
+    float *w2 = (float *)malloc((size_t)R2 * C2 * sizeof(float));
+    if (!w1 || !w2) { free(w1); free(w2); return -1; }
+    g_ts = 12345;
+    for (int i = 0; i < R1 * C1; i++) w1[i] = tpw_frand() * 0.5f;
+    for (int i = 0; i < R2 * C2; i++) w2[i] = tpw_frand() * 0.25f;
+    tpw_tt tt[2] = { { "test.alpha", R1, C1, w1 }, { "test.beta", R2, C2, w2 } };
+    int rc = tpw_write_pack(path, family, bits, 2, tt);
+    free(w1); free(w2);
+    return rc;
+}
+int tpw_test_make_udec_pack(const char *path, int bits) { return tpw_make_pack(path, 32, bits); }
+int tpw_test_make_uniform_pack(const char *path) { return tpw_make_pack(path, 8, 8); }
+
+/* ---------------- self-test ---------------- */
+static int g_fail;
+static void check(int ok, const char *what) {
+    printf("selftest: %-64s %s\n", what, ok ? "PASS" : "FAIL");
+    if (!ok) g_fail++;
+}
+static double rel_l2(const float *a, const float *b, size_t n) {
+    double e = 0, d = 0;
+    for (size_t i = 0; i < n; i++) { double t = (double)a[i] - b[i]; e += t * t; d += (double)b[i] * b[i]; }
+    return sqrt(e / (d > 0 ? d : 1));
+}
+
+int tpw_selftest(void) {
+    g_fail = 0;
+    char why[512];
+
+    /* libm spot checks (the smoke harness compares against host Math too) */
+    check(fabs(exp(1.0) - 2.718281828459045) < 1e-12, "libm exp(1)");
+    check(fabs(log(2.718281828459045) - 1.0) < 1e-12, "libm log(e)");
+    check(fabs(sin(1.0) - 0.841470984807897) < 1e-12, "libm sin(1)");
+    check(fabs(pow(2.0, 10.0) - 1024.0) < 1e-9, "libm pow(2,10)");
+    check(fabs(tanh(0.5) - 0.462117157260010) < 1e-12, "libm tanh(0.5)");
+    check(fabs(atan2(1.0, 2.0) - 0.463647609000806) < 1e-12, "libm atan2(1,2)");
+
+    /* ---- UDEC8: the lead path ---- */
+    check(tpw_test_make_udec_pack("selftest-udec8.nq2", TPW_DEFAULT_SEAT_BITS) == 0, "make synthetic UDEC8 pack");
+    check(tpw_udec_open("selftest-udec8.nq2") == 0, "ud_open UDEC8");
+    check(tpw_udec_bits() == 8 && tpw_udec_tensors() == 2, "UDEC8 header fields");
+    check(tpw_udec_deep_check() == 0, "UDEC8 deep check (generation hash recomputed)");
+    check(tpw_udec_load_tensor(0) == 0, "UDEC8 load tensor 0");
+    {
+        enum { R = 5, C = 384 };
+        float *x = (float *)malloc((size_t)C * sizeof(float));
+        float *ys = (float *)malloc((size_t)R * sizeof(float));
+        float *yf = (float *)malloc((size_t)R * sizeof(float));
+        float *yd = (float *)malloc((size_t)R * sizeof(float));
+        float *w = (float *)malloc((size_t)C * sizeof(float));
+        g_ts = 777;
+        for (int k = 0; k < C; k++) x[k] = tpw_frand();
+        check(tpw_udec_dtc_apply(TPW_UDTC_SPLIT, x, ys) == 0, "UDEC8 Split DTC apply");
+        check(tpw_udec_dtc_apply(TPW_UDTC_FULL, x, yf) == 0, "UDEC8 full-table DTC apply");
+        for (int r = 0; r < R; r++) {
+            if (tpw_udec_decode_row((uint32_t)r, w)) { yd[r] = 0; continue; }
+            double a = 0;
+            for (int k = 0; k < C; k++) a += (double)w[k] * (double)x[k];
+            yd[r] = (float)a;
+        }
+        check(rel_l2(ys, yd, R) <= 1e-6, "UDEC8 Split DTC within 1e-6 of dense control");
+        check(rel_l2(yf, yd, R) <= 1e-6, "UDEC8 full lane within 1e-6 of dense control");
+        free(x); free(ys); free(yf); free(yd); free(w);
+    }
+    tpw_udec_close();
+
+    /* ---- UDEC12: the step-up ---- */
+    check(tpw_test_make_udec_pack("selftest-udec12.nq2", 12) == 0, "make synthetic UDEC12 pack");
+    check(tpw_udec_open("selftest-udec12.nq2") == 0 && tpw_udec_deep_check() == 0, "UDEC12 open + deep check");
+    check(tpw_udec_load_tensor(1) == 0, "UDEC12 load tensor 1");
+    {
+        enum { R = 3, C = 256 };
+        float *x = (float *)malloc((size_t)C * sizeof(float));
+        float *ys = (float *)malloc((size_t)R * sizeof(float));
+        float *yd = (float *)malloc((size_t)R * sizeof(float));
+        float *w = (float *)malloc((size_t)C * sizeof(float));
+        g_ts = 4242;
+        for (int k = 0; k < C; k++) x[k] = tpw_frand();
+        check(tpw_udec_dtc_apply(TPW_UDTC_SPLIT, x, ys) == 0, "UDEC12 Split DTC apply");
+        for (int r = 0; r < R; r++) {
+            if (tpw_udec_decode_row((uint32_t)r, w)) { yd[r] = 0; continue; }
+            double a = 0;
+            for (int k = 0; k < C; k++) a += (double)w[k] * (double)x[k];
+            yd[r] = (float)a;
+        }
+        check(rel_l2(ys, yd, R) <= 1e-6, "UDEC12 Split DTC within 1e-6 of dense control");
+        free(x); free(ys); free(yd); free(w);
+    }
+    tpw_udec_close();
+
+    /* ---- uniform U8: the secondary path ---- */
+    check(tpw_test_make_uniform_pack("selftest-u8.nq2") == 0, "make synthetic uniform U8 pack");
+    check(tpw_upack_open("selftest-u8.nq2") == 0, "up_open U8");
+    check(tpw_upack_deep_check() == 0, "U8 deep check");
+    check(tpw_upack_load_tensor(0) == 0, "U8 load tensor 0");
+    {
+        enum { R = 5, C = 384 };
+        float *x = (float *)malloc((size_t)C * sizeof(float));
+        float *ydtc = (float *)malloc((size_t)R * sizeof(float));
+        float *yd = (float *)malloc((size_t)R * sizeof(float));
+        float *w = (float *)malloc((size_t)C * sizeof(float));
+        g_ts = 31337;
+        for (int k = 0; k < C; k++) x[k] = tpw_frand();
+        check(tpw_u8dtc_dot_all(x, ydtc) == 0, "U8 DTC dot-all");
+        for (int r = 0; r < R; r++) {
+            if (tpw_upack_decode_row((uint32_t)r, w)) { yd[r] = 0; continue; }
+            double a = 0;
+            for (int k = 0; k < C; k++) a += (double)w[k] * (double)x[k];
+            yd[r] = (float)a;
+        }
+        check(rel_l2(ydtc, yd, R) <= 1e-5, "U8 DTC within 1e-5 of dense control (fused rounding)");
+        free(x); free(ydtc); free(yd); free(w);
+    }
+    tpw_upack_close();
+
+    /* ---- pet session: self, native seat, UDEC seat, journal ---- */
+    check(tpw_pet_open("selftest-self", "A small test pet.") == 0, "pet session open + load_self (memfs pillars)");
+    check(tpw_pet_seat("selftest-u8.nq2") == 0, "native seat path seats the uniform U8 pack");
+    check(tpw_pet_verify() == 1, "journal recompute matches after native seat");
+    check(tpw_pet_seat_udec("selftest-udec8.nq2") == 0, "UDEC8 directed into both hemispheres (adapter verifies)");
+    check(tpw_pet_verify() == 1, "journal recompute matches after UDEC seat");
+    {
+        tpw_binding b;
+        int ok = tpw_interpreter_binding(&g_left, &b) && b.bound && b.family == 32 && b.bits == 8;
+        check(ok, "left hemisphere holds the UDEC8 pack");
+        ok = tpw_interpreter_binding(&g_right, &b) && b.bound && b.family == 32 && b.bits == 8;
+        check(ok, "right hemisphere holds the UDEC8 pack");
+    }
+    check(tpw_pet_journal_write("selftest-journal.jsonl") == 0, "journal JSONL written to the store");
+    {
+        uint8_t head[32];
+        size_t nrec = 0;
+        int ok = tpw_pet_journal_verify("selftest-journal.jsonl", head, &nrec) == 0 && nrec > 0;
+        check(ok, "journal file replays and verifies from the store");
+    }
+    tpw_pet_close();
+
+    printf("selftest: %s (%d failures)\n", g_fail ? "FAIL" : "ALL PASS", g_fail);
+    (void)why;
+    return g_fail;
+}
