@@ -16,6 +16,16 @@
  *                 without the seating ceremony; the harness seat route
  *                 above is the default pipeline), tpw_pet_verify,
  *                 tpw_pet_journal_write/verify
+ *   reflect     : tpw_pet_avatar_propose_default/decide/decide_default/state,
+ *                 tpw_pet_mirror (+ form/parts/garments/digest getters over
+ *                 the last successful mirror), tpw_pet_meditate (+ journal
+ *                 length/window/emotion getters over the last meditation),
+ *                 tpw_pet_contemplate, tpw_pet_contemplate_decide (the named
+ *                 bypass; always refuses, as upstream). The avatar is held
+ *                 alongside the session's pillars, bound to the session's
+ *                 (metacognate) journal, in no hemisphere slot. All of these
+ *                 fail closed: -1 with tpw_last_error set, no defaults
+ *                 invented at the boundary.
  *   tests       : tpw_test_make_udec_pack, tpw_test_make_uniform_pack,
  *                 tpw_selftest
  *
@@ -38,6 +48,7 @@
 #include "pchie_c/pet_session.h"
 #include "pchie_c/pet_seat.h"
 #include "pchie_c/nq2_stream.h"
+#include "pchie_c/reflect.h"
 
 #define TPW_DEFAULT_SEAT_FAMILY 32   /* UDEC */
 #define TPW_DEFAULT_SEAT_BITS 8      /* UDEC8; UDEC12 is the step-up */
@@ -202,6 +213,35 @@ static pchie_pet_session g_sess;
 static pchie_rec_interpreter g_left, g_right;
 static int g_pet_open;
 
+/* ---------------- reflective functions (Stage C) ----------------
+ * The avatar holder, the last meditation and the last contemplation are
+ * session-held, alongside the pillars: created on tpw_pet_open, bound to
+ * the session's journal (g_sess.sys.journal, the metacognate chain whose
+ * records the session log observes), and freed on tpw_pet_close. */
+static pchie_avatar *g_avatar;
+static const pchie_avatar_record *g_mirror_rec;
+static pchie_meditation g_med;
+static int g_med_valid;
+static pchie_contemplation g_con;
+static int g_con_valid;
+
+static void tpw_reflect_reset(void) {
+    if (g_avatar) pchie_avatar_free(g_avatar);
+    g_avatar = NULL;
+    g_mirror_rec = NULL;
+    if (g_med_valid) pchie_meditation_free(&g_med);
+    g_med_valid = 0;
+    if (g_con_valid) pchie_contemplation_free(&g_con);
+    g_con_valid = 0;
+}
+static int tpw_reflect_bind(void) {
+    tpw_reflect_reset();
+    g_avatar = pchie_avatar_new();
+    if (!g_avatar) { set_err("reflect: out of memory (avatar holder)"); return -1; }
+    pchie_avatar_bind_journal(g_avatar, &g_sess.sys.journal);
+    return 0;
+}
+
 int tpw_pet_open(const char *self_dir, const char *persona) {
     if (g_pet_open) { pchie_pet_session_close(&g_sess); g_pet_open = 0; }
     memset(&g_sess, 0, sizeof g_sess);
@@ -219,6 +259,7 @@ int tpw_pet_open(const char *self_dir, const char *persona) {
         return -1;
     }
     g_pet_open = 1;
+    if (tpw_reflect_bind() != 0) return -1;
     if (self_dir && *self_dir) {
         if (!pchie_pet_session_load_self(&g_sess, self_dir, persona ? persona : "", &err)) {
             set_err(err.msg);
@@ -228,6 +269,7 @@ int tpw_pet_open(const char *self_dir, const char *persona) {
     return 0;
 }
 void tpw_pet_close(void) {
+    tpw_reflect_reset();
     if (g_pet_open) pchie_pet_session_close(&g_sess);
     g_pet_open = 0;
 }
@@ -289,6 +331,116 @@ int tpw_pet_journal_verify(const char *path, uint8_t *head_out, size_t *n_out) {
     if (head_out) memcpy(head_out, head, 32);
     if (n_out) *n_out = n;
     return 0;
+}
+
+/* ---------------- reflective API ---------------- */
+static int tpw_reflect_ready(const char *who) {
+    if (!g_pet_open || !g_avatar) { char b[128]; snprintf(b, sizeof b, "%s: no session", who); set_err(b); return -1; }
+    return 0;
+}
+/* Propose the anthropomorphic default record (PROPOSED only; mirror still
+ * fails closed until a decision). A decided record is never replaced by a
+ * proposal (upstream refuses, and so does this boundary). */
+int tpw_pet_avatar_propose_default(void) {
+    if (tpw_reflect_ready("tpw_pet_avatar_propose_default") != 0) return -1;
+    pchie_avatar_record rec;
+    pchie_avatar_record_default(&rec);
+    pchie_err err; pchie_err_clear(&err);
+    if (!pchie_avatar_propose(g_avatar, &rec, &err)) { set_err(err.msg); return -1; }
+    g_mirror_rec = NULL;
+    return 0;
+}
+/* Decide the pending proposal (validated at the DECIDED standard and
+ * sealed as event 26 before the state moves). */
+int tpw_pet_avatar_decide(void) {
+    if (tpw_reflect_ready("tpw_pet_avatar_decide") != 0) return -1;
+    pchie_err err; pchie_err_clear(&err);
+    if (!pchie_avatar_decide(g_avatar, &err)) { set_err(err.msg); return -1; }
+    return 0;
+}
+/* The direct decide path: decide the default record in one act (the amend
+ * analogue; same validation, same event-26 seal). */
+int tpw_pet_avatar_decide_default(void) {
+    if (tpw_reflect_ready("tpw_pet_avatar_decide_default") != 0) return -1;
+    pchie_avatar_record rec;
+    pchie_avatar_record_default(&rec);
+    pchie_err err; pchie_err_clear(&err);
+    if (!pchie_avatar_decide_record(g_avatar, &rec, &err)) { set_err(err.msg); return -1; }
+    return 0;
+}
+/* PCHIE_ENTRY_PROPOSED (0) / PCHIE_ENTRY_DECIDED (1), or -1 when no record
+ * is held (or no session is open). */
+int tpw_pet_avatar_state(void) {
+    if (!g_pet_open || !g_avatar) return -1;
+    return pchie_avatar_state(g_avatar);
+}
+/* Mirror: the pure read. Fails closed (-1, plain error) when nothing is
+ * held or only proposed; on success the decided record is cached for the
+ * getters below. Seals nothing, writes nothing. */
+int tpw_pet_mirror(void) {
+    if (tpw_reflect_ready("tpw_pet_mirror") != 0) return -1;
+    const pchie_avatar_record *out = NULL;
+    pchie_err err; pchie_err_clear(&err);
+    if (!pchie_reflect_mirror(g_avatar, &out, &err)) { g_mirror_rec = NULL; set_err(err.msg); return -1; }
+    g_mirror_rec = out;
+    return 0;
+}
+int tpw_pet_mirror_form(char *out, size_t cap) {
+    if (!g_mirror_rec || !out || cap == 0) { set_err("tpw_pet_mirror_form: no mirrored record"); return -1; }
+    snprintf(out, cap, "%s", g_mirror_rec->form);
+    return 0;
+}
+int tpw_pet_mirror_parts(void) { return g_mirror_rec ? (int)g_mirror_rec->n_parts : -1; }
+int tpw_pet_mirror_garments(void) { return g_mirror_rec ? (int)g_mirror_rec->n_garments : -1; }
+int tpw_pet_mirror_digest(uint8_t *out) {
+    if (!g_mirror_rec || !out) { set_err("tpw_pet_mirror_digest: no mirrored record"); return -1; }
+    pchie_avatar_record_digest(g_mirror_rec, PCHIE_ENTRY_DECIDED, out);
+    return 0;
+}
+/* Meditate: assembles from the session pillars via the seal-free sample
+ * read and seals exactly one event-23 act record into the session journal.
+ * window == 0 selects the upstream default window. */
+int tpw_pet_meditate(int window) {
+    if (tpw_reflect_ready("tpw_pet_meditate") != 0) return -1;
+    if (g_med_valid) { pchie_meditation_free(&g_med); g_med_valid = 0; }
+    pchie_err err; pchie_err_clear(&err);
+    if (!pchie_reflect_meditate(g_sess.pp, &g_sess.sys.journal, window > 0 ? (size_t)window : 0, &g_med, &err)) {
+        set_err(err.msg); return -1;
+    }
+    g_med_valid = 1;
+    return 0;
+}
+int tpw_pet_meditate_journal_length(void) { return g_med_valid ? (int)g_med.journal_length : -1; }
+int tpw_pet_meditate_journal_window(void) { return g_med_valid ? (int)g_med.journal_window : -1; }
+/* The emotion value at a vocabulary index in the last meditation, or -1
+ * when unset / out of range / no meditation has run. */
+int tpw_pet_meditate_emotion(int index) {
+    if (!g_med_valid || index < 0 || index >= PCHIE_EMOTION_COUNT || !g_med.emotion_set[index]) return -1;
+    return g_med.emotion[index];
+}
+/* Contemplate: routes a reasoned change into the ordinary pillar proposal
+ * path (lands PROPOSED, never DECIDED) and seals exactly one event-24 act
+ * record of its own. Empty reasoning is refused upstream, fail closed. */
+int tpw_pet_contemplate(int target, const char *key, const char *value, const char *reasoning) {
+    if (tpw_reflect_ready("tpw_pet_contemplate") != 0) return -1;
+    if (g_con_valid) { pchie_contemplation_free(&g_con); g_con_valid = 0; }
+    pchie_err err; pchie_err_clear(&err);
+    if (!pchie_reflect_contemplate(g_sess.pp, &g_sess.sys.journal, (pchie_pillar_kind)target, key, value,
+                                    reasoning, &g_con, &err)) {
+        set_err(err.msg); return -1;
+    }
+    g_con_valid = 1;
+    return 0;
+}
+/* The named bypass: attempts to decide through the contemplation itself.
+ * Upstream always fails closed; this boundary passes that refusal through
+ * unchanged (-1, plain error, nothing decided). */
+int tpw_pet_contemplate_decide(void) {
+    if (tpw_reflect_ready("tpw_pet_contemplate_decide") != 0) return -1;
+    if (!g_con_valid) { set_err("tpw_pet_contemplate_decide: no contemplation"); return -1; }
+    pchie_err err; pchie_err_clear(&err);
+    if (!pchie_contemplation_decide(&g_con, g_sess.pp, &err)) { set_err(err.msg); return -1; }
+    return 0; /* unreachable while upstream fails closed */
 }
 
 /* ---------------- synthetic pack writers (tests + demos) ---------------- */
@@ -430,6 +582,39 @@ static void check(int ok, const char *what) {
     printf("selftest: %-64s %s\n", what, ok ? "PASS" : "FAIL");
     if (!ok) g_fail++;
 }
+/* Whole-file snapshot helpers for the reflective battery's byte-identity
+ * pins (pillar files in the memfs store). */
+static uint8_t *tpw_slurp(const char *path, size_t *len_out) {
+    FILE *f = fopen(path, "rb");
+    if (!f) return NULL;
+    size_t cap = 4096, n = 0;
+    uint8_t *buf = (uint8_t *)malloc(cap);
+    if (!buf) { fclose(f); return NULL; }
+    for (;;) {
+        if (n == cap) { cap *= 2; uint8_t *g = (uint8_t *)realloc(buf, cap); if (!g) { free(buf); fclose(f); return NULL; } buf = g; }
+        size_t got = fread(buf + n, 1, cap - n, f);
+        n += got;
+        if (got == 0) break;
+    }
+    fclose(f);
+    *len_out = n;
+    return buf;
+}
+static const char *const TPW_PILLAR_FILES[5] = {"personality.pchie", "preferences.pchie", "memory.pchie",
+                                                "mood.pchie", "emotion.pchie"};
+static int tpw_pillar_files_match(const char *dir, uint8_t *snap[5], size_t snaplen[5]) {
+    for (int k = 0; k < 5; k++) {
+        char path[1200];
+        snprintf(path, sizeof path, "%s/%s", dir, TPW_PILLAR_FILES[k]);
+        size_t n = 0;
+        uint8_t *b = tpw_slurp(path, &n);
+        int eq = b && snap[k] && n == snaplen[k] && memcmp(b, snap[k], n) == 0;
+        free(b);
+        if (!eq) return 0;
+    }
+    return 1;
+}
+
 static double rel_l2(const float *a, const float *b, size_t n) {
     double e = 0, d = 0;
     for (size_t i = 0; i < n; i++) { double t = (double)a[i] - b[i]; e += t * t; d += (double)b[i] * b[i]; }
@@ -665,6 +850,104 @@ int tpw_selftest(void) {
         check(ok, "left hemisphere bound to the uniform U8 pack");
     }
     check(tpw_pet_verify() == 1, "journal recompute matches after the uniform seat");
+    tpw_pet_close();
+
+    /* ---- pet session 4: the reflective functions battery (Stage C) ----
+     * (a) mirror fails closed with no avatar, and with only a proposed one;
+     * (b) decide, then mirror returns the decided record; (c) meditate
+     * seals exactly one act event and the journal verifies; (d) contemplate
+     * yields a PROPOSED pillar entry, not a decision, and the decide bypass
+     * fails; (e) pillar files and the journal head are byte-identical
+     * across mirror calls, and across meditate calls excepting the act
+     * seals (journal length +1 per meditate, pillar files untouched). */
+    check(tpw_pet_open("selftest-self4", "A small test pet.") == 0, "fourth pet session open + load_self");
+    check(tpw_pet_mirror() != 0 && tpw_last_error()[0], "mirror fails closed with no avatar (plain error)");
+    check(tpw_pet_avatar_propose_default() == 0, "the default self-image is proposed");
+    check(tpw_pet_avatar_state() == PCHIE_ENTRY_PROPOSED, "avatar state is PROPOSED after the proposal");
+    check(tpw_pet_mirror() != 0, "mirror still fails closed when the record is only PROPOSED");
+    check(tpw_pet_avatar_decide() == 0, "the model decides its self-image (event 26 sealed)");
+    check(tpw_pet_avatar_state() == PCHIE_ENTRY_DECIDED, "avatar state is DECIDED after the decision");
+    {
+        char form[64];
+        uint8_t dig[32];
+        int nonzero = 0;
+        int mirrored = tpw_pet_mirror() == 0;
+        if (mirrored && tpw_pet_mirror_digest(dig) == 0) for (int i = 0; i < 32; i++) if (dig[i]) nonzero = 1;
+        int ok = mirrored && tpw_pet_mirror_form(form, sizeof form) == 0 &&
+                 strcmp(form, "anthropomorphic") == 0 && tpw_pet_mirror_parts() >= 7 &&
+                 tpw_pet_mirror_garments() >= 1 && nonzero;
+        check(ok, "mirror returns the decided record (form, floor parts, dressed, digest)");
+    }
+    {
+        /* (e) snapshot the pillar files (saved first, so all five exist),
+         * then pin bytes + journal head/length across mirror calls. */
+        pchie_err e;
+        pchie_err_clear(&e);
+        check(pchie_pillars_save(g_sess.pp, "selftest-self4", &e), "pillars saved for the reflective byte-identity pins");
+        uint8_t *snap[5] = {0};
+        size_t snaplen[5] = {0};
+        int snapped = 1;
+        for (int k = 0; k < 5; k++) {
+            char path[1200];
+            snprintf(path, sizeof path, "selftest-self4/%s", TPW_PILLAR_FILES[k]);
+            snap[k] = tpw_slurp(path, &snaplen[k]);
+            if (!snap[k]) snapped = 0;
+        }
+        check(snapped, "pillar file snapshots taken (all five present)");
+        uint8_t head0[32], head1[32];
+        pchie_metacognate_system_journal_head(&g_sess.sys, head0);
+        size_t jlen0 = pchie_metacognate_system_journal_length(&g_sess.sys);
+        for (int i = 0; i < 3; i++) tpw_pet_mirror();
+        pchie_metacognate_system_journal_head(&g_sess.sys, head1);
+        check(pchie_metacognate_system_journal_length(&g_sess.sys) == jlen0 && memcmp(head0, head1, 32) == 0,
+              "mirror is a pure read: journal head and length identical across mirror calls");
+        check(tpw_pillar_files_match("selftest-self4", snap, snaplen),
+              "pillar files byte-identical across a sequence of mirror calls");
+        /* (c)+(e) meditate: exactly one act seal per call, journal verifies,
+         * pillar files untouched. */
+        size_t jlen_m0 = pchie_metacognate_system_journal_length(&g_sess.sys);
+        check(tpw_pet_meditate(3) == 0, "meditate assembles a meditation");
+        check(pchie_metacognate_system_journal_length(&g_sess.sys) == jlen_m0 + 1 &&
+                  tpw_pet_meditate_journal_length() == (int)jlen_m0 && tpw_pet_meditate_journal_window() == 3,
+              "meditate seals exactly one act event (23) and reports the journal it saw");
+        check(tpw_pet_verify() == 1, "journal verifies after the meditate act seal");
+        check(tpw_pillar_files_match("selftest-self4", snap, snaplen),
+              "pillar files byte-identical after a meditate (excepting the act seal)");
+        size_t jlen_m1 = pchie_metacognate_system_journal_length(&g_sess.sys);
+        check(tpw_pet_meditate(3) == 0 && pchie_metacognate_system_journal_length(&g_sess.sys) == jlen_m1 + 1 &&
+                  tpw_pillar_files_match("selftest-self4", snap, snaplen),
+              "a second meditate again seals exactly one act event and touches no pillar file");
+        /* Mirror across the meditations: still a pure read. */
+        pchie_metacognate_system_journal_head(&g_sess.sys, head0);
+        size_t jlen_m2 = pchie_metacognate_system_journal_length(&g_sess.sys);
+        tpw_pet_mirror();
+        pchie_metacognate_system_journal_head(&g_sess.sys, head1);
+        check(pchie_metacognate_system_journal_length(&g_sess.sys) == jlen_m2 && memcmp(head0, head1, 32) == 0 &&
+                  tpw_pillar_files_match("selftest-self4", snap, snaplen),
+              "mirror after meditate: journal and pillar files still byte-identical");
+        for (int k = 0; k < 5; k++) free(snap[k]);
+    }
+    {
+        /* (d) contemplate: proposal, not decision; the bypass fails. */
+        size_t jlen_c0 = pchie_metacognate_system_journal_length(&g_sess.sys);
+        check(tpw_pet_contemplate(PCHIE_PILLAR_PREFERENCES, "focus", "proofs before speed",
+                                   "the journal's arc shows haste costing rework twice") == 0,
+              "contemplate completes and routes its proposal");
+        check(pchie_metacognate_system_journal_length(&g_sess.sys) == jlen_c0 + 2,
+              "contemplate seals its act (24) plus only the proposal path's own propose record");
+        const char *pv = NULL;
+        int pstate = -1;
+        int ok = pchie_pillars_get(g_sess.pp, PCHIE_PILLAR_PREFERENCES, "focus", &pv, &pstate) &&
+                 pstate == PCHIE_ENTRY_PROPOSED && pv && strcmp(pv, "proofs before speed") == 0;
+        check(ok, "the contemplated change sits PROPOSED in the pillar, undecided");
+        check(tpw_pet_contemplate_decide() != 0, "attempting to decide through the contemplation fails closed");
+        pv = NULL; pstate = -1;
+        pchie_pillars_get(g_sess.pp, PCHIE_PILLAR_PREFERENCES, "focus", &pv, &pstate);
+        check(pstate == PCHIE_ENTRY_PROPOSED, "the bypass attempt decided nothing: still PROPOSED");
+        check(tpw_pet_contemplate(PCHIE_PILLAR_PREFERENCES, "x", "y", "") != 0,
+              "contemplate refuses a proposal with no reasoning");
+        check(tpw_pet_verify() == 1, "journal verifies after the reflective battery");
+    }
     tpw_pet_close();
 
     printf("selftest: %s (%d failures)\n", g_fail ? "FAIL" : "ALL PASS", g_fail);
