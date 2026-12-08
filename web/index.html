@@ -27,7 +27,8 @@
     edge for the pet's <b>Status</b>, the right edge for its <b>State</b> (on touch
     screens, tap the tabs). Click the furniture to send the pet there: the
     <b>closet</b>, the <b>mirror</b>, the <b>meditation cushion</b>, the
-    <b>contemplation desk</b> and the <b>computer desk</b>. Below the room sit the chat,
+    <b>contemplation desk</b>, the <b>computer desk</b>, and the <b>cat's
+    corner</b>: her bed, her feeding bowl and her litter box. Below the room sit the chat,
     the Reflect panel, the Engine Room, the computer desk's working surface, the pack
     converter and the journals, all still reachable.</p>
     <p><b>What is wired now:</b> the NTSE/PCHIE engine compiled to WebAssembly
@@ -63,6 +64,40 @@
     generate, one feedback round through both hemispheres, evaluate, then the ledger.
     The <b>Watch mode</b> button by the room turns the page into a clean stage with a
     caption bar, for observing or streaming the pet's afternoon.</p>
+    <p><b>The Chief Purring Officer:</b> every Tensor Pet gets a cat. Ours is Miso,
+    and she is a <span class="badge demo">scripted companion</span>: an environmental
+    NPC, not a model, with basic cat behaviors (she wanders and scampers the room,
+    plays, grooms, kneads, and naps in her own bed corner) and a small set of needs
+    (hunger, happiness, energy, and a litter box that does not scoop itself) that
+    drift in real time and show on her, at her bowl and at her box. Nothing about
+    her claims model inference. What she gives the pet is something to care for:
+    her state feeds the pet's Deliberate scores in plain words ("the cat's bowl is
+    empty and she is asking"), a pressing need can become the subject of its
+    directed ponder, and every act of care, by the pet or by a visitor, is
+    journaled in the page journal with its origin. A contented cat purrs beside
+    the pet and lifts its Satisfaction and Calmness a little; a neglected one is
+    visibly less happy, and the pet's Deliberate rationales say why. All of that
+    payback is demo mechanics, and it is labelled that way where it happens.</p>
+    <p><b>The cat, completed, and the experiment she serves:</b> Miso has a toy
+    box (a laser pointer you can wiggle with your own mouse, a feather wand, a
+    ball of yarn, a toy mouse), a scratching post (which she uses faithfully
+    unless her scratching urge is neglected, in which case the furniture is at
+    risk, and the log records which she chose), a water bowl beside her food
+    bowl, a sunbeam for premium naps, and a cardboard box she reliably prefers
+    to her expensive bed, which the journal notes each time, because it is funny
+    and because it is data. She grooms, kneads, gets the zoomies, hides in the
+    closet when she is miffed, and her tail and ears telegraph her state before
+    she acts. She can also <b>distract</b>: jump onto the computer desk, sit on
+    the keyboard, and pause the pet's work in progress. An interruption is a
+    real event at this layer: it is journaled with its moment, the pet's full
+    emotion vector is snapshotted before and after, and the irritation family
+    (Anger, Contempt, Anxiety) is measured, not assumed. The pet may then
+    deliberate about her: shoo her gently back to her corner, play with her
+    instead, or carry on. Underneath all of it sits the <b>experiment event
+    log</b> in the Deliberate panel: Tensor Pets is a research experiment on
+    whether the PCHIE harness produces something close to self-identity in a
+    seated system; the scripted cat is a controlled stimulus, and every
+    response is data, including the null results.</p>
     <p><b>The computer desk:</b> one desk where the pet gets information from the
     internet, because that is what is actually happening. Book lookups there query the
     <b>Google Books API</b> for real and show what it returns. Articles you hand the pet
@@ -119,7 +154,11 @@
     </div>
     <p class="dim small roomhint">Hover the left edge for <b>Status</b>, the right edge
     for <b>State</b>; tap the tabs on a touch screen. Click the closet, the mirror, the
-    cushion, the contemplation desk or the computer desk to send the pet over. With
+    cushion, the contemplation desk or the computer desk to send the pet over. Click
+    the cat's bowl, litter box, bed or toy box to send the pet to help Miso, the
+    Chief Purring Officer (a scripted companion); click her scratching post,
+    cardboard box or the sunbeam to invite her over, and click Miso herself to
+    say hello. With
     Wander on, it visits the places on its own while you watch. The Watch mode button
     turns the room into a clean stage with a caption bar, for watching or streaming.</p>
 
@@ -169,6 +208,34 @@
           <ellipse cx="168" cy="404" rx="24" ry="8" fill="#000" opacity="0.2"/>
           <path d="M146 392 a22 10 0 0 0 44 0 z" fill="#FF9A3C"/>
           <ellipse cx="168" cy="392" rx="22" ry="6" fill="#FFD93C"/>
+        </g>
+        <!-- sunbeam from the window: the premium nap spot (cat spot) -->
+        <g class="catspot" data-spot="sun" tabindex="0" role="button"
+           aria-label="The sunbeam: invite the cat to nap in the sun">
+          <polygon points="302,96 388,96 448,306 356,306" fill="#FFD93C" opacity="0.07"/>
+          <ellipse cx="402" cy="288" rx="58" ry="17" fill="#FFD93C" opacity="0.13"/>
+          <ellipse cx="402" cy="288" rx="40" ry="11" fill="#FFE98A" opacity="0.12"/>
+        </g>
+        <!-- a cardboard box (cat spot: she prefers it to the expensive bed) -->
+        <g class="catspot" data-spot="box" tabindex="0" role="button"
+           aria-label="A cardboard box: invite the cat to sit in the box">
+          <ellipse cx="282" cy="240" rx="36" ry="7" fill="#000" opacity="0.2"/>
+          <path d="M250 206 l-14 -12 l30 -4 l10 12z" fill="#A9743F"/>
+          <path d="M314 206 l14 -12 l-30 -4 l-10 12z" fill="#A9743F"/>
+          <rect x="250" y="204" width="64" height="34" rx="3" fill="#B9834C"/>
+          <rect x="250" y="204" width="64" height="10" fill="#9A6A38"/>
+          <path d="M258 218 h48 M258 226 h48" stroke="#8A5A2E" stroke-width="2" opacity="0.6"/>
+          <text class="catplate" x="282" y="254">a cardboard box</text>
+        </g>
+        <!-- scratching post (cat spot) -->
+        <g class="catspot" data-spot="post" tabindex="0" role="button"
+           aria-label="The scratching post: encourage the cat to scratch the post, not the furniture">
+          <ellipse cx="170" cy="466" rx="26" ry="6" fill="#000" opacity="0.2"/>
+          <rect x="146" y="458" width="48" height="8" rx="3" fill="#5A3A22"/>
+          <rect x="160" y="404" width="20" height="56" rx="4" fill="#C9A06A"/>
+          <path d="M160 412 h20 M160 422 h20 M160 432 h20 M160 442 h20 M160 452 h20" stroke="#A87F45" stroke-width="2.5"/>
+          <rect x="150" y="396" width="40" height="10" rx="4" fill="#8A5BA6"/>
+          <text class="stationlabel" x="170" y="478">Scratching post</text>
         </g>
 
         <!-- STATION: closet -->
@@ -262,12 +329,76 @@
           <path d="M556 322 q10 -12 16 -13 q-2 9 -8 13 q6 0 8 4 q-8 3 -14 -1z" fill="#4CC9F0"/>
           <text class="stationlabel" x="519" y="388">Contemplate</text>
         </g>
+
+        <!-- STATION: the cat's bed corner (her home base) -->
+        <g class="station" data-station="catbed" tabindex="0" role="button"
+           aria-label="The cat's bed corner: send the pet to play with the cat">
+          <rect class="station-glow" x="216" y="404" width="148" height="70" rx="10"/>
+          <text class="catplate" x="290" y="420">Miso · Chief Purring Officer</text>
+          <ellipse cx="290" cy="452" rx="64" ry="16" fill="#000" opacity="0.2"/>
+          <ellipse cx="290" cy="444" rx="62" ry="19" fill="#8A5BA6"/>
+          <ellipse cx="290" cy="440" rx="47" ry="13" fill="#C9A7EB"/>
+          <rect x="240" y="426" width="27" height="14" rx="6" fill="#FF6B9D"/>
+          <text class="stationlabel" x="290" y="470">Cat bed</text>
+        </g>
+
+        <!-- STATION: the cat's feeding bowl -->
+        <g class="station" data-station="catbowl" tabindex="0" role="button"
+           aria-label="The cat's feeding bowl: send the pet to feed the cat">
+          <rect class="station-glow" x="450" y="408" width="112" height="68" rx="10"/>
+          <ellipse cx="506" cy="453" rx="30" ry="7" fill="#000" opacity="0.2"/>
+          <path d="M478 439 a28 11 0 0 0 56 0 z" fill="#4CC9F0"/>
+          <ellipse id="catFood" cx="506" cy="439" rx="25" ry="6.5" fill="#B5651D" opacity="0.25"/>
+          <ellipse cx="543" cy="452" rx="13" ry="5" fill="#000" opacity="0.2"/>
+          <path d="M531 445 a12 5 0 0 0 24 0 z" fill="#7A4FD0"/>
+          <ellipse id="catWater" cx="543" cy="445" rx="11" ry="3.6" fill="#4CC9F0" opacity="0.85"/>
+          <text class="stationlabel" x="506" y="470">Cat bowl</text>
+        </g>
+
+        <!-- STATION: the toy box -->
+        <g class="station" data-station="cattoys" tabindex="0" role="button"
+           aria-label="The toy box: send the pet to play with the cat (laser pointer, feather wand, yarn, toy mouse)">
+          <rect class="station-glow" x="368" y="408" width="82" height="68" rx="10"/>
+          <ellipse cx="409" cy="458" rx="34" ry="7" fill="#000" opacity="0.2"/>
+          <rect x="378" y="428" width="62" height="28" rx="4" fill="#5A3A22"/>
+          <rect x="378" y="428" width="62" height="8" fill="#4A2C15"/>
+          <circle cx="396" cy="424" r="10" fill="#FF6B9D"/>
+          <path d="M388 420 q8 6 16 2 M390 430 q7 -5 14 -1" stroke="#D94F7E" stroke-width="1.8" fill="none"/>
+          <path d="M424 428 q10 -14 4 -24" stroke="#C9A06A" stroke-width="3" fill="none"/>
+          <path d="M428 404 q-8 -8 -14 -6 q4 6 8 8 q-6 0 -8 4 q8 3 14 -2z" fill="#4CC9F0"/>
+          <ellipse cx="416" cy="448" rx="9" ry="6" fill="#9AA3B2"/>
+          <path d="M424 450 q10 2 12 -4" stroke="#9AA3B2" stroke-width="2" fill="none"/>
+          <circle cx="413" cy="446" r="1.6" fill="#241335"/>
+          <circle cx="386" cy="446" r="3" fill="#FF3B30"/>
+          <text class="stationlabel" x="409" y="470">Toy box</text>
+        </g>
+
+        <!-- STATION: the litter box -->
+        <g class="station" data-station="catlitter" tabindex="0" role="button"
+           aria-label="The litter box: send the pet to scoop the cat's litter box">
+          <rect class="station-glow" x="12" y="410" width="116" height="66" rx="10"/>
+          <rect x="22" y="439" width="94" height="24" rx="5" fill="#6B5B8F"/>
+          <rect x="27" y="434" width="84" height="10" rx="4" fill="#D9C9A8"/>
+          <g id="catDirt" opacity="0.12">
+            <ellipse cx="48" cy="438" rx="10" ry="3.5" fill="#8A6D3B"/>
+            <ellipse cx="72" cy="440" rx="12" ry="4" fill="#8A6D3B"/>
+            <ellipse cx="94" cy="438" rx="9" ry="3" fill="#8A6D3B"/>
+          </g>
+          <text class="stationlabel" x="70" y="472">Litter box</text>
+        </g>
       </svg>
 
       <div class="petinroom" id="petInRoom">
         <div class="petcaption" id="petCaption" hidden></div>
         <div class="stage" id="petStage" title="Click to bounce"></div>
       </div>
+
+      <div class="catinroom" id="catInRoom" title="Miso, Chief Purring Officer (scripted companion). Click to say hello.">
+        <div class="catcaption" id="catCaption" hidden></div>
+        <div class="catstage" id="catStage"></div>
+      </div>
+
+      <div class="laserdot" id="laserDot" hidden></div>
      </div>
 
       <!-- Status pop-out (left edge) -->
@@ -355,6 +486,34 @@
           journal. Here they are shown in the prototype's four-line summary form, from this
           page's demo state: the engine session's own pillars live inside the wasm module
           and are what Meditate and Contemplate in the Reflect panel actually read.</p>
+
+          <h3 class="display">The Cat <span class="badge demo">scripted companion</span></h3>
+          <p class="dim small" style="margin-top:0">Every Tensor Pet gets a cat:
+          <b>Miso</b>, Chief Purring Officer. She is a scripted environmental
+          companion, <b>not a model</b>: her needs below are this page's scripted
+          state, drifting in real time, and the pet's Deliberate scores read them
+          for real. Care acts, by the pet or by you, are journaled in the page
+          journal with their origin.</p>
+          <div class="moodcard">
+            <div class="mrow"><span class="mlabel">CHIEF PURRING OFFICER</span><span class="mword display" id="catMoodWord" style="font-size:19px">Settling in</span></div>
+            <p class="small" id="catStatusLine" style="margin:8px 0 0">Miso is settling into her corner.</p>
+          </div>
+          <div id="catBars" style="margin-top:10px"></div>
+          <div class="dlrow">
+            <button class="btn ghost" type="button" id="catFeedBtn">Feed her</button>
+            <button class="btn ghost" type="button" id="catScoopBtn">Scoop the box</button>
+            <button class="btn ghost" type="button" id="catPlayBtn">Play with her</button>
+          </div>
+          <div class="dlrow">
+            <button class="btn ghost" type="button" id="laserBtn" aria-pressed="false">Laser pointer: off</button>
+          </div>
+          <p class="dim xs" style="margin-top:10px">These buttons are you helping
+          directly. Clicking her bowl, her litter box or her bed in the room sends
+          the pet to do the job; Deliberate may choose the same acts on its own,
+          and a pressing need can become the subject of its directed ponder. The
+          laser pointer is yours to wiggle: switch it on and move your mouse over
+          the room, and Miso will chase the dot. Her toy box, scratching post,
+          cardboard box and sunbeam are hers: click them to invite her over.</p>
         </div>
       </div>
     </div>
@@ -518,12 +677,16 @@
       <p class="dim small">This panel is the room-facing prototype of PCHIE's
       <b>deliberate()</b> (Gizmo's Deliberate addendum, Dec 8 2026). On a gentle cadence,
       and whenever you press the button, the pet surveys the activities registered in
-      its room (the five stations above, plus wandering and resting; the registry is
-      read from the room itself, not from a prompt), scores every one, picks the
-      highest, may pause to ponder the choice, then walks over and does it. The plan,
-      with every score and its reasons, is shown here and journaled in the page journal
-      below with its seed and its origin, keeping the ledger's distinction between the
-      scheduler's own cycles and a visitor's button press.</p>
+      its room (the stations above, the cat's corner among them, plus wandering and
+      resting; the registry is read from the room itself, not from a prompt), scores
+      every one, picks the highest, may pause to ponder the choice, then walks over
+      and does it. The plan, with every score and its reasons, is shown here and
+      journaled in the page journal below with its seed and its origin, keeping the
+      ledger's distinction between the scheduler's own cycles and a visitor's button
+      press. The cat's care is in the registry too: feeding Miso, scooping her
+      litter box and playing with her are scored from her actual scripted state,
+      so an empty bowl pulls in plain words, and a pressing need can become the
+      directed ponder's subject ("whether to feed the cat now").</p>
       <p class="dim small"><b>The scoring rule, in plain words:</b> each activity starts
       at 50. A <b>mood pull</b> moves it up or down from the pet's current feelings
       (low Calmness pulls toward rest and the meditation cushion; high Interest pulls
@@ -561,6 +724,22 @@
       ponder (mid-wander, no subject at all). The card below records the most recent
       beat and its seed.</p>
       <div id="ponderDetail" class="engresult">No ponder beat yet this visit.</div>
+
+      <h3 class="display">Experiment event log <span class="badge demo">research data</span></h3>
+      <p class="dim small">Tensor Pets is a research experiment: whether the PCHIE
+      harness produces something close to self-identity in a seated system. The
+      scripted cat is a <b>controlled stimulus</b> in that experiment, and this log
+      is its lab notebook: typed, timestamped events for the whole room (cat
+      behaviors, care acts, interruptions with the pet's full emotion vector
+      before and after, deliberate cycles, ponder beats, station visits),
+      recorded as exactly what they are at this demo / scheduler layer. Every
+      response is data, including the null results: if an interruption does not
+      move the pet's anger, the log says that too. The log is kept in this page's
+      state (most recent 2,000 events) and exports as JSON.</p>
+      <div class="dlrow" style="align-items:center">
+        <button class="btn ghost" type="button" id="xlogExportBtn">Export the log (JSON)</button>
+        <span class="dim small" id="xlogCount">0 events recorded</span>
+      </div>
     </section>
 
     <!-- Panel: Computer Desk (books + articles + games, one station) -->

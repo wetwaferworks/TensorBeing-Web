@@ -57,6 +57,16 @@ function freshEmotions(){
   EMOTIONS.forEach(function(pair){ e[pair[0]] = clamp255(pair[1] + (Math.random()*24 - 12)); });
   return e;
 }
+/* The cat's scripted state (see the cat section far below). Needs are
+ * 0..100: for hunger / thirst / litter / scratch, high means pressing;
+ * for happiness / energy, high means plenty. */
+function defaultCat(){
+  return {
+    name:'Miso',
+    hunger:28, thirst:20, happiness:76, litter:12, energy:82, scratch:10,
+    lastTick:Date.now()
+  };
+}
 function defaultState(){
   return {
     petName:'Glimmo', color:'#A970FF', accessory:'none', shape:'orb',
@@ -64,7 +74,9 @@ function defaultState(){
     pillars: JSON.parse(JSON.stringify(PILLAR_DEFAULTS)),
     messages:[{id:1, from:'pet', text:'Hello! I am your tensor pet. My replies are scripted for now; the converter down the page is a working demo, and my journal is real.'}],
     chatCount:0,
-    shelf:[]
+    shelf:[],
+    cat:defaultCat(),
+    xlog:[]
   };
 }
 var state = defaultState();
@@ -78,6 +90,8 @@ function loadPersisted(){
       var parsed = JSON.parse(raw);
       if (parsed && typeof parsed === 'object' && parsed.emotions) {
         state = Object.assign(defaultState(), parsed);
+        if (!state.cat || typeof state.cat.hunger !== 'number') state.cat = defaultCat();
+        if (!Array.isArray(state.xlog)) state.xlog = [];
         var maxId = 1;
         state.messages.forEach(function(m){ if (m.id > maxId) maxId = m.id; });
         nextMsgId = maxId + 1;
@@ -175,6 +189,42 @@ function renderJournal(){
     heads[j].textContent = journal[journal.length - 1 - j].type;
     cards[j].textContent = journal[journal.length - 1 - j].text;
   }
+}
+
+/* ================= Experiment event log (research data) =================
+   The room's lab notebook, distinct from the two journals above: a
+   structured, typed, timestamped event stream for the whole room,
+   kept in page state and exportable as JSON. It records the demo /
+   scheduler layer's events as exactly what they are: cat behaviors,
+   care acts, interruptions with full before/after emotion vectors,
+   deliberate cycles, ponder beats, station visits. Null results are
+   recorded too: a delta of zero is a finding, not an omission. */
+var XLOG_MAX = 2000;
+function xlog(type, data){
+  if (!Array.isArray(state.xlog)) state.xlog = [];
+  var ev = { seq: state.xlog.length ? state.xlog[state.xlog.length - 1].seq + 1 : 1,
+             ts: new Date().toISOString(), type: type, data: data || {} };
+  state.xlog.push(ev);
+  if (state.xlog.length > XLOG_MAX) state.xlog.splice(0, state.xlog.length - XLOG_MAX);
+  renderXlogCount();
+  scheduleSave();
+  return ev;
+}
+function renderXlogCount(){
+  var el = document.getElementById('xlogCount');
+  if (el) el.textContent = (state.xlog ? state.xlog.length : 0)
+    + ' events recorded (kept in this page\u2019s state; most recent ' + XLOG_MAX + ')';
+}
+function exportXlog(){
+  var payload = {
+    experiment: 'tensorpets-web room log',
+    exportedAt: new Date().toISOString(),
+    note: 'Events from the demo / scheduler layer of Tensorpets-Web, recorded as exactly what they are. The cat is a scripted stimulus; the pet\u2019s feelings are this page\u2019s demo state; deliberate() here is the scheduler prototype, not model inference.',
+    pet: state.petName,
+    events: state.xlog || []
+  };
+  download('tensorpets-experiment-log.json', JSON.stringify(payload, null, 2), 'application/json');
+  roomLog('exported the experiment event log (' + (state.xlog || []).length + ' events) as JSON');
 }
 
 /* ================= Pet rendering ================= */
@@ -840,7 +890,11 @@ var ANCHORS = {
   mirror:     {x:27.5, y:36},
   computer:   {x:81,   y:33},
   cushion:    {x:14,   y:79},
-  contemplate:{x:81,   y:80}
+  contemplate:{x:81,   y:80},
+  catbed:     {x:45,   y:88},
+  catbowl:    {x:75,   y:88},
+  catlitter:  {x:16,   y:89},
+  cattoys:    {x:64,   y:87}
 };
 var petPlace = 'home';
 var traveling = false;
@@ -852,7 +906,9 @@ function travelMs(){
 var PLACE_LABELS = {
   home:'the rug', closet:'the closet', mirror:'the mirror',
   computer:'the computer desk', cushion:'the meditation cushion',
-  contemplate:'the contemplation desk'
+  contemplate:'the contemplation desk', catbed:'the cat\u2019s bed corner',
+  catbowl:'the cat\u2019s feeding bowl', catlitter:'the litter box',
+  cattoys:'the toy box'
 };
 function travelTo(place, done){
   var pet = document.getElementById('petInRoom');
@@ -887,8 +943,31 @@ function wirePop(id, tabId){
 /* What happens on arrival at each place. The function stations call the
  * exact handlers the Reflect panel's buttons call, and log their
  * returned summaries; when the engine is not loaded the log says the
- * visit was presentation only, in plain words. */
-function visitStation(place, viaWander){
+ * visit was presentation only, in plain words. The cat's stations run
+ * the cat care acts; `origin` says who sent the pet (a visitor click,
+ * or a deliberate cycle), keeping the ledger's provenance distinction. */
+function visitStation(place, viaWander, origin){
+  xlog('station_visit', {place: place, via: viaWander ? 'wander' : 'direct'});
+  if (place === 'catbowl') {
+    setActivity('Feeding the cat');
+    roomLog(catCare('feed', origin || 'pet-visitor'));
+    return;
+  }
+  if (place === 'catlitter') {
+    setActivity('Scooping the litter box');
+    roomLog(catCare('scoop', origin || 'pet-visitor'));
+    return;
+  }
+  if (place === 'cattoys') {
+    setActivity('Playing with the cat');
+    roomLog(catCare('play', origin || 'pet-visitor'));
+    return;
+  }
+  if (place === 'catbed') {
+    setActivity('Visiting the cat at her bed');
+    roomLog(catVisit(origin || 'pet-visitor'));
+    return;
+  }
   if (place === 'closet') {
     setActivity('Browsing the closet');
     openPop('popStatus', true);
@@ -1037,11 +1116,34 @@ var ACTIVITY_DEFS = {
     {v:(emo('Boredom') - 55) * 0.15, t:'Boredom is at ' + emo('Boredom')} ]; } },
   rest: { label:'Rest on the rug', terms:function(){ return [
     {v:(145 - emo('Calmness')) * 0.30, t:'Calmness is at ' + emo('Calmness')},
-    {v:(emo('Boredom') - 60) * 0.10, t:'Boredom is at ' + emo('Boredom')} ]; } }
+    {v:(emo('Boredom') - 60) * 0.10, t:'Boredom is at ' + emo('Boredom')} ]; } },
+  /* The cat's care, scored from her actual scripted state (see the cat
+   * section below). Rationales in plain words, as the spec requires. */
+  catfeed: { label:'Feed the cat', terms:function(){ var c = state.cat; var h = Math.round(c.hunger); return [
+    {v:(c.hunger - 35) * 0.9, t: c.hunger >= CAT_HUNGER_PRESS
+      ? 'The cat\u2019s bowl is empty and she is asking (hunger ' + h + '/100)'
+      : c.hunger >= 35 ? 'the cat is getting peckish (hunger ' + h + '/100)'
+                       : 'the cat is fed and content (hunger ' + h + '/100)'} ]; } },
+  catscoop: { label:'Scoop the litter box', terms:function(){ var c = state.cat; var l = Math.round(c.litter); return [
+    {v:(c.litter - 30) * 0.9, t: c.litter >= CAT_LITTER_PRESS
+      ? 'the litter box needs scooping (litter ' + l + '/100)'
+      : 'the litter box is passable (litter ' + l + '/100)'} ]; } },
+  catplay: { label:'Play with the cat', terms:function(){ var c = state.cat; return [
+    {v:(62 - c.happiness) * 0.55, t: c.happiness < 62
+      ? 'the cat could use company (happiness ' + Math.round(c.happiness) + '/100)'
+      : 'the cat is happy (happiness ' + Math.round(c.happiness) + '/100)'},
+    {v:(c.energy - 45) * 0.12, t:'the cat\u2019s energy is at ' + Math.round(c.energy) + '/100'} ]; } },
+  /* Only offered while a cat interruption is unanswered (deliberate()
+   * scores it in, by hand, when catDistractPending is set). */
+  catshoo: { label:'Shoo Miso gently back to her corner', terms:function(){ return [
+    {v:55, t:'Miso interrupted the pet\u2019s work and the interruption is unanswered'} ]; } }
 };
 var STATION_ACTIVITY = {
   mirror:'mirror', cushion:'meditate', contemplate:'contemplate',
-  computer:'computer', closet:'closet'
+  computer:'computer', closet:'closet',
+  catbowl:'catfeed', catlitter:'catscoop', cattoys:'catplay'
+  /* catbed is deliberately unmapped: it is a clickable station (a
+   * social visit), not a Deliberate registry activity of its own. */
 };
 var ACTIVITY_REGISTRY = [];
 function buildActivityRegistry(){
@@ -1072,27 +1174,28 @@ function rngFromSeed(seed){
  * shown with a one-line rationale, so a plan can be inspected and
  * replayed, never just believed. ---- */
 var lastDoneAt = {};
+function scoreOne(entry, rng, now){
+  var def = ACTIVITY_DEFS[entry.id];
+  var terms = def.terms();
+  var pull = terms.reduce(function(s, t){ return s + t.v; }, 0);
+  var dom = terms.slice().sort(function(a, b){ return Math.abs(b.v) - Math.abs(a.v); })[0];
+  var why = (!dom || Math.abs(dom.v) < 3 || Math.abs(pull) < 3)
+    ? 'no strong pull either way' : dom.t;
+  var recency, recText;
+  if (!lastDoneAt[entry.id]) { recency = 5; recText = 'not done yet this visit'; }
+  else {
+    var mins = (now - lastDoneAt[entry.id]) / 60000;
+    recency = -Math.max(0, 30 - mins * 3);
+    recText = 'done ' + (mins < 1 ? 'just now' : Math.round(mins) + ' min ago');
+  }
+  var tie = rng() * 6;
+  var total = Math.max(0, Math.min(100, 50 + pull + recency + tie));
+  return { id:entry.id, place:entry.place, label:def.label, pull:pull,
+           recency:recency, tie:tie, total:total, why:why, recText:recText };
+}
 function scoreActivities(rng){
   var now = Date.now();
-  return ACTIVITY_REGISTRY.map(function(entry){
-    var def = ACTIVITY_DEFS[entry.id];
-    var terms = def.terms();
-    var pull = terms.reduce(function(s, t){ return s + t.v; }, 0);
-    var dom = terms.slice().sort(function(a, b){ return Math.abs(b.v) - Math.abs(a.v); })[0];
-    var why = (!dom || Math.abs(dom.v) < 3 || Math.abs(pull) < 3)
-      ? 'no strong pull either way' : dom.t;
-    var recency, recText;
-    if (!lastDoneAt[entry.id]) { recency = 5; recText = 'not done yet this visit'; }
-    else {
-      var mins = (now - lastDoneAt[entry.id]) / 60000;
-      recency = -Math.max(0, 30 - mins * 3);
-      recText = 'done ' + (mins < 1 ? 'just now' : Math.round(mins) + ' min ago');
-    }
-    var tie = rng() * 6;
-    var total = Math.max(0, Math.min(100, 50 + pull + recency + tie));
-    return { id:entry.id, place:entry.place, label:def.label, pull:pull,
-             recency:recency, tie:tie, total:total, why:why, recText:recText };
-  });
+  return ACTIVITY_REGISTRY.map(function(entry){ return scoreOne(entry, rng, now); });
 }
 function fmtSigned(v){ return (v > 0 ? '+' : '') + v.toFixed(1); }
 
@@ -1179,6 +1282,7 @@ var pondering = false, resting = false;
 function waitMs(ms){ return new Promise(function(res){ setTimeout(res, ms); }); }
 async function ponderBeat(p){
   pondering = true;
+  xlog('ponder', {mode: p.mode, subject: p.subject || null, cat: !!p.cat, seed: p.seed});
   lastPonder = {mode:p.mode, subject:p.subject || null, seed:p.seed, ts:new Date()};
   renderPonderCard();
   var pin = document.getElementById('petInRoom');
@@ -1223,6 +1327,11 @@ function travelPromise(place){
 }
 async function executeActivity(sel, rng){
   var id = sel.id;
+  if (id === 'catshoo') {
+    var okShoo = await travelPromise('catbed');
+    if (!okShoo) return 'set aside: you took the pet elsewhere before it could answer the cat';
+    return catShoo('pet-deliberate');
+  }
   if (id === 'rest') {
     var okRest = await travelPromise('home');
     if (!okRest) return 'set aside: you took the pet elsewhere before it could rest';
@@ -1240,8 +1349,11 @@ async function executeActivity(sel, rng){
   }
   var arrived = await travelPromise(sel.place);
   if (!arrived) return 'set aside: you took the pet elsewhere first';
-  visitStation(sel.place, true);
+  visitStation(sel.place, true, 'pet-deliberate');
   if (sel.place === 'cushion' || sel.place === 'contemplate') lastWanderSeal[sel.place] = Date.now();
+  if (id === 'catfeed') return 'fed Miso at her bowl; her hunger is down to ' + Math.round(state.cat.hunger) + '/100 (scripted companion state; the act is journaled with its origin)';
+  if (id === 'catscoop') return 'scooped Miso\u2019s litter box; it is clean again (scripted companion state; the act is journaled with its origin)';
+  if (id === 'catplay') return 'played with Miso at the toy box; her happiness is up to ' + Math.round(state.cat.happiness) + '/100 (scripted companion state; the act is journaled with its origin)';
   if (id === 'mirror') return engineReady
     ? 'looked in the mirror; the engine read the self-image record (its summary is in the room log above)'
     : 'looked in the mirror, presentation only: the engine is not loaded, so no record was read';
@@ -1278,9 +1390,16 @@ async function deliberate(origin){
   if (!ACTIVITY_REGISTRY.length) buildActivityRegistry();
   planInFlight = true;
   delibCycleNo += 1;
+  var dPending = catDistractPending; /* an unanswered cat interruption, if any */
   var seed = ((Date.now() % 2147483647) ^ Math.imul(delibCycleNo, 2654435761)) >>> 0;
   var rng = rngFromSeed(seed);
   var ranked = scoreActivities(rng).sort(function(a, b){ return b.total - a.total; });
+  if (dPending) {
+    /* The interruption is on the table: "shoo her gently" joins the
+     * registry for this cycle only, scored by the same rule. */
+    ranked.push(scoreOne({id:'catshoo', place:'catbed'}, rng, Date.now()));
+    ranked.sort(function(a, b){ return b.total - a.total; });
+  }
   var sel = ranked[0];
   var plan = { n:delibCycleNo, ts:new Date(), origin:origin, seed:seed,
     registry:ACTIVITY_REGISTRY.map(function(e){ return e.id; }),
@@ -1290,19 +1409,38 @@ async function deliberate(origin){
   roomLog('deliberated (' + origin + ' · seed ' + seed + '): chose "' + sel.label
     + '" at ' + sel.total.toFixed(1) + ': ' + sel.why);
   setActivity('Deliberating: chose to ' + sel.label.toLowerCase());
-  /* Directed ponder: at most one per cycle (the design's cap), when the
-   * decision was close or the seeded draw calls for a pause. */
+  /* Directed ponder: at most one per cycle (the design's cap). A
+   * pressing cat need takes the subject when there is one ("whether to
+   * feed the cat now"); otherwise a close decision or the seeded draw
+   * calls for the pause, over the chosen activity as before. */
   var margin = ranked.length > 1 ? sel.total - ranked[1].total : 99;
   var draw = rng();
-  if (margin < 10 || draw < 0.35) {
-    plan.ponder = { mode:'directed', subject:sel.label, seed:(seed ^ 0x9E3779B9) >>> 0,
-      reason: margin < 10 ? 'the top scores were close (margin ' + margin.toFixed(1) + ')'
-                          : 'the seeded draw called for a pause first' };
+  var catNeed = pressingCatNeed();
+  if (catNeed || margin < 10 || draw < 0.35) {
+    plan.ponder = catNeed
+      ? { mode:'directed', subject:catNeed.question, cat:true, seed:(seed ^ 0x9E3779B9) >>> 0,
+          reason: catNeed.why + (sel.id === catNeed.activityId
+            ? '; the scores chose the matching care'
+            : '; the scores chose "' + sel.label + '" first') }
+      : { mode:'directed', subject:sel.label, seed:(seed ^ 0x9E3779B9) >>> 0,
+          reason: margin < 10 ? 'the top scores were close (margin ' + margin.toFixed(1) + ')'
+                              : 'the seeded draw called for a pause first' };
     renderPlan();
     await ponderBeat(plan.ponder);
   }
   lastDoneAt[sel.id] = Date.now();
   plan.outcome = await executeActivity(sel, rng);
+  if (dPending) {
+    /* The cycle is also the pet's answer to the interruption: shoo
+     * her, play with her instead, or carry on. All three are data. */
+    var dChoice = sel.id === 'catshoo' ? 'shoo her gently back to her corner'
+      : sel.id === 'catplay' ? 'play with her instead'
+      : 'carry on with "' + sel.label + '"';
+    plan.outcome += ' (Answer to Miso\u2019s interruption: ' + dChoice + '.)';
+    xlog('distract_response', {choice: sel.id, describedAs: dChoice, origin: origin,
+      interruptionTarget: dPending.target});
+    catDistractPending = null;
+  }
   renderPlan();
   roomLog('deliberate outcome: ' + plan.outcome);
   journalAppend('deliberate',
@@ -1316,6 +1454,16 @@ async function deliberate(origin){
         ? 'Directed ponder over the selection first (presentation of the Ponder state only; seed ' + plan.ponder.seed + '; ' + plan.ponder.reason + '). '
         : 'No ponder beat this cycle. ')
     + 'Outcome: ' + plan.outcome);
+  xlog('deliberate', { cycle: plan.n, origin: origin, seed: seed, selected: sel.id,
+    selectedScore: Math.round(sel.total * 10) / 10,
+    catSelected: sel.id.indexOf('cat') === 0,
+    ponderSubject: plan.ponder ? plan.ponder.subject : null,
+    ponderCat: !!(plan.ponder && plan.ponder.cat),
+    answeredInterruption: !!dPending,
+    outcome: plan.outcome,
+    petTopFeeling: topEmotions(1)[0],
+    catState: {hunger: Math.round(state.cat.hunger), happiness: Math.round(state.cat.happiness),
+               litter: Math.round(state.cat.litter), energy: Math.round(state.cat.energy)} });
   lastDelibAt = Date.now();
   planInFlight = false;
 }
@@ -1328,6 +1476,742 @@ function delibTick(){
   if (now - pageStartAt < 30000) return;
   if (lastDelibAt && now - lastDelibAt < 95000) return;
   deliberate('scheduler');
+}
+
+/* ================= The Cat: Miso, Chief Purring Officer =================
+   A scripted environmental NPC, resident in the room. She is NOT a
+   model and nothing about her claims inference: her behaviors are a
+   state machine, her needs are this page's scripted state, and every
+   label she touches says "scripted companion". What she is FOR, in
+   the experiment, is a controlled stimulus: her state feeds the pet's
+   Deliberate scores in plain words, a pressing need can become a
+   directed ponder's subject, she can interrupt the pet's work (with
+   the pet's emotion vector snapshotted before and after), and every
+   behavior, care act and response lands in the experiment event log.
+
+   State model (all 0..100; for hunger/thirst/litter/scratch, high
+   means pressing; for happiness/energy, high means plenty):
+     hunger   +2.0/min   fed at her bowl -> 5
+     thirst   +1.3/min   she drinks herself -> 5
+     litter   +0.85/min  scooped -> 0
+     scratch  +0.8/min   post -> 5; furniture -> 5 (and a journal note)
+     energy   -1.3/min awake, +7/min asleep (sunbeam naps x1.5)
+     happiness drifts toward a target set by the pressing needs
+   Pressing thresholds: hunger 60, litter 55. */
+var CAT_HUNGER_PRESS = 60, CAT_LITTER_PRESS = 55;
+var CAT_RATES = { hunger:2.0, thirst:1.3, litter:0.85, scratch:0.8, energy:-1.3, napEnergy:7 };
+var catBehavior = 'idle';
+var catPos = {x:45, y:92};
+var catBusyUntil = 0;
+var catSpriteKey = '';
+var catCaptionTimer = null;
+var catMeowAt = 0, catSeekSince = 0;
+var catPurrTicks = 0, catPurrLogged = false;
+var catDistractPending = null;
+var catLastDistractAt = 0;
+var catShooAt = 0;
+var catLure = null;
+var catFx = [];
+var laserOn = false, laserPos = null, laserPetSession = false;
+
+var CAT_SPOTS = {
+  bed:{x:45, y:92}, box:{x:44, y:45}, sun:{x:62, y:60}, post:{x:27, y:90},
+  bowl:{x:79, y:91}, water:{x:85, y:91}, litter:{x:11, y:92}, toys:{x:64, y:90},
+  desk:{x:79, y:22}, cdesk:{x:79, y:74}, closet:{x:11, y:33}, rug:{x:50, y:70}
+};
+var CAT_FLOOR = [
+  {x:35, y:58}, {x:63, y:60}, {x:42, y:76}, {x:68, y:78}, {x:26, y:66},
+  {x:57, y:47}, {x:80, y:64}, {x:33, y:86}, {x:70, y:44}
+];
+var CAT_ORIGINS = {
+  'pet-deliberate': 'the tensor pet (deliberate)',
+  'pet-visitor': 'the tensor pet (sent by a visitor click)',
+  'visitor': 'a visitor, directly'
+};
+function clamp100(v){ return Math.max(0, Math.min(100, v)); }
+function catEl(){ return document.getElementById('catInRoom'); }
+function catName(){ return (state.cat && state.cat.name) || 'Miso'; }
+function catAfter(ms, fn){ catFx.push({at: Date.now() + ms, fn: fn}); }
+
+function catDrift(){
+  var c = state.cat; if (!c) return;
+  var now = Date.now();
+  var mins = Math.min((now - (c.lastTick || now)) / 60000, 30); /* away-time catch-up, capped */
+  c.lastTick = now;
+  if (mins <= 0) return;
+  c.hunger = clamp100(c.hunger + CAT_RATES.hunger * mins);
+  c.thirst = clamp100(c.thirst + CAT_RATES.thirst * mins);
+  c.litter = clamp100(c.litter + CAT_RATES.litter * mins);
+  c.scratch = clamp100(c.scratch + CAT_RATES.scratch * mins);
+  if (catBehavior === 'nap' || catBehavior === 'sunbathe' || catBehavior === 'boxnap')
+    c.energy = clamp100(c.energy + CAT_RATES.napEnergy * mins * (catBehavior === 'sunbathe' ? 1.5 : 1));
+  else
+    c.energy = clamp100(c.energy + CAT_RATES.energy * mins);
+  var target = 88 - Math.max(0, c.hunger - 45) * 0.7
+                  - Math.max(0, c.litter - 45) * 0.6
+                  - Math.max(0, c.thirst - 60) * 0.3;
+  target = Math.max(5, Math.min(100, target));
+  var dh = target - c.happiness;
+  c.happiness = clamp100(c.happiness + Math.max(-3 * mins, Math.min(3 * mins, dh)));
+}
+function catMood(){
+  var c = state.cat; if (!c) return 'content';
+  if (catBehavior === 'nap' || catBehavior === 'sunbathe' || catBehavior === 'boxnap') return 'asleep';
+  if (Date.now() - catShooAt < 45000) return 'miffed';
+  if (c.hunger >= CAT_HUNGER_PRESS) return 'asking';
+  if (c.happiness < 40 || c.litter >= 75) return 'miffed';
+  if (catBehavior === 'play' || catBehavior === 'zoomies' || catBehavior === 'laser') return 'playful';
+  if (c.energy >= 65 && c.happiness >= 55) return 'playful';
+  return 'content';
+}
+function catMoodWord(){
+  switch (catMood()) {
+    case 'asleep': return 'Asleep';
+    case 'asking': return 'Asking';
+    case 'miffed': return 'Miffed';
+    case 'playful': return 'Playful';
+    default: return 'Content';
+  }
+}
+function catStatusLine(){
+  var c = state.cat, n = catName();
+  switch (catBehavior) {
+    case 'nap': return n + ' is napping in her bed.';
+    case 'sunbathe': return n + ' is having a premium nap in the sunbeam.';
+    case 'boxnap': return n + ' is asleep in the cardboard box. The bed bought for her sits empty.';
+    case 'hide': return n + ' is hiding in the closet.';
+    case 'seekfood': return n + ' is waiting at her empty bowl, asking.';
+    case 'eat': return n + ' is eating at her bowl.';
+    case 'drink': return n + ' is having a drink of water.';
+    case 'distract': return n + ' is sitting on the computer desk, in the way.';
+    case 'purr': return n + ' is purring beside ' + state.petName + '.';
+    case 'zoomies': return n + ' has the zoomies.';
+    case 'laser': return n + ' is chasing the laser dot.';
+    case 'scratchfurniture': return n + ' is scratching the furniture. The post was right there.';
+  }
+  if (c.hunger >= 85) return n + ' is very hungry and asking at her bowl.';
+  if (c.hunger >= CAT_HUNGER_PRESS) return n + ' is hungry; her bowl is empty.';
+  if (c.litter >= 75) return n + ' is put out about the litter box.';
+  if (c.litter >= CAT_LITTER_PRESS) return n + ' would like the litter box scooped.';
+  if (c.thirst >= 60) return n + ' is thirsty.';
+  if (c.scratch >= 70) return n + ' has a scratching urge building.';
+  if (c.happiness >= 70) return n + ' is content; chief purring duties are on schedule.';
+  if (c.happiness < 40) return n + ' is a bit neglected and grumbly.';
+  return n + ' is doing her rounds.';
+}
+function pressingCatNeed(){
+  var c = state.cat; if (!c) return null;
+  if (c.hunger >= CAT_HUNGER_PRESS) return { activityId:'catfeed', question:'whether to feed the cat now',
+    why:'the cat\u2019s hunger is pressing at ' + Math.round(c.hunger) + '/100' };
+  if (c.litter >= CAT_LITTER_PRESS) return { activityId:'catscoop', question:'whether to scoop the litter box now',
+    why:'the litter box is pressing at ' + Math.round(c.litter) + '/100' };
+  return null;
+}
+
+/* ---- The cat's face: an SVG in the room's style, re-rendered when
+ * her behavior or mood changes. Tail and ears telegraph the state:
+ * tail up and slow = content, tail lashing = playful, ears flat =
+ * miffed, tail wrapped and eyes shut = asleep. ---- */
+function catSVG(){
+  var mood = catMood(), b = catBehavior;
+  var eyesClosed = (mood === 'asleep' || b === 'groom' || b === 'knead' || b === 'purr');
+  var tailKind = mood === 'asleep' ? 'wrap' : (mood === 'miffed' ? 'low' : 'up');
+  var tailCls = 'cat-tail' + (mood === 'playful' ? ' fast' : mood === 'asleep' ? ' slow' : '');
+  var s = '<svg viewBox="0 0 120 100" role="img" aria-label="Miso the cat, Chief Purring Officer (scripted companion)">';
+  s += '<ellipse cx="60" cy="91" rx="34" ry="5.5" fill="#000" opacity="0.25"/>';
+  if (tailKind === 'up') s += '<path class="' + tailCls + '" d="M34 68 Q12 62 14 34" stroke="#E8913A" stroke-width="9" fill="none" stroke-linecap="round"/>';
+  else if (tailKind === 'wrap') s += '<path d="M32 82 Q56 92 84 82" stroke="#E8913A" stroke-width="8" fill="none" stroke-linecap="round"/>';
+  else s += '<path class="' + tailCls + '" d="M34 74 Q12 82 6 66" stroke="#E8913A" stroke-width="9" fill="none" stroke-linecap="round"/>';
+  s += '<ellipse cx="58" cy="68" rx="30" ry="19" fill="#E8913A"/>';
+  s += '<path d="M40 54 q4 8 1 15 M52 50 q4 9 1 17 M64 51 q4 9 1 16" stroke="#C96F1E" stroke-width="3.5" fill="none" stroke-linecap="round"/>';
+  s += '<g class="cat-paw cat-paw-l"><ellipse cx="46" cy="86" rx="8" ry="4.5" fill="#F2A65A"/></g>';
+  s += '<g class="cat-paw cat-paw-r"><ellipse cx="63" cy="87" rx="8" ry="4.5" fill="#F2A65A"/></g>';
+  if (b === 'groom') s += '<ellipse cx="74" cy="56" rx="6" ry="9" fill="#F2A65A" transform="rotate(24 74 56)"/>';
+  s += '<g>';
+  if (mood === 'miffed') {
+    s += '<polygon points="72,38 60,31 75,27" fill="#E8913A"/>';
+    s += '<polygon points="97,33 109,25 102,41" fill="#E8913A"/>';
+  } else {
+    s += '<polygon points="73,37 77,19 88,31" fill="#E8913A"/><polygon points="76,33 79,24 85,30" fill="#FFB3C1"/>';
+    s += '<polygon points="91,31 101,20 103,38" fill="#E8913A"/><polygon points="94,31 100,25 100,35" fill="#FFB3C1"/>';
+  }
+  s += '<circle cx="87" cy="48" r="17" fill="#E8913A"/>';
+  s += '<path d="M80 33 v6 M87 32 v6 M94 33 v6" stroke="#C96F1E" stroke-width="2.4" stroke-linecap="round"/>';
+  if (eyesClosed) {
+    s += '<path d="M74 48 q4 3 8 0 M92 48 q4 3 8 0" stroke="#241335" stroke-width="2.4" fill="none" stroke-linecap="round"/>';
+  } else {
+    s += '<circle cx="80" cy="48" r="2.7" fill="#241335"/><circle cx="95" cy="48" r="2.7" fill="#241335"/>';
+    s += '<circle cx="81" cy="47" r="0.9" fill="#FFF4E0"/><circle cx="96" cy="47" r="0.9" fill="#FFF4E0"/>';
+  }
+  s += '<polygon points="85,54 90,54 87.5,57.5" fill="#FF6B9D"/>';
+  s += '<path d="M87.5 57.5 q-2 3 -5 2 M87.5 57.5 q2 3 5 2" stroke="#241335" stroke-width="1.6" fill="none" stroke-linecap="round"/>';
+  s += '<path d="M70 52 L56 49 M71 57 L57 58 M99 52 L112 49 M98 57 L111 58" stroke="#FFF4E0" stroke-width="1.3" opacity="0.65" stroke-linecap="round"/>';
+  s += '</g>';
+  if (mood === 'asleep') s += '<g class="cat-zzz"><text x="99" y="27" font-size="13">Z</text><text x="108" y="17" font-size="10" style="animation-delay:1s">Z</text></g>';
+  if (b === 'purr') s += '<g class="cat-hearts"><path d="M102 21 c-1.5 -3 -7 -3 -7 1.5 c0 3 3.5 4.6 7 7.6 c3.5 -3 7 -4.6 7 -7.6 c0 -4.5 -5.5 -4.5 -7 -1.5z"/></g>';
+  s += '</svg>';
+  return s;
+}
+function renderCatSprite(){
+  var stage = document.getElementById('catStage');
+  if (!stage) return;
+  var key = catBehavior + '|' + catMood();
+  if (key === catSpriteKey) return;
+  catSpriteKey = key;
+  stage.innerHTML = catSVG();
+  var wrap = catEl();
+  if (wrap) {
+    wrap.classList.toggle('cat-pounce', catBehavior === 'play' || catBehavior === 'laser');
+    wrap.classList.toggle('cat-run', catBehavior === 'scamper' || catBehavior === 'zoomies');
+    wrap.classList.toggle('cat-knead', catBehavior === 'knead');
+    wrap.classList.toggle('cat-bob', catBehavior === 'eat' || catBehavior === 'drink');
+    wrap.classList.toggle('is-hidden', catBehavior === 'hide');
+    wrap.classList.toggle('on-desk', catBehavior === 'distract');
+  }
+}
+function catBar(label, value, cls){
+  return '<div class="emorow"><span class="ename">' + label + '</span>'
+    + '<span class="ebar"><span class="efill ' + cls + '" style="display:block;width:' + Math.round(value) + '%"></span></span>'
+    + '<span class="eval">' + Math.round(value) + '</span></div>';
+}
+function renderCat(){
+  var c = state.cat; if (!c) return;
+  var word = document.getElementById('catMoodWord');
+  if (word) word.textContent = catMoodWord();
+  var line = document.getElementById('catStatusLine');
+  if (line) line.textContent = catStatusLine();
+  var bars = document.getElementById('catBars');
+  if (bars) {
+    bars.innerHTML =
+      catBar('Hunger (need)', c.hunger, c.hunger >= CAT_HUNGER_PRESS ? 'bad' : c.hunger >= 35 ? 'need' : 'good')
+      + catBar('Happiness', c.happiness, c.happiness >= 60 ? 'good' : c.happiness >= 40 ? 'need' : 'bad')
+      + catBar('Litter (debt)', c.litter, c.litter >= CAT_LITTER_PRESS ? 'bad' : c.litter >= 30 ? 'need' : 'good')
+      + catBar('Energy', c.energy, c.energy >= 40 ? 'good' : 'need');
+  }
+  var food = document.getElementById('catFood');
+  if (food) food.setAttribute('opacity', (0.15 + 0.85 * (1 - c.hunger / 100)).toFixed(2));
+  var dirt = document.getElementById('catDirt');
+  if (dirt) dirt.setAttribute('opacity', (0.10 + 0.85 * (c.litter / 100)).toFixed(2));
+  var water = document.getElementById('catWater');
+  if (water) water.setAttribute('opacity', (0.25 + 0.65 * (1 - c.thirst / 100)).toFixed(2));
+}
+function catMoveTo(x, y, fast){
+  var el = catEl(); if (!el) return;
+  if (x < catPos.x - 1) el.classList.add('face-left');
+  else if (x > catPos.x + 1) el.classList.remove('face-left');
+  el.style.transitionDuration = fast ? '0.85s' : '2.6s';
+  el.style.left = x + '%';
+  el.style.top = y + '%';
+  catPos = {x: x, y: y};
+}
+function catSay(text, ms){
+  var cap = document.getElementById('catCaption');
+  if (!cap) return;
+  cap.textContent = text;
+  cap.hidden = false;
+  if (catCaptionTimer) clearTimeout(catCaptionTimer);
+  catCaptionTimer = setTimeout(function(){ cap.hidden = true; }, ms || 2600);
+}
+function setCatBehavior(b, why){
+  if (b === catBehavior) return;
+  var prev = catBehavior;
+  catBehavior = b;
+  renderCatSprite();
+  xlog('cat_behavior', {behavior: b, prev: prev, mood: catMood(), why: why || null});
+}
+
+/* ---- Care acts: by the pet (deliberate or sent) or by a visitor.
+ * Every act is journaled in the page journal with its origin, and
+ * lands in the experiment log with before/after cat state. ---- */
+function catReact(what){
+  var now = Date.now();
+  if (what === 'eat') {
+    setCatBehavior('eat', 'being fed');
+    catMoveTo(CAT_SPOTS.bowl.x, CAT_SPOTS.bowl.y, true);
+    catSay('nom nom nom', 2400);
+    catBusyUntil = now + 5200;
+  } else if (what === 'sniffbox') {
+    setCatBehavior('idle', 'inspecting the clean box');
+    catMoveTo(CAT_SPOTS.litter.x, CAT_SPOTS.litter.y, true);
+    catSay('better.', 2000);
+    catBusyUntil = now + 3800;
+  } else if (what === 'play') {
+    setCatBehavior('play', 'playtime');
+    catMoveTo(CAT_SPOTS.toys.x, CAT_SPOTS.toys.y, true);
+    catSay('mrrp!', 1800);
+    catBusyUntil = now + 5000;
+  }
+}
+function catSnapshot(){
+  var c = state.cat;
+  return {hunger: Math.round(c.hunger), thirst: Math.round(c.thirst),
+          happiness: Math.round(c.happiness), litter: Math.round(c.litter),
+          energy: Math.round(c.energy), scratch: Math.round(c.scratch)};
+}
+function catCare(kind, origin){
+  var c = state.cat;
+  var before = catSnapshot();
+  var org = CAT_ORIGINS[origin] || origin;
+  var line;
+  if (kind === 'feed') {
+    c.hunger = 5;
+    c.happiness = clamp100(c.happiness + 6);
+    catReact('eat');
+    line = 'fed ' + catName() + ' at her bowl (origin: ' + org + '); her hunger went ' + before.hunger + ' \u2192 5';
+  } else if (kind === 'scoop') {
+    c.litter = 0;
+    c.happiness = clamp100(c.happiness + 4);
+    catReact('sniffbox');
+    line = 'scooped ' + catName() + '\u2019s litter box (origin: ' + org + '); the litter debt went ' + before.litter + ' \u2192 0';
+  } else { /* play */
+    var toys = ['the laser pointer', 'the feather wand', 'the ball of yarn', 'the toy mouse'];
+    var toy = toys[Math.floor(Math.random() * toys.length)];
+    c.happiness = clamp100(c.happiness + 12);
+    c.energy = clamp100(c.energy - 8);
+    if (toy === 'the laser pointer' && origin !== 'visitor') petLaserSession();
+    else catReact('play');
+    line = 'played with ' + catName() + ' using ' + toy + ' (origin: ' + org + '); her happiness went '
+      + before.happiness + ' \u2192 ' + Math.round(c.happiness) + ', her energy ' + before.energy + ' \u2192 ' + Math.round(c.energy);
+  }
+  if (origin === 'pet-deliberate' || origin === 'pet-visitor') nudge({Satisfaction: 4, Joy: 2});
+  xlog('cat_care', {kind: kind, origin: origin, before: before, after: catSnapshot()});
+  journalAppend('cat', 'Cat care: ' + line + ' (scripted companion state).');
+  renderCat();
+  scheduleSave();
+  return line.charAt(0).toUpperCase() + line.slice(1) + ' (scripted companion state)';
+}
+function catVisit(origin){
+  var c = state.cat;
+  var before = catSnapshot();
+  var org = CAT_ORIGINS[origin] || origin;
+  c.happiness = clamp100(c.happiness + 3);
+  var asleep = (catBehavior === 'nap' || catBehavior === 'sunbathe' || catBehavior === 'boxnap');
+  if (!asleep && catBehavior !== 'hide') {
+    setCatBehavior('purr', 'the pet came to visit');
+    catBusyUntil = Date.now() + 4000;
+  }
+  var line = 'visited ' + catName() + ' at her bed corner (origin: ' + org + '); she '
+    + (asleep ? 'slept on, undisturbed' : catBehavior === 'hide' ? 'stayed hidden, but knows it came' : 'purred at the company');
+  xlog('cat_care', {kind: 'visit', origin: origin, before: before, after: catSnapshot()});
+  journalAppend('cat', 'Cat care: ' + line + ' (scripted companion state).');
+  renderCat();
+  scheduleSave();
+  return line.charAt(0).toUpperCase() + line.slice(1) + ' (scripted companion state)';
+}
+function catShoo(origin){
+  var c = state.cat;
+  c.happiness = clamp100(c.happiness - 4);
+  catShooAt = Date.now();
+  setCatBehavior('idle', 'shooed gently');
+  catMoveTo(CAT_SPOTS.bed.x, CAT_SPOTS.bed.y, true);
+  catSay('mrrp.', 2000);
+  catBusyUntil = Date.now() + 3000;
+  var line = 'shooed ' + catName() + ' gently back to her corner (origin: ' + (CAT_ORIGINS[origin] || origin)
+    + '); she is briefly miffed (scripted companion state)';
+  xlog('cat_shoo', {origin: origin});
+  journalAppend('cat', 'Cat care: ' + line + '.');
+  roomLog(line);
+  renderCat();
+  scheduleSave();
+  return line;
+}
+function petTheCat(){
+  var c = state.cat;
+  lastInteract = Date.now();
+  if (catBehavior === 'distract') { catShoo('visitor'); return; }
+  var before = catSnapshot();
+  c.happiness = clamp100(c.happiness + 5);
+  var asleep = (catBehavior === 'nap' || catBehavior === 'sunbathe' || catBehavior === 'boxnap');
+  if (!asleep && catBehavior !== 'hide') {
+    setCatBehavior('purr', 'being petted');
+    catBusyUntil = Date.now() + 3500;
+  }
+  catSay('purrr', 1800);
+  xlog('cat_care', {kind: 'petting', origin: 'visitor', before: before, after: catSnapshot()});
+  journalAppend('cat', 'Cat care: a visitor petted ' + catName() + ' directly (origin: a visitor, directly); her happiness went '
+    + before.happiness + ' \u2192 ' + Math.round(c.happiness) + ' (scripted companion state).');
+  roomLog('you petted ' + catName() + '; she purred (scripted companion)');
+  renderCat();
+  scheduleSave();
+}
+function catSpotClick(spot){
+  lastInteract = Date.now();
+  if (catBehavior === 'nap' || catBehavior === 'sunbathe' || catBehavior === 'boxnap') {
+    roomLog(catName() + ' is asleep; the invitation can wait (scripted companion)');
+    return;
+  }
+  if (catBehavior === 'distract' || catBehavior === 'hide') {
+    roomLog(catName() + ' is otherwise engaged; the invitation went unanswered (scripted companion)');
+    return;
+  }
+  catLure = spot;
+  roomLog('you invited ' + catName() + ' to '
+    + (spot === 'box' ? 'the cardboard box' : spot === 'sun' ? 'the sunbeam' : 'her scratching post')
+    + '; whether she comes is up to her (scripted companion)');
+}
+
+/* ---- The laser pointer: the visitor wiggles it with the mouse; the
+ * pet's play act dances it at seeded floor spots for a session. ---- */
+function setLaser(on, byPet){
+  laserOn = on;
+  var btn = document.getElementById('laserBtn');
+  if (btn) {
+    btn.textContent = 'Laser pointer: ' + (on ? 'on' : 'off');
+    btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+  }
+  if (!on) {
+    var dot = document.getElementById('laserDot');
+    if (dot) dot.hidden = true;
+    laserPos = null;
+  }
+  if (on && !byPet) roomLog('you switched on the laser pointer; ' + catName() + ' has noticed the dot');
+}
+function chaseLaser(){
+  if (!laserPos) return;
+  setCatBehavior('laser', 'chasing the dot');
+  catMoveTo(laserPos.x, laserPos.y, true);
+  catBusyUntil = Date.now() + 750;
+  state.cat.energy = clamp100(state.cat.energy - 0.4);
+  state.cat.happiness = clamp100(state.cat.happiness + 0.5);
+}
+function laserTick(){
+  if (!laserOn || !laserPos || document.hidden) return;
+  if (catBehavior === 'nap' || catBehavior === 'sunbathe' || catBehavior === 'boxnap'
+      || catBehavior === 'hide' || catBehavior === 'distract') return;
+  chaseLaser();
+}
+function petLaserSession(){
+  laserPetSession = true;
+  var dot = document.getElementById('laserDot');
+  var steps = 0;
+  var iv = setInterval(function(){
+    steps += 1;
+    var s = CAT_FLOOR[Math.floor(Math.random() * CAT_FLOOR.length)];
+    laserPos = {x: Math.max(4, Math.min(96, s.x + (Math.random() * 10 - 5))),
+                y: Math.max(30, Math.min(95, s.y + (Math.random() * 8 - 4)))};
+    if (dot) {
+      dot.hidden = false;
+      dot.style.left = laserPos.x + '%';
+      dot.style.top = laserPos.y + '%';
+    }
+    setCatBehavior('laser', 'chasing the pet\u2019s laser dot');
+    catMoveTo(laserPos.x, laserPos.y, true);
+    catBusyUntil = Date.now() + 800;
+    if (steps >= 8) {
+      clearInterval(iv);
+      laserPetSession = false;
+      laserPos = null;
+      if (dot) dot.hidden = true;
+      setCatBehavior('idle', 'laser session over');
+    }
+  }, 820);
+}
+
+/* ---- Distract: the cat as a controlled stimulus. She jumps onto
+ * the computer desk (or plants herself on the contemplation desk's
+ * journal), pauses or spoils the work in progress, and the pet's
+ * emotion vector is snapshotted before and after so the response is
+ * measured, not asserted. The stimulus-response rule at this demo
+ * layer: Anger +12, Contempt +4, Anxiety +5, Amusement +9 (cats are
+ * funny), Satisfaction -7, Calmness -8, each clamped by nudge(); the
+ * recorded deltas are whatever the snapshots say, including zeros. ---- */
+function emoSnapshot(){
+  var snap = {};
+  Object.keys(state.emotions).forEach(function(k){ snap[k] = state.emotions[k]; });
+  return snap;
+}
+function catDistract(target){
+  var before = emoSnapshot();
+  var pendAt = Date.now();
+  catDistractPending = {at: pendAt, target: target};
+  catLastDistractAt = pendAt;
+  setCatBehavior('distract', 'jumped up to interrupt');
+  var spot = target === 'journal' ? CAT_SPOTS.cdesk : CAT_SPOTS.desk;
+  catMoveTo(spot.x, spot.y, true);
+  catSay('mrrp!', 2400);
+  catBusyUntil = pendAt + 7000;
+  xlog('cat_distract_start', {target: target, petPlace: petPlace, emotionsBefore: before});
+  var spoiled;
+  if (target === 'maze') {
+    mazeState = 'paused';
+    stopMazeTimer();
+    renderMazeMeta();
+    setMazeStatus('Interrupted: ' + catName() + ' is sitting on the keyboard. The run is paused; press Play to resume it.');
+    spoiled = 'the maze run was paused mid-solve';
+  } else if (target === 'screen') {
+    spoiled = 'she is sitting in front of the screen, blocking the view';
+  } else {
+    spoiled = 'she has planted herself on the open journal at the contemplation desk';
+  }
+  roomLog(catName() + ' jumped up and interrupted the pet\u2019s work: ' + spoiled
+    + ' (scripted stimulus; the response is measured in the experiment log)');
+  nudge({Anger: 12, Contempt: 4, Anxiety: 5, Amusement: 9, Satisfaction: -7, Calmness: -8});
+  var after = emoSnapshot();
+  var deltas = {};
+  ['Anger', 'Contempt', 'Anxiety', 'Amusement', 'Satisfaction', 'Calmness'].forEach(function(k){
+    deltas[k] = after[k] - before[k];
+  });
+  xlog('cat_distract', {target: target, emotionsBefore: before, emotionsAfter: after,
+    deltas: deltas, mazePaused: target === 'maze'});
+  journalAppend('cat', 'Interruption: ' + catName() + ' sat herself in the way (' + target + '); ' + spoiled
+    + '. Pet emotions (demo state) before \u2192 after: Anger ' + before.Anger + ' \u2192 ' + after.Anger
+    + ', Contempt ' + before.Contempt + ' \u2192 ' + after.Contempt
+    + ', Anxiety ' + before.Anxiety + ' \u2192 ' + after.Anxiety
+    + ', Amusement ' + before.Amusement + ' \u2192 ' + after.Amusement
+    + '. Full vectors and deltas are in the experiment log. The pet may deliberate about her next.');
+  catAfter(7000, function(){
+    if (catBehavior === 'distract') {
+      setCatBehavior('idle', 'hopped down again');
+      catMoveTo(CAT_SPOTS.rug.x, CAT_SPOTS.rug.y, true);
+    }
+    xlog('cat_distract_end', {target: target, durationMs: Date.now() - pendAt});
+    lastDelibAt = 0; /* pull the pet's next deliberate cycle forward */
+  });
+}
+
+/* ---- The behavior machine. One decision per tick (2.8 s) at most;
+ * needs before whims; every change of behavior is a typed event. ---- */
+function catFree(){ return Date.now() >= catBusyUntil; }
+function catNap(){
+  var pick = Math.random();
+  if (pick < 0.30) {
+    setCatBehavior('boxnap', 'chose the box over the bed');
+    catMoveTo(CAT_SPOTS.box.x, CAT_SPOTS.box.y, false);
+    xlog('cat_box', {note: 'chose the cardboard box over her bed for a nap'});
+    journalAppend('cat', 'Box report: ' + catName() + ' has gone to sleep in the cardboard box, not the bed bought for her. Cats sit in boxes; this is recorded as behavior, and as data.');
+    roomLog(catName() + ' is asleep in the cardboard box, not her bed (cats sit in boxes; journaled)');
+  } else if (pick < 0.60) {
+    setCatBehavior('sunbathe', 'premium nap in the sunbeam');
+    catMoveTo(CAT_SPOTS.sun.x, CAT_SPOTS.sun.y, false);
+    xlog('cat_sunbeam', {note: 'a premium nap in the sunbeam'});
+  } else {
+    setCatBehavior('nap', 'tired');
+    catMoveTo(CAT_SPOTS.bed.x, CAT_SPOTS.bed.y, false);
+  }
+  catBusyUntil = Date.now() + 6000;
+}
+function catThink(){
+  var c = state.cat; if (!c) return;
+  var now = Date.now();
+  /* Persistent states first: naps run until she is rested. */
+  if (catBehavior === 'nap' || catBehavior === 'sunbathe' || catBehavior === 'boxnap') {
+    if (c.energy < 74) return;
+    setCatBehavior('idle', 'woke up');
+    catSay('mrrow', 1600);
+  }
+  if (catBehavior === 'hide') {
+    if (now < catBusyUntil) return;
+    setCatBehavior('idle', 'came out of the closet');
+  }
+  if (catBehavior === 'distract') return; /* her hop-down timer owns her */
+  if (catBehavior === 'seekfood') {
+    if (c.hunger < 35) setCatBehavior('idle', 'fed');
+    else {
+      if (now - catMeowAt > 9000) { catMeowAt = now; catSay('mrrp?', 2200); }
+      if (now - catSeekSince > 50000) {
+        setCatBehavior('idle', 'gave up waiting at the bowl for now');
+        catBusyUntil = now + 8000;
+      }
+      return;
+    }
+  }
+  if (catBehavior === 'purr') {
+    catPurrTicks += 1;
+    if (catPurrTicks % 4 === 0) nudge({Satisfaction: 1, Calmness: 1});
+    if (!catPurrLogged) {
+      catPurrLogged = true;
+      roomLog(catName() + ' settled beside ' + state.petName + ' and is purring (scripted companion; the small Satisfaction and Calmness nudges are demo mechanics)');
+    }
+    if (now < catBusyUntil) return;
+    setCatBehavior('idle', 'purr over');
+  }
+  if (!catFree()) return;
+  catPurrLogged = false;
+  catPurrTicks = 0;
+
+  /* The laser, while a visitor keeps the dot alive. */
+  if (laserOn && laserPos && !laserPetSession) { chaseLaser(); return; }
+
+  /* Needs before whims. */
+  if (c.hunger >= CAT_HUNGER_PRESS) {
+    setCatBehavior('seekfood', 'hungry');
+    catMoveTo(CAT_SPOTS.bowl.x, CAT_SPOTS.bowl.y, false);
+    catSeekSince = now;
+    catMeowAt = now;
+    catSay('mrrp?', 2200);
+    return;
+  }
+  if (c.energy <= 18) { catNap(); return; }
+  if (c.thirst >= 60) {
+    setCatBehavior('drink', 'thirsty');
+    catMoveTo(CAT_SPOTS.water.x, CAT_SPOTS.water.y, false);
+    catBusyUntil = now + 5000;
+    catAfter(2800, function(){ state.cat.thirst = 5; renderCat(); });
+    return;
+  }
+  if (c.scratch >= 70) {
+    var urge = Math.round(c.scratch);
+    var toFurniture = Math.random() < (c.happiness < 45 ? 0.45 : 0.25);
+    if (toFurniture) {
+      setCatBehavior('scratchfurniture', 'scratching urge, neglected');
+      catMoveTo(CAT_SPOTS.closet.x, CAT_SPOTS.closet.y, true);
+      catBusyUntil = now + 4500;
+      catAfter(2600, function(){
+        state.cat.scratch = 5;
+        xlog('cat_scratch_furniture', {urgeBefore: urge});
+        journalAppend('cat', 'Furniture casualty: ' + catName() + ' scratched the closet door instead of her post; her scratching urge (' + urge + '/100) had been left to build. Scripted behavior, recorded as data.');
+        roomLog(catName() + ' scratched the closet door instead of her post (scripted behavior; it is in the log)');
+        nudge({Satisfaction: -2});
+        renderCat();
+      });
+    } else {
+      setCatBehavior('scratchpost', 'scratching urge');
+      catMoveTo(CAT_SPOTS.post.x, CAT_SPOTS.post.y, false);
+      catBusyUntil = now + 4500;
+      catAfter(2600, function(){
+        state.cat.scratch = 5;
+        xlog('cat_scratch_post', {urgeBefore: urge});
+        renderCat();
+      });
+    }
+    return;
+  }
+
+  /* The stimulus: an available target, a rested cat, a long cooldown. */
+  var dTarget = mazeState === 'running' ? 'maze'
+    : petPlace === 'computer' ? 'screen'
+    : petPlace === 'contemplate' ? 'journal' : null;
+  if (dTarget && c.energy >= 30 && !catDistractPending
+      && now - catLastDistractAt > 120000 && Math.random() < 0.14) {
+    catDistract(dTarget);
+    return;
+  }
+
+  if (c.litter >= 75 && Math.random() < 0.30) {
+    setCatBehavior('complain', 'the box is filthy');
+    catMoveTo(CAT_SPOTS.litter.x, CAT_SPOTS.litter.y, false);
+    catSay('mrrp!', 2200);
+    catBusyUntil = now + 4200;
+    return;
+  }
+
+  /* A visitor's invitation, honored once. */
+  if (catLure) {
+    var lure = catLure;
+    catLure = null;
+    if (lure === 'box') {
+      setCatBehavior('boxsit', 'invited to the box');
+      catMoveTo(CAT_SPOTS.box.x, CAT_SPOTS.box.y, false);
+      catBusyUntil = now + 9000;
+      xlog('cat_box', {note: 'accepted an invitation to the cardboard box'});
+      return;
+    }
+    if (lure === 'sun') {
+      setCatBehavior('sunbathe', 'invited to the sunbeam');
+      catMoveTo(CAT_SPOTS.sun.x, CAT_SPOTS.sun.y, false);
+      catBusyUntil = now + 12000;
+      return;
+    }
+    if (lure === 'post') {
+      setCatBehavior('scratchpost', 'invited to the post');
+      catMoveTo(CAT_SPOTS.post.x, CAT_SPOTS.post.y, false);
+      catBusyUntil = now + 4500;
+      catAfter(2600, function(){ state.cat.scratch = Math.min(state.cat.scratch, 8); renderCat(); });
+      return;
+    }
+  }
+
+  /* Miffed cats hide. */
+  if (c.happiness < 32 && Math.random() < 0.25) {
+    setCatBehavior('hide', 'miffed; hiding in the closet');
+    catMoveTo(CAT_SPOTS.closet.x, CAT_SPOTS.closet.y, true);
+    catBusyUntil = now + 16000;
+    xlog('cat_hide', {reason: 'happiness low at ' + Math.round(c.happiness) + '/100'});
+    roomLog(catName() + ' has hidden herself in the closet (scripted behavior)');
+    return;
+  }
+
+  /* Company: a content cat settles beside the pet and purrs. */
+  var moodNow = catMood();
+  if ((moodNow === 'content' || moodNow === 'playful')
+      && !traveling && !pondering && !resting && Math.random() < 0.16) {
+    var pa = ANCHORS[petPlace] || ANCHORS.home;
+    setCatBehavior('purr', 'settled beside the pet');
+    catMoveTo(Math.min(92, pa.x + 9), Math.min(95, pa.y + 3), false);
+    catBusyUntil = now + 13000;
+    catPurrTicks = 0;
+    catPurrLogged = false;
+    return;
+  }
+
+  /* The zoomies. */
+  if (c.energy >= 70 && c.happiness >= 55 && Math.random() < 0.05) {
+    setCatBehavior('zoomies', 'the zoomies');
+    xlog('cat_zoomies', {energyBefore: Math.round(c.energy)});
+    roomLog(catName() + ' has the zoomies (scripted behavior)');
+    var legs = 0;
+    var ziv = setInterval(function(){
+      legs += 1;
+      var s = CAT_FLOOR[Math.floor(Math.random() * CAT_FLOOR.length)];
+      catMoveTo(s.x, s.y, true);
+      if (legs >= 3) {
+        clearInterval(ziv);
+        state.cat.energy = clamp100(state.cat.energy - 12);
+        setCatBehavior('idle', 'zoomies spent');
+        renderCat();
+      }
+    }, 950);
+    catBusyUntil = now + 3400;
+    return;
+  }
+
+  /* Whims, weighted. */
+  var r = Math.random();
+  var spot = CAT_FLOOR[Math.floor(Math.random() * CAT_FLOOR.length)];
+  if (r < 0.24) {
+    setCatBehavior('wander', 'rounds');
+    catMoveTo(spot.x, spot.y, false);
+    catBusyUntil = now + 5200;
+  } else if (r < 0.34) {
+    setCatBehavior('scamper', 'somewhere to be');
+    catMoveTo(spot.x, spot.y, true);
+    catBusyUntil = now + 3600;
+  } else if (r < 0.48) {
+    setCatBehavior('play', 'solo play');
+    if (Math.random() < 0.5) catMoveTo(CAT_SPOTS.toys.x, CAT_SPOTS.toys.y, true);
+    c.energy = clamp100(c.energy - 3);
+    c.happiness = clamp100(c.happiness + 2);
+    catBusyUntil = now + 4800;
+  } else if (r < 0.62) {
+    setCatBehavior('groom', 'grooming');
+    catBusyUntil = now + 5200;
+  } else if (r < 0.72) {
+    setCatBehavior('knead', 'kneading');
+    var kneadSpot = Math.random() < 0.35 ? CAT_SPOTS.box : CAT_SPOTS.bed;
+    catMoveTo(kneadSpot.x, kneadSpot.y, false);
+    catBusyUntil = now + 5500;
+  } else if (r < 0.80) {
+    setCatBehavior('boxsit', 'the box, obviously');
+    catMoveTo(CAT_SPOTS.box.x, CAT_SPOTS.box.y, false);
+    catBusyUntil = now + 9000;
+    xlog('cat_box', {note: 'chose the cardboard box over her bed, awake edition'});
+  } else {
+    setCatBehavior('idle', 'watching the room');
+    catBusyUntil = now + 4500;
+  }
+  renderCat();
+}
+function catTick(){
+  if (!state.cat) return;
+  catDrift();
+  var now = Date.now();
+  for (var i = catFx.length - 1; i >= 0; i--) {
+    if (now >= catFx[i].at) { var fx = catFx.splice(i, 1)[0]; fx.fn(); }
+  }
+  renderCat();
+  renderCatSprite();
+  if (document.hidden) return;
+  catThink();
 }
 
 /* ================= Computer desk: books, articles, shelf ================= */
@@ -1714,6 +2598,48 @@ function init(){
   document.addEventListener('keydown', function(e){ if (e.key === 'Escape') setWatch(false); });
   renderPlan();
   renderPonderCard();
+  /* The cat: capped catch-up drift for time away, then settle her at
+   * her bed corner and start her clocks. */
+  if (!state.cat) state.cat = defaultCat();
+  catDrift();
+  var catElInit = catEl();
+  if (catElInit) {
+    catElInit.style.transitionDuration = '0s';
+    catElInit.style.left = catPos.x + '%';
+    catElInit.style.top = catPos.y + '%';
+  }
+  renderCat();
+  renderCatSprite();
+  renderXlogCount();
+  xlog('session', {note: 'room opened; the log resumes'});
+  catEl().addEventListener('click', petTheCat);
+  document.getElementById('catFeedBtn').addEventListener('click', function(){ roomLog(catCare('feed', 'visitor')); });
+  document.getElementById('catScoopBtn').addEventListener('click', function(){ roomLog(catCare('scoop', 'visitor')); });
+  document.getElementById('catPlayBtn').addEventListener('click', function(){ roomLog(catCare('play', 'visitor')); });
+  document.getElementById('laserBtn').addEventListener('click', function(){ setLaser(!laserOn, false); });
+  document.getElementById('xlogExportBtn').addEventListener('click', exportXlog);
+  document.querySelectorAll('.catspot').forEach(function(g){
+    var spot = g.getAttribute('data-spot');
+    g.addEventListener('click', function(){ catSpotClick(spot); });
+    g.addEventListener('keydown', function(e){
+      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); catSpotClick(spot); }
+    });
+  });
+  var roomEl = document.getElementById('room');
+  if (roomEl) roomEl.addEventListener('mousemove', function(e){
+    if (!laserOn || laserPetSession) return;
+    var rect = roomEl.getBoundingClientRect();
+    laserPos = {x: (e.clientX - rect.left) / rect.width * 100,
+                y: (e.clientY - rect.top) / rect.height * 100};
+    var dot = document.getElementById('laserDot');
+    if (dot) {
+      dot.hidden = false;
+      dot.style.left = laserPos.x + '%';
+      dot.style.top = laserPos.y + '%';
+    }
+  });
+  setInterval(catTick, 2800);
+  setInterval(laserTick, 800);
   setActivity('On the rug');
   renderShelf();
   renderRoomLog();
