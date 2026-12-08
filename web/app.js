@@ -1,6 +1,7 @@
 /* Tensorpets-Web app.js — dependency-free vanilla JS.
    Sections: constants · pet · state · chat (scripted, labelled) · journal
-   (real SHA-256 hash chain) · engine-room probes · pack converter demo.
+   (real SHA-256 hash chain) · wasm engine (real: engine.js bridge, Stage D
+   reflective wiring) · engine-room probes · pack converter demo.
    Honesty rule of the house: anything that did not really happen is labelled
    as scripted, demo, scaffold or reserved, in the UI itself. */
 'use strict';
@@ -405,7 +406,7 @@ function runProbes(){
   pw.innerHTML = 'probe: WebAssembly <b>' + (hasWasm ? 'available' : 'NOT available') + '</b>'
     + ' · SIMD <b>' + (hasSimd ? 'yes' : 'no') + '</b>'
     + ' · shared memory <b>' + (hasThreads ? 'yes' : 'no') + '</b>'
-    + ' · engine module itself: <b>not landed yet</b>';
+    + ' · engine module itself: <b id="probeEngineState">loading…</b>';
 
   var pg = document.getElementById('probeGpu');
   if (!('gpu' in navigator)) {
@@ -593,6 +594,163 @@ function onFilePicked(){
   });
 }
 
+/* ================= Wasm engine (real, Stage D) =================
+   engine.js (loaded before this file) creates window.TensorPetsEngine:
+   it instantiates engine-wasm/build/engine.wasm with the module's two
+   host imports and opens a pet session. Everything in this section is
+   driven through that bridge and shows the engine's own returns and
+   plain errors; nothing is simulated in JS. If the module cannot be
+   fetched or instantiated, the controls stay disabled and the failure
+   is shown in plain words. */
+var engineReady = false;
+function engineBox(id, text){ var el = document.getElementById(id); if (el) el.textContent = text; }
+function setEngineControls(on){
+  ['avatarProposeBtn','avatarDecideBtn','mirrorBtn','meditateBtn',
+   'contemplateBtn','contemplateDecideBtn','engineJournalBtn'].forEach(function(id){
+    var el = document.getElementById(id);
+    if (el) el.disabled = !on;
+  });
+}
+/* The avatar record as the ENGINE holds it: state first; the decided
+ * record's fields come from a mirror call (the engine's pure read). */
+function refreshAvatar(){
+  var box = document.getElementById('avatarBox');
+  if (!engineReady) return;
+  var st = window.TensorPetsEngine.avatarState();
+  if (st === -1) {
+    box.textContent = 'The engine holds no self-image record. Mirror fails closed, '
+      + 'and this panel shows no placeholder face and no invented default.';
+    return;
+  }
+  if (st === 0) {
+    box.textContent = 'The engine holds a PROPOSED self-image record (event 25 sealed). '
+      + 'It is not the pet\u2019s self-image yet: mirror still fails closed until Decide runs.';
+    return;
+  }
+  var m = window.TensorPetsEngine.mirror();
+  if (!m.ok) { box.textContent = 'Engine error: ' + m.error; return; }
+  box.textContent = 'DECIDED self-image record (event 26 sealed in the engine journal):\n'
+    + 'form: ' + m.form + '\n'
+    + 'parts: ' + m.parts + ' · garments: ' + m.garments + '\n'
+    + 'record digest (SHA-256): ' + m.digest;
+}
+function renderEngineJournal(){
+  var meta = document.getElementById('engineJournalMeta');
+  var list = document.getElementById('engineJournalList');
+  if (!engineReady) return;
+  var j = window.TensorPetsEngine.journalExport();
+  if (!j.ok) { meta.textContent = 'engine journal export failed: ' + j.error; list.innerHTML = ''; return; }
+  var v = j.verify;
+  var replay = v.fileReplay && v.fileReplay.ok
+    ? 'file replay-verify PASS (' + v.fileReplay.records + ' records, head ' + v.fileReplay.head.slice(0, 10) + '…)'
+    : 'file replay-verify FAILED' + (v.fileReplay && v.fileReplay.error ? ': ' + v.fileReplay.error : '');
+  meta.textContent = 'engine session journal: ' + j.entries.length + ' records · live chain recompute '
+    + (v.liveChain === 1 ? 'MATCH' : 'MISMATCH') + ' · ' + replay;
+  if (!j.entries.length) { list.innerHTML = '<p class="dim small">The engine session has sealed no records yet.</p>'; return; }
+  var html = '';
+  for (var i = j.entries.length - 1; i >= 0; i--) {
+    var e = j.entries[i];
+    html += '<div class="jentry"><div class="jhead">'
+      + '<span class="jseq">E#' + e.seq + '</span>'
+      + '<span class="jtype"></span>'
+      + '<span class="jhash">head ' + e.head.slice(0, 10) + '…</span></div>'
+      + '<div class="jtext"></div></div>';
+  }
+  list.innerHTML = html;
+  var types = list.querySelectorAll('.jentry .jtype');
+  var texts = list.querySelectorAll('.jentry .jtext');
+  for (var k = 0; k < texts.length; k++) {
+    var ent = j.entries[j.entries.length - 1 - k];
+    types[k].textContent = 'engine · ' + ent.event;
+    texts[k].textContent = ent.what || '(act seal: the record carries its code and counts, no content text)';
+  }
+}
+function onAvatarPropose(){
+  var r = window.TensorPetsEngine.avatarProposeDefault();
+  if (!r.ok) engineBox('avatarBox', 'Engine error: ' + r.error);
+  refreshAvatar();
+  renderEngineJournal();
+}
+function onAvatarDecide(){
+  var r = window.TensorPetsEngine.avatarDecide();
+  if (!r.ok) engineBox('avatarBox', 'Engine error: ' + r.error);
+  refreshAvatar();
+  renderEngineJournal();
+}
+function onMirror(){
+  var m = window.TensorPetsEngine.mirror();
+  if (!m.ok) { engineBox('mirrorBox', 'Mirror (engine, fail closed): ' + m.error); return; }
+  engineBox('mirrorBox', 'Mirror (engine): the DECIDED self-image record.\n'
+    + 'form: ' + m.form + ' · parts: ' + m.parts + ' · garments: ' + m.garments + '\n'
+    + 'record digest (SHA-256): ' + m.digest);
+}
+function onMeditate(){
+  var raw = document.getElementById('meditateWindow').value.trim();
+  var win = /^\d+$/.test(raw) ? parseInt(raw, 10) : 0;
+  var r = window.TensorPetsEngine.meditate(win);
+  if (!r.ok) { engineBox('meditateBox', 'Meditate (engine error): ' + r.error); return; }
+  var emo = r.emotions.length
+    ? r.emotions.map(function(e){ return e.name + ' ' + e.value; }).join(' · ')
+    : 'none set (the engine session\u2019s emotion pillar has no categories set; nothing is invented here)';
+  engineBox('meditateBox', 'Meditate (engine): the meditation saw journal length '
+    + r.journalLength + ' with a window of ' + r.journalWindow + ' entries.\n'
+    + 'Emotion categories set in the engine pillars: ' + emo + '\n'
+    + 'One act record (event 23) was sealed into the engine journal; see it below.');
+  renderEngineJournal();
+}
+function onContemplate(){
+  var target = parseInt(document.getElementById('contemplateTarget').value, 10);
+  var key = document.getElementById('contemplateKey').value;
+  var value = document.getElementById('contemplateValue').value;
+  var reasoning = document.getElementById('contemplateReasoning').value;
+  var r = window.TensorPetsEngine.contemplate(target, key, value, reasoning);
+  if (!r.ok) { engineBox('contemplateBox', 'Contemplate (engine error): ' + r.error); renderEngineJournal(); return; }
+  engineBox('contemplateBox', 'Contemplate (engine): the proposal now sits PROPOSED in the '
+    + r.target + ' pillar (key "' + r.key + '"), undecided, exactly as the engine\u2019s proposal '
+    + 'path leaves it. Contemplation cannot decide it. The act seal (event 24) and the '
+    + 'proposal path\u2019s own propose record are in the engine journal below.');
+  renderEngineJournal();
+}
+function onContemplateDecide(){
+  var r = window.TensorPetsEngine.contemplateDecide();
+  if (!r.ok) {
+    engineBox('contemplateBox', 'Decide-through-contemplation (the engine\u2019s refusal, in its own words): ' + r.error);
+  } else {
+    engineBox('contemplateBox', 'Unexpected: the engine accepted the bypass. (Upstream fails closed; if you see this, the engine changed.)');
+  }
+  renderEngineJournal();
+}
+async function initEngine(){
+  var status = document.getElementById('reflectStatus');
+  var probe = document.getElementById('probeEngineState');
+  if (!window.TensorPetsEngine) {
+    var msg = 'engine bridge (engine.js) did not load; the reflective controls stay disabled.';
+    if (status) status.textContent = 'Engine: ' + msg;
+    engineBox('avatarBox', msg);
+    document.getElementById('engineJournalMeta').textContent = msg;
+    return;
+  }
+  try {
+    var r = await window.TensorPetsEngine.load();
+    if (!r.ok) throw new Error(r.error);
+    engineReady = true;
+    setEngineControls(true);
+    var line = 'Engine: live. engine.wasm (' + r.wasmBytes + ' bytes, ' + r.exports
+      + ' exports) instantiated and a pet session is open in it.';
+    if (status) status.textContent = line;
+    if (probe) probe.textContent = 'landed and live in this page (session open; reflective API wired)';
+    refreshAvatar();
+    renderEngineJournal();
+  } catch (e) {
+    var failMsg = 'Engine failed to load: ' + (e && e.message ? e.message : e)
+      + ' The reflective controls stay disabled; nothing here is simulated in their place.';
+    if (status) status.textContent = failMsg;
+    if (probe) probe.textContent = 'failed to load in this browser (see the Reflect panel)';
+    engineBox('avatarBox', failMsg);
+    document.getElementById('engineJournalMeta').textContent = failMsg;
+  }
+}
+
 /* ================= Wiring ================= */
 function buildSwatches(){
   var box = document.getElementById('swatches');
@@ -649,9 +807,17 @@ function init(){
     if (childPack) download(childPack.fileName, childPack.bytes);
   });
   document.getElementById('convLog').dataset.empty = '1';
+  document.getElementById('avatarProposeBtn').addEventListener('click', onAvatarPropose);
+  document.getElementById('avatarDecideBtn').addEventListener('click', onAvatarDecide);
+  document.getElementById('mirrorBtn').addEventListener('click', onMirror);
+  document.getElementById('meditateBtn').addEventListener('click', onMeditate);
+  document.getElementById('contemplateBtn').addEventListener('click', onContemplate);
+  document.getElementById('contemplateDecideBtn').addEventListener('click', onContemplateDecide);
+  document.getElementById('engineJournalBtn').addEventListener('click', renderEngineJournal);
   renderChat();
   renderState();
   runProbes();
+  initEngine();
   ensureGenesis();
   setInterval(drift, 25000);
 }

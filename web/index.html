@@ -26,16 +26,23 @@
     panel, its pillars and its SHA-256 hash-chain journal are real in this page, carried over
     from the Tensor Pets prototype. The journal at the bottom is the genuine article: every
     entry is chained to the last, and the Verify button recomputes the whole chain here.</p>
-    <p><b>What is not here yet:</b> the wiring. The NTSE engine compiled to WebAssembly,
-    the WebGPU compute layer and the shard loader are separate workstreams: all three are
-    built and tested in their own directories in this repository, and the engine there
-    already seats a UDEC8 pack through the PCHIE harness's own verified route. They are
-    not yet wired into this page, so their panels below are labelled
-    <span class="badge scaffold">scaffold</span> and show integration points only; token
-    generation (the transformer forward) is the engine's next milestone even in its own
-    directory. Nothing on this page pretends a model ran when one did not:
-    chat replies are scripted and labelled scripted, and the converter demo below runs on
-    synthetic tensors and says so at every step.</p>
+    <p><b>What is wired now (Stage D):</b> the NTSE/PCHIE engine compiled to WebAssembly
+    (<span class="mono">engine-wasm/build/engine.wasm</span>) loads in this page through
+    <span class="mono">window.TensorPetsEngine</span> and opens a real pet session. The
+    PCHIE reflective functions run through it, genuinely: the avatar self-image record
+    (propose / decide / mirror), meditate and contemplate, with their act seals landing
+    in the engine session's own hash-chain journal, shown separately in the Journal
+    panel. Those parts carry the <span class="badge real">real</span> treatment.</p>
+    <p><b>What is not here yet:</b> the WebGPU compute layer and the shard loader are
+    separate workstreams, built and tested in their own directories in this repository;
+    they are not yet wired into this page, so their rows below stay labelled
+    <span class="badge scaffold">scaffold</span>. Pack seating is not wired into this
+    page either (the converter's seats below are the JavaScript demo's), and token
+    generation still refuses upstream: the engine's <span class="mono">interpret</span>
+    op says plainly that the transformer forward is not ported to wasm yet. Nothing on
+    this page pretends a model ran when one did not: chat replies are scripted and
+    labelled scripted, and the converter demo below runs on synthetic tensors and says
+    so at every step.</p>
     <p><b>Weights policy:</b> no weights are hosted here and none are uploaded anywhere.
     For now, weights live on your own machine. Hosted weights for a first visit are a
     <span class="badge reserved">reserved</span> option, not the current design. The full
@@ -77,9 +84,25 @@
           </select>
         </div>
       </div>
-      <p class="dim small" style="margin-top:14px">The pet's face is the prototype's, kept.
-      When the wasm engine is wired into this page, this same face is driven by the live session
-      (<span class="mono">pchie_pet_session</span>) instead of the demo state below.</p>
+      <p class="dim small" style="margin-top:14px">The pet's face is the prototype's, kept,
+      and still drawn from the demo state in this page: the wasm engine session now live
+      below does not drive the face, and its <span class="mono">interpret</span> op still
+      refuses (no transformer forward in wasm yet). What the engine does hold is the
+      pet's self-image record:</p>
+
+      <h3 class="display">Self-image (avatar record) <span class="badge real">real · wasm engine</span></h3>
+      <div id="avatarBox" class="engresult">engine: not loaded yet</div>
+      <div class="dlrow">
+        <button class="btn ghost" type="button" id="avatarProposeBtn" disabled>Propose the default self-image</button>
+        <button class="btn ghost" type="button" id="avatarDecideBtn" disabled>Decide the proposed self-image</button>
+      </div>
+      <p class="dim small" style="margin-top:10px">Honest labels: <b>Propose</b> asks the
+      engine to hold the anthropomorphic default record as PROPOSED only (event 25);
+      nothing is the pet's self-image until <b>Decide</b> runs, which validates the
+      record and seals the decision into the engine journal (event 26). Until a record
+      is decided, the engine fails closed: no placeholder face, no invented default.
+      The record lives in the engine session only; reloading the page starts a new
+      session with no record held.</p>
     </section>
 
     <!-- Panel: Chat -->
@@ -99,9 +122,10 @@
         <button class="chip" type="button" id="feelBtn">How do you feel?</button>
       </div>
       <p class="dim small" style="margin-top:12px">Replies are scripted and state-aware,
-      exactly as labelled, until the engine workstream lands a live seat in this page.
-      The native tools already produce real replies off real weights; the browser seat is
-      the port, not a new invention.</p>
+      exactly as labelled. The wasm engine session is live in this page now (see Reflect),
+      but it does not generate chat: its <span class="mono">interpret</span> op refuses
+      until the transformer forward is ported. The native tools already produce real
+      replies off real weights; the browser generation is the port, not a new invention.</p>
     </section>
 
     <!-- Panel: State -->
@@ -120,7 +144,61 @@
       <div id="pillarList"></div>
       <p class="dim xs" style="margin-top:10px">In the live harness these are the five
       PCHIE pillars (Personality, Preferences, Memory, Mood, Emotion), sealed into the
-      journal. Here they are shown in the prototype's four-line summary form.</p>
+      journal. Here they are shown in the prototype's four-line summary form, from this
+      page's demo state: the engine session's own pillars live inside the wasm module
+      and are what Meditate and Contemplate in the Reflect panel actually read.</p>
+    </section>
+
+    <!-- Panel: Reflect (Stage D: the PCHIE reflective functions, live in the wasm engine) -->
+    <section class="panel" aria-labelledby="h-reflect">
+      <h2 class="display" id="h-reflect">Reflect <span class="badge real">real · wasm engine</span></h2>
+      <p class="dim small">Mirror, meditate and contemplate, run by the PCHIE reflective
+      module inside the wasm engine session on this page, not by this page's JavaScript.
+      <span id="reflectStatus">Engine: loading…</span></p>
+
+      <h3 class="display">Mirror</h3>
+      <p class="dim small">A pure read: the pet's DECIDED self-image record, or the
+      engine's plain fail-closed error when none is decided. Seals nothing, writes nothing.</p>
+      <button class="btn ghost" type="button" id="mirrorBtn" disabled>Look in the mirror (engine)</button>
+      <div id="mirrorBox" class="engresult">not run yet</div>
+
+      <h3 class="display">Meditate</h3>
+      <p class="dim small">Assembles a meditation from the engine session's pillars
+      (the emotion categories it has set, and the journal length and window it saw) and
+      seals exactly one act record (event 23) into the engine journal. The conclusions
+      are not recorded; only the act is.</p>
+      <label class="flabel" for="meditateWindow">Journal window (entries, 0 = engine default)</label>
+      <input type="text" id="meditateWindow" inputmode="numeric" value="8" maxlength="4">
+      <div class="dlrow">
+        <button class="btn ghost" type="button" id="meditateBtn" disabled>Meditate (engine)</button>
+      </div>
+      <div id="meditateBox" class="engresult">not run yet</div>
+
+      <h3 class="display">Contemplate</h3>
+      <p class="dim small">Reflection over time whose only output is a <b>proposal</b>:
+      the change below, with its reasoning, is routed into the engine's ordinary pillar
+      proposal path and sits PROPOSED, never decided by contemplation. The act itself
+      seals one event-24 record into the engine journal.</p>
+      <label class="flabel" for="contemplateTarget">Target pillar</label>
+      <select id="contemplateTarget">
+        <option value="0">Personality</option>
+        <option value="1" selected>Preferences</option>
+        <option value="2">Memory</option>
+        <option value="3">Mood</option>
+        <option value="4">Emotion</option>
+      </select>
+      <label class="flabel" for="contemplateKey">Key</label>
+      <input type="text" id="contemplateKey" maxlength="60" value="focus">
+      <label class="flabel" for="contemplateValue">Proposed value</label>
+      <input type="text" id="contemplateValue" maxlength="120" value="proofs before speed">
+      <label class="flabel" for="contemplateReasoning">Reasoning (required by the engine)</label>
+      <input type="text" id="contemplateReasoning" maxlength="240" value="the journal's arc shows haste costing rework">
+      <div class="dlrow">
+        <button class="btn ghost" type="button" id="contemplateBtn" disabled>Contemplate (engine): propose only</button>
+        <button class="btn ghost" type="button" id="contemplateDecideBtn" disabled>Try to decide through the contemplation</button>
+      </div>
+      <div id="contemplateBox" class="engresult">not run yet. The second button is the
+      engine's named bypass: it always refuses, and its refusal is shown as the engine's own words.</div>
     </section>
 
     <!-- Panel: Engine Room (integration points for workstreams 1-3) -->
@@ -134,11 +212,17 @@
         <div>
           <div class="etitle">NTSE engine, WebAssembly</div>
           <div class="edesc">Workstream 1. The pure-C live engine and PCHIE pet layer,
-          compiled with stock clang for wasm32 (no Emscripten). Mount point:
-          <span class="mono">#wasmMount</span> · JS bridge: <span class="mono">window.TensorPetsEngine</span>.</div>
+          compiled with stock clang for wasm32 (no Emscripten). <b>Wired in this page
+          (Stage D):</b> the module loads through the bridge, a pet session opens, and
+          the reflective functions (avatar, mirror, meditate, contemplate) plus the
+          engine session journal run through it; see the Reflect panel and the Journal
+          panel. <b>Not wired here:</b> pack seating and generation
+          (<span class="mono">interpret</span> still refuses upstream: no transformer
+          forward in wasm yet). Mount point: <span class="mono">#wasmMount</span> ·
+          JS bridge: <span class="mono">window.TensorPetsEngine</span>.</div>
           <div class="probe" id="probeWasm">probe: not run yet</div>
         </div>
-        <div class="ebadge"><span class="badge scaffold">scaffold</span></div>
+        <div class="ebadge"><span class="badge real">real</span></div>
       </div>
       <div id="wasmMount" hidden></div>
 
@@ -299,6 +383,19 @@
         <span class="dim small" id="journalCount"></span>
       </div>
       <div class="jlist" id="journalList"></div>
+
+      <h3 class="display">Engine session journal <span class="badge real">real · wasm engine</span></h3>
+      <p class="dim small">A <b>different chain</b> from the page journal above: this is
+      the PCHIE hash chain sealed inside the wasm engine's pet session, exported from
+      the module (<span class="mono">tpw_pet_journal_write</span>) and verified by the
+      engine itself. The avatar decision (event 26) and the meditate / contemplate act
+      seals (events 23 / 24) land here, never in the page journal; page events never
+      land here. Neither chain is the other, and neither is presented as the other.</p>
+      <div class="jcontrols">
+        <button class="btn ghost" type="button" id="engineJournalBtn" disabled>Refresh engine journal</button>
+        <span class="dim small" id="engineJournalMeta">engine: not loaded yet</span>
+      </div>
+      <div class="jlist" id="engineJournalList"></div>
     </section>
 
   </div>
@@ -309,6 +406,7 @@
   </footer>
 </div>
 <script src="converter.js"></script>
+<script src="engine.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

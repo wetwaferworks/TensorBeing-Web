@@ -154,6 +154,11 @@ input[type=file]{font:inherit;font-size:13px;color:var(--dim);width:100%}
 .seatcard .stitle2{font-weight:800;margin-bottom:4px}
 .seatcard .sempty{color:var(--dim)}
 
+/* Reflect / engine results */
+.engresult{background:#170B2C;border:1px solid var(--border);border-radius:12px;padding:10px 12px;
+  font-size:13px;line-height:1.55;margin-top:10px;word-break:break-word;white-space:pre-wrap}
+.engresult:empty{display:none}
+
 /* Journal */
 .jcontrols{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
 .jresult{font-size:14px;font-weight:800}
