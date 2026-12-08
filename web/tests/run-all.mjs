@@ -1,0 +1,56 @@
+/* Runner for the Tensorpets-Web smoke batteries.
+ *
+ * Runs each battery in its own Node process (each loads a fresh copy
+ * of the page, exactly as a fresh visit would), relays its output,
+ * and reports the totals. Exit code is non-zero if any battery fails.
+ *
+ *   node web/tests/run-all.mjs            # all four batteries
+ *   node web/tests/run-all.mjs cat dream  # a subset, by short name
+ *
+ * The batteries: cat (Miso's state machine, care, the distraction
+ * instrument), cat-rename (JD's naming ruling), jd-spawn (the front
+ * door and the visit), dream (Rest, Sleep & Dream, the waking
+ * ponder, and the engine port seams). They are slow on purpose where
+ * the page is slow: ponder and rest beats run at their real lengths.
+ */
+import { spawn } from 'node:child_process';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const DIR = path.dirname(fileURLToPath(import.meta.url));
+const ALL = [
+  ['cat', 'cat-smoke.mjs'],
+  ['cat-rename', 'cat-rename-smoke.mjs'],
+  ['jd-spawn', 'jd-spawn-smoke.mjs'],
+  ['dream', 'dream-smoke.mjs'],
+];
+const wanted = process.argv.slice(2);
+const suite = wanted.length ? ALL.filter(([name]) => wanted.includes(name)) : ALL;
+if (!suite.length) {
+  console.error('no batteries matched: ' + wanted.join(', '));
+  process.exit(2);
+}
+
+let totalPass = 0, totalChecks = 0, failures = 0;
+for (const [name, file] of suite) {
+  console.log('\n=== ' + name + ' (' + file + ') ===');
+  const code = await new Promise((resolve) => {
+    const child = spawn(process.execPath, [path.join(DIR, file)], { stdio: ['ignore', 'pipe', 'inherit'] });
+    let out = '';
+    child.stdout.on('data', (d) => { out += d; process.stdout.write(d); });
+    child.on('close', resolve);
+    child.stdout.on('end', () => {
+      const m = out.match(/\((\d+)\/(\d+)(?:, \d+ failed)?\)\s*$/m);
+      if (m) { totalPass += Number(m[1]); totalChecks += Number(m[2]); }
+    });
+  });
+  if (code !== 0) failures++;
+}
+
+console.log('\n=== summary ===');
+console.log(totalPass + '/' + totalChecks + ' checks passed across ' + suite.length + ' batteries');
+if (failures) {
+  console.log('FAIL: ' + failures + ' battery(ies) failed');
+  process.exit(1);
+}
+console.log('PASS: all smoke batteries green');
