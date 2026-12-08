@@ -77,7 +77,13 @@
     journaled in the page journal with its origin. A contented cat purrs beside
     the pet and lifts its Satisfaction and Calmness a little; a neglected one is
     visibly less happy, and the pet's Deliberate rationales say why. All of that
-    payback is demo mechanics, and it is labelled that way where it happens.</p>
+    payback is demo mechanics, and it is labelled that way where it happens.
+    And the pet may rename her, by its own recorded choice: renaming her sits in
+    the pet's Deliberate registry, the name is picked by the demo layer's seeded
+    draw from a name pool written in the code (Miso is in the pool, so keeping
+    the name she arrived with is a possible, recorded outcome), every rename and
+    every keeping is journaled with its seed and its origin, and a visitor can
+    grant the occasion but never makes the choice.</p>
     <p><b>The cat, completed, and the experiment she serves:</b> Miso has a toy
     box (a laser pointer you can wiggle with your own mouse, a feather wand, a
     ball of yarn, a toy mouse), a scratching post (which she uses faithfully
@@ -155,9 +161,9 @@
     <p class="dim small roomhint">Hover the left edge for <b>Status</b>, the right edge
     for <b>State</b>; tap the tabs on a touch screen. Click the closet, the mirror, the
     cushion, the contemplation desk or the computer desk to send the pet over. Click
-    the cat's bowl, litter box, bed or toy box to send the pet to help Miso, the
+    the cat's bowl, litter box, bed or toy box to send the pet to help <span class="catNameText">Miso</span>, the
     Chief Purring Officer (a scripted companion); click her scratching post,
-    cardboard box or the sunbeam to invite her over, and click Miso herself to
+    cardboard box or the sunbeam to invite her over, and click <span class="catNameText">Miso</span> herself to
     say hello. With
     Wander on, it visits the places on its own while you watch. The Watch mode button
     turns the room into a clean stage with a caption bar, for watching or streaming.</p>
@@ -334,7 +340,7 @@
         <g class="station" data-station="catbed" tabindex="0" role="button"
            aria-label="The cat's bed corner: send the pet to play with the cat">
           <rect class="station-glow" x="216" y="404" width="148" height="70" rx="10"/>
-          <text class="catplate" x="290" y="420">Miso · Chief Purring Officer</text>
+          <text class="catplate" id="catPlate" x="290" y="420">Miso · Chief Purring Officer</text>
           <ellipse cx="290" cy="452" rx="64" ry="16" fill="#000" opacity="0.2"/>
           <ellipse cx="290" cy="444" rx="62" ry="19" fill="#8A5BA6"/>
           <ellipse cx="290" cy="440" rx="47" ry="13" fill="#C9A7EB"/>
@@ -489,7 +495,7 @@
 
           <h3 class="display">The Cat <span class="badge demo">scripted companion</span></h3>
           <p class="dim small" style="margin-top:0">Every Tensor Pet gets a cat:
-          <b>Miso</b>, Chief Purring Officer. She is a scripted environmental
+          <b id="catCardName">Miso</b>, Chief Purring Officer. She is a scripted environmental
           companion, <b>not a model</b>: her needs below are this page's scripted
           state, drifting in real time, and the pet's Deliberate scores read them
           for real. Care acts, by the pet or by you, are journaled in the page
@@ -507,13 +513,19 @@
           <div class="dlrow">
             <button class="btn ghost" type="button" id="laserBtn" aria-pressed="false">Laser pointer: off</button>
           </div>
+          <div class="dlrow">
+            <button class="btn ghost" type="button" id="catRenameBtn">Let the pet rename her</button>
+          </div>
           <p class="dim xs" style="margin-top:10px">These buttons are you helping
           directly. Clicking her bowl, her litter box or her bed in the room sends
           the pet to do the job; Deliberate may choose the same acts on its own,
           and a pressing need can become the subject of its directed ponder. The
           laser pointer is yours to wiggle: switch it on and move your mouse over
-          the room, and Miso will chase the dot. Her toy box, scratching post,
-          cardboard box and sunbeam are hers: click them to invite her over.</p>
+          the room, and <span class="catNameText">Miso</span> will chase the dot. Her toy box, scratching post,
+          cardboard box and sunbeam are hers: click them to invite her over. The
+          rename button is different: it grants the occasion only. The pet picks
+          the name itself, by its own recorded seeded draw from a name pool in
+          the code, and it may keep the name she has; no visitor ever names her.</p>
         </div>
       </div>
     </div>
@@ -683,7 +695,7 @@
       and does it. The plan, with every score and its reasons, is shown here and
       journaled in the page journal below with its seed and its origin, keeping the
       ledger's distinction between the scheduler's own cycles and a visitor's button
-      press. The cat's care is in the registry too: feeding Miso, scooping her
+      press. The cat's care is in the registry too: feeding <span class="catNameText">Miso</span>, scooping her
       litter box and playing with her are scored from her actual scripted state,
       so an empty bowl pulls in plain words, and a pressing need can become the
       directed ponder's subject ("whether to feed the cat now").</p>

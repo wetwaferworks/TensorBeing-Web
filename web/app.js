@@ -62,7 +62,7 @@ function freshEmotions(){
  * for happiness / energy, high means plenty. */
 function defaultCat(){
   return {
-    name:'Miso',
+    name:'Miso', nameSince:Date.now(), renames:0,
     hunger:28, thirst:20, happiness:76, litter:12, energy:82, scratch:10,
     lastTick:Date.now()
   };
@@ -91,6 +91,8 @@ function loadPersisted(){
       if (parsed && typeof parsed === 'object' && parsed.emotions) {
         state = Object.assign(defaultState(), parsed);
         if (!state.cat || typeof state.cat.hunger !== 'number') state.cat = defaultCat();
+        if (typeof state.cat.nameSince !== 'number') state.cat.nameSince = Date.now();
+        if (typeof state.cat.renames !== 'number') state.cat.renames = 0;
         if (!Array.isArray(state.xlog)) state.xlog = [];
         var maxId = 1;
         state.messages.forEach(function(m){ if (m.id > maxId) maxId = m.id; });
@@ -1133,10 +1135,24 @@ var ACTIVITY_DEFS = {
       ? 'the cat could use company (happiness ' + Math.round(c.happiness) + '/100)'
       : 'the cat is happy (happiness ' + Math.round(c.happiness) + '/100)'},
     {v:(c.energy - 45) * 0.12, t:'the cat\u2019s energy is at ' + Math.round(c.energy) + '/100'} ]; } },
+  /* Renaming the cat: the pet's own act, by JD's ruling (2026-12-08).
+   * The crew's name (Miso) stands unless the pet itself changes it.
+   * The pull is deliberately modest (a name is not a need), rising
+   * slightly the longer she has carried her current name, so the
+   * activity arises occasionally rather than constantly. The choice
+   * itself is a seeded draw from CAT_NAME_POOL (see the cat section),
+   * and her current name is in the pool: keeping it is a possible,
+   * recorded outcome. */
+  catrename: { label:'Rename the cat', terms:function(){ var c = state.cat;
+    var hrs = Math.max(0, (Date.now() - (c.nameSince || Date.now())) / 3600000);
+    var age = hrs < 1 ? 'less than an hour' : hrs < 48 ? Math.round(hrs) + ' hour(s)' : Math.round(hrs / 24) + ' day(s)';
+    return [
+    {v:-16 + Math.min(18, hrs * 0.3), t:'she has been ' + catName() + ' for ' + age
+      + '; the pet may give her a name of its own choosing'} ]; } },
   /* Only offered while a cat interruption is unanswered (deliberate()
    * scores it in, by hand, when catDistractPending is set). */
-  catshoo: { label:'Shoo Miso gently back to her corner', terms:function(){ return [
-    {v:55, t:'Miso interrupted the pet\u2019s work and the interruption is unanswered'} ]; } }
+  catshoo: { label:function(){ return 'Shoo ' + catName() + ' gently back to her corner'; }, terms:function(){ return [
+    {v:55, t:catName() + ' interrupted the pet\u2019s work and the interruption is unanswered'} ]; } }
 };
 var STATION_ACTIVITY = {
   mirror:'mirror', cushion:'meditate', contemplate:'contemplate',
@@ -1153,6 +1169,9 @@ function buildActivityRegistry(){
     var id = STATION_ACTIVITY[g.getAttribute('data-station')];
     if (id && !seen[id]) { seen[id] = true; ACTIVITY_REGISTRY.push({id:id, place:g.getAttribute('data-station')}); }
   });
+  /* Renaming the cat has no station of its own; like wander and rest
+   * it is a room-level activity, performed at her bed corner. */
+  ACTIVITY_REGISTRY.push({id:'catrename', place:'catbed'});
   ACTIVITY_REGISTRY.push({id:'wander', place:'home'});
   ACTIVITY_REGISTRY.push({id:'rest', place:'home'});
 }
@@ -1190,7 +1209,7 @@ function scoreOne(entry, rng, now){
   }
   var tie = rng() * 6;
   var total = Math.max(0, Math.min(100, 50 + pull + recency + tie));
-  return { id:entry.id, place:entry.place, label:def.label, pull:pull,
+  return { id:entry.id, place:entry.place, label:(typeof def.label === 'function' ? def.label() : def.label), pull:pull,
            recency:recency, tie:tie, total:total, why:why, recText:recText };
 }
 function scoreActivities(rng){
@@ -1325,8 +1344,13 @@ function travelPromise(place){
     setTimeout(function(){ resolve(petPlace === place && !traveling); }, travelMs() + 1500);
   });
 }
-async function executeActivity(sel, rng){
+async function executeActivity(sel, rng, planSeed){
   var id = sel.id;
+  if (id === 'catrename') {
+    var okRen = await travelPromise('catbed');
+    if (!okRen) return 'set aside: you took the pet elsewhere before it could rename the cat';
+    return petRenameCat('pet-deliberate', rng, planSeed);
+  }
   if (id === 'catshoo') {
     var okShoo = await travelPromise('catbed');
     if (!okShoo) return 'set aside: you took the pet elsewhere before it could answer the cat';
@@ -1351,9 +1375,9 @@ async function executeActivity(sel, rng){
   if (!arrived) return 'set aside: you took the pet elsewhere first';
   visitStation(sel.place, true, 'pet-deliberate');
   if (sel.place === 'cushion' || sel.place === 'contemplate') lastWanderSeal[sel.place] = Date.now();
-  if (id === 'catfeed') return 'fed Miso at her bowl; her hunger is down to ' + Math.round(state.cat.hunger) + '/100 (scripted companion state; the act is journaled with its origin)';
-  if (id === 'catscoop') return 'scooped Miso\u2019s litter box; it is clean again (scripted companion state; the act is journaled with its origin)';
-  if (id === 'catplay') return 'played with Miso at the toy box; her happiness is up to ' + Math.round(state.cat.happiness) + '/100 (scripted companion state; the act is journaled with its origin)';
+  if (id === 'catfeed') return 'fed ' + catName() + ' at her bowl; her hunger is down to ' + Math.round(state.cat.hunger) + '/100 (scripted companion state; the act is journaled with its origin)';
+  if (id === 'catscoop') return 'scooped ' + catName() + '\u2019s litter box; it is clean again (scripted companion state; the act is journaled with its origin)';
+  if (id === 'catplay') return 'played with ' + catName() + ' at the toy box; her happiness is up to ' + Math.round(state.cat.happiness) + '/100 (scripted companion state; the act is journaled with its origin)';
   if (id === 'mirror') return engineReady
     ? 'looked in the mirror; the engine read the self-image record (its summary is in the room log above)'
     : 'looked in the mirror, presentation only: the engine is not loaded, so no record was read';
@@ -1429,14 +1453,14 @@ async function deliberate(origin){
     await ponderBeat(plan.ponder);
   }
   lastDoneAt[sel.id] = Date.now();
-  plan.outcome = await executeActivity(sel, rng);
+  plan.outcome = await executeActivity(sel, rng, seed);
   if (dPending) {
     /* The cycle is also the pet's answer to the interruption: shoo
      * her, play with her instead, or carry on. All three are data. */
     var dChoice = sel.id === 'catshoo' ? 'shoo her gently back to her corner'
       : sel.id === 'catplay' ? 'play with her instead'
       : 'carry on with "' + sel.label + '"';
-    plan.outcome += ' (Answer to Miso\u2019s interruption: ' + dChoice + '.)';
+    plan.outcome += ' (Answer to ' + catName() + '\u2019s interruption: ' + dChoice + '.)';
     xlog('distract_response', {choice: sel.id, describedAs: dChoice, origin: origin,
       interruptionTarget: dPending.target});
     catDistractPending = null;
@@ -1526,6 +1550,7 @@ var CAT_FLOOR = [
 var CAT_ORIGINS = {
   'pet-deliberate': 'the tensor pet (deliberate)',
   'pet-visitor': 'the tensor pet (sent by a visitor click)',
+  'pet-visitor-occasion': 'the tensor pet (a visitor granted the occasion; the choice was the pet\u2019s)',
   'visitor': 'a visitor, directly'
 };
 function clamp100(v){ return Math.max(0, Math.min(100, v)); }
@@ -1617,7 +1642,7 @@ function catSVG(){
   var eyesClosed = (mood === 'asleep' || b === 'groom' || b === 'knead' || b === 'purr');
   var tailKind = mood === 'asleep' ? 'wrap' : (mood === 'miffed' ? 'low' : 'up');
   var tailCls = 'cat-tail' + (mood === 'playful' ? ' fast' : mood === 'asleep' ? ' slow' : '');
-  var s = '<svg viewBox="0 0 120 100" role="img" aria-label="Miso the cat, Chief Purring Officer (scripted companion)">';
+  var s = '<svg viewBox="0 0 120 100" role="img" aria-label="' + catName() + ' the cat, Chief Purring Officer (scripted companion)">';
   s += '<ellipse cx="60" cy="91" rx="34" ry="5.5" fill="#000" opacity="0.25"/>';
   if (tailKind === 'up') s += '<path class="' + tailCls + '" d="M34 68 Q12 62 14 34" stroke="#E8913A" stroke-width="9" fill="none" stroke-linecap="round"/>';
   else if (tailKind === 'wrap') s += '<path d="M32 82 Q56 92 84 82" stroke="#E8913A" stroke-width="8" fill="none" stroke-linecap="round"/>';
@@ -1676,6 +1701,17 @@ function catBar(label, value, cls){
 }
 function renderCat(){
   var c = state.cat; if (!c) return;
+  /* Her current name, everywhere it is lettered: the gold nameplate
+   * over her bed, the cat card, her room tooltip, and every static
+   * label that names her. Past journal and log entries keep the name
+   * she had when they happened; only the living labels move. */
+  var plate = document.getElementById('catPlate');
+  if (plate) plate.textContent = catName() + ' \u00B7 Chief Purring Officer';
+  var cardName = document.getElementById('catCardName');
+  if (cardName) cardName.textContent = catName();
+  var wrap0 = catEl();
+  if (wrap0) wrap0.title = catName() + ', Chief Purring Officer (scripted companion). Click to say hello.';
+  document.querySelectorAll('.catNameText').forEach(function(el){ el.textContent = catName(); });
   var word = document.getElementById('catMoodWord');
   if (word) word.textContent = catMoodWord();
   var line = document.getElementById('catStatusLine');
@@ -1814,6 +1850,60 @@ function catShoo(origin){
   renderCat();
   scheduleSave();
   return line;
+}
+/* ---- Renaming the cat: the pet's act, and only the pet's ----
+ * JD's ruling (2026-12-08): the crew's name for her (Miso) is kept,
+ * and the only thing that can change it is that the Tensor pet has
+ * the option to rename its cat. So the name is chosen by the pet, by
+ * the demo layer's seeded draw from the pool below, which is written
+ * here in the code for anyone to read. Her current name is in the
+ * pool, so the draw may return it: keeping the name is a possible
+ * outcome, and it is journaled as a choice, not a non-event. A
+ * visitor can grant the occasion (the cat card's button) but never
+ * types or picks the name. Her identity is continuous across a
+ * rename: state and history carry over, past log events keep the
+ * name she had when they happened, and the rename event is the
+ * hinge between them. */
+var CAT_NAME_POOL = ['Miso', 'Mochi', 'Soba', 'Nori', 'Tofu', 'Sesame',
+  'Pixel', 'Biscuit', 'Pudding', 'Waffles', 'Maple', 'Juniper',
+  'Clover', 'Pepper', 'Sardine', 'Button'];
+function petRenameCat(origin, rng, seed){
+  var oldName = catName();
+  var drawn = CAT_NAME_POOL[Math.floor(rng() * CAT_NAME_POOL.length) % CAT_NAME_POOL.length];
+  var kept = (drawn === oldName);
+  if (!kept) {
+    state.cat.name = drawn;
+    state.cat.nameSince = Date.now();
+    state.cat.renames = (state.cat.renames || 0) + 1;
+    catSay('mrrp?', 2200);
+  }
+  var line = kept
+    ? 'considered the cat\u2019s name and kept "' + oldName + '" (the seeded draw returned her current name from the pool; keeping it is recorded as a choice)'
+    : 'renamed the cat "' + oldName + '" \u2192 "' + drawn + '" (the pet\u2019s own seeded choice from the name pool in the code)';
+  xlog('cat_rename', {from: oldName, to: drawn, kept: kept, seed: seed, origin: origin});
+  journalAppend('cat', 'Cat rename (origin: ' + (CAT_ORIGINS[origin] || origin)
+    + '; the name is the pet\u2019s choice, made by the demo layer\u2019s seeded draw, seed ' + seed + '): the pet ' + line
+    + ' (scripted companion state).');
+  roomLog('the pet ' + line + ' (origin: ' + origin + ')');
+  catSpriteKey = ''; /* force the sprite (and its aria-label) to take the new name */
+  renderCatSprite();
+  renderCat();
+  scheduleSave();
+  return kept
+    ? 'considered renaming the cat and kept the name "' + oldName + '" (seed ' + seed + '; the draw returned her current name, and keeping it is journaled as the pet\u2019s choice)'
+    : 'gave the cat a new name: "' + drawn + '" (she was "' + oldName + '"; seed ' + seed + '; the pet\u2019s own seeded choice, journaled with its origin)';
+}
+var catRenameGrants = 0;
+async function grantCatRename(){
+  lastInteract = Date.now();
+  catRenameGrants += 1;
+  var seed = ((Date.now() % 2147483647) ^ Math.imul(catRenameGrants, 2654435761)) >>> 0;
+  var arrived = await travelPromise('catbed');
+  if (!arrived) {
+    roomLog('a visitor granted the pet the occasion to rename the cat, but the pet was taken elsewhere first; the renaming waits (the choice, when it happens, is the pet\u2019s)');
+    return;
+  }
+  petRenameCat('pet-visitor-occasion', rngFromSeed(seed), seed);
 }
 function petTheCat(){
   var c = state.cat;
@@ -2616,6 +2706,7 @@ function init(){
   document.getElementById('catFeedBtn').addEventListener('click', function(){ roomLog(catCare('feed', 'visitor')); });
   document.getElementById('catScoopBtn').addEventListener('click', function(){ roomLog(catCare('scoop', 'visitor')); });
   document.getElementById('catPlayBtn').addEventListener('click', function(){ roomLog(catCare('play', 'visitor')); });
+  document.getElementById('catRenameBtn').addEventListener('click', function(){ grantCatRename(); });
   document.getElementById('laserBtn').addEventListener('click', function(){ setLaser(!laserOn, false); });
   document.getElementById('xlogExportBtn').addEventListener('click', exportXlog);
   document.querySelectorAll('.catspot').forEach(function(g){
