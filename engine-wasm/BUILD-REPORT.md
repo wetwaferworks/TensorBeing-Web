@@ -20,21 +20,28 @@ A verified partial port, working end to end for everything it claims:
   seat's, since the port's flag-32 extension to `nq2_stream` (the one
   deliberate divergence from the vendored sources; PORT-INVENTORY.md's
   seat-gap section has the details and the upstream diff).
+- The reflective functions (Stage C, 2026-12-08): the avatar record,
+  mirror, meditate and contemplate from Stage A's PCHIE module, vendored
+  byte-identical and exposed through the API over the live pet session
+  (see PORT-INVENTORY.md's pet-layer table). Mirror fails closed until a
+  self-image is decided; meditate seals exactly one act event per call;
+  contemplate lands a PROPOSED pillar entry and its decide bypass refuses.
 - The transformer forward is NOT ported; `interpret` refuses honestly. The
   metacognate composer is a labelled placeholder.
 
 Smoke result: **self-test ALL PASS, 0 failures** under node. The count,
-stated plainly: the battery holds 58 `check()` calls in `src/tpw_api.c`;
-52 of them print individual PASS lines in the smoke output, and the
-other 6 are the libm spot checks (lines 444–449), which count into the
+stated plainly: the battery holds 83 `check()` calls in `src/tpw_api.c`;
+77 of them print individual PASS lines in the smoke output, and the
+other 6 are the libm spot checks, which count into the
 module's failure counter like every other check (any failure among them
 breaks the ALL PASS verdict) but whose lines do not appear in the
 harness output. Libm worst deviation vs host `Math.*` ~1.8e-15 over
 samples, journal export visible to the host (4,430 bytes). Module:
-`build/engine.wasm`, 151,694 bytes, 41 exports, only 2 undefined symbols
+`build/engine.wasm`, 178,553 bytes, 56 exports, only 2 undefined symbols
 (the two intended host imports). Count note: the original report's "32/32"
 understated the original battery, which counts 35 assertions; the flag-32
-battery adds 23, for 58 check() calls. The module's own failure counter
+battery adds 23, for 58 check() calls, and the Stage C reflective battery
+adds 25, for 83. The module's own failure counter
 is the verdict either way: 0.
 
 ## Exact build commands
@@ -57,7 +64,7 @@ clang -target wasm32 -O2 -std=gnu11 -ffreestanding -nostdlib \
       -ffp-contract=off -msimd128 -fno-builtin \
       -Ishim/include -Ishim -Isrc -Isrc/ntse -Isrc/pchie/include -c <file>
 wasm-ld --no-entry --export-memory --allow-undefined -z stack-size=1048576 \
-      --export=<41 names in build.sh> <objects> -o build/engine.wasm
+      --export=<56 names in build.sh> <objects> -o build/engine.wasm
 ```
 
 (`shim/tpw_libm.c` is the one TU compiled without `-fno-builtin`: it needs
@@ -71,7 +78,10 @@ wasm-ld --no-entry --export-memory --allow-undefined -z stack-size=1048576 \
   `u8_dtc.h`, `u8_direct.h`, `glimmer_tok.h`, `ntse_speed.h`,
   `ntse_prefix.h`; PCHIE `sha256.c`, `common.c`, `chain.c`, `pillars.c`,
   `metacognate.c`, `pet_seat.c`, `pet_session.c`, `pet_engine_setup.c`,
-  `interleave_text.c`, plus all 72 `pchie_c` headers.
+  `interleave_text.c`, plus all 73 `pchie_c` headers. Stage C adds PCHIE
+  `reflect.c` + `reflect.h` (Stage A @ 9dba1de), also byte-identical; its
+  dependencies were already vendored, and Stage A changed no other
+  vendored file.
 - Vendored with ONE marked divergence: PCHIE `nq2_stream.c`, the flag-32
   extension (three sites marked `[TPW-DIVERGENCE]`, note at the top of the
   file; the change is enclosed as `nq2-stream-flag32.diff` and verified to
@@ -81,7 +91,7 @@ wasm-ld --no-entry --export-memory --allow-undefined -z stack-size=1048576 \
   into `src/ntse/udec_dtc_lane.h` (single-threaded; the harness's own
   summation order).
 - The port's own: `src/tpw_adapter.c` (in-process engine adapter),
-  `src/tpw_api.c` (41 exports, synthetic-pack writers, the self-test).
+  `src/tpw_api.c` (56 exports, synthetic-pack writers, the self-test).
 
 ## What is shimmed
 
@@ -119,7 +129,19 @@ written and replay-verified; a one-byte-corrupted UDEC8 copy is refused by
 the adapter bind with the journal and the good binding untouched; a third
 session (a session seats once, so the harness-level refusal needs an
 unseated one) shows the verifier and the seat route refusing the corrupted
-pack, and the uniform U8 seat unchanged afterwards. Full output is
+pack, and the uniform U8 seat unchanged afterwards. Then the Stage C
+reflective battery (25 checks, fourth session): mirror refuses with no
+avatar and with only a proposed one; the default record is proposed,
+decided (event 26), and mirror returns it (form, floor parts, dressed,
+non-zero digest); the five pillar files are snapshotted and pinned
+byte-identical, with the journal head and length pinned too, across three
+mirror calls; each of two meditates seals exactly one act event (journal
+length +1, the meditation reporting the length and window it saw), the
+journal verifies after the seal, and no pillar file moves; a contemplate
+seals exactly two records (its event-24 act plus the proposal path's own
+propose record), the change sits PROPOSED in the preferences pillar, the
+contemplate-decide bypass refuses and leaves it PROPOSED, an empty
+reasoning is refused, and the journal verifies at the end. Full output is
 reproducible with the commands above.
 
 ## Repo hygiene

@@ -12,10 +12,16 @@ doctrine). Runtime code is pure C. No model weights live in this repo.
   - bolt-pch-ie @ cf39b50
   - Tensorpets @ f5e2fb5 (pet files byte-identical to bolt-pch-ie; bolt-pch-ie
     is the single vendoring source)
+  - bolt-pchie reflective-functions work (Stage A, 2026-12-08) @ 9dba1de +
+    2528001: `include/pchie_c/reflect.h` and `src/harness/reflect.c`,
+    vendored byte-identical as `src/pchie/include/pchie_c/reflect.h` and
+    `src/pchie/reflect.c` (Stage C, below). Stage A touched no other
+    vendored file (outside the new module it changed only its Makefile,
+    CLAIMS.md and its own test), so no other vendored source moved.
 - Toolchain: LLVM 20.1.8 (official Linux-X64 tarball), `clang --target=wasm32`
   + `wasm-ld`. Build: `./build.sh` (see BUILD-REPORT.md). Smoke: `node
-  test/smoke.mjs`, self-test ALL PASS, 0 failures (58 check() calls in
-  `src/tpw_api.c`: 52 print individual PASS lines, the other 6 are the
+  test/smoke.mjs`, self-test ALL PASS, 0 failures (83 check() calls in
+  `src/tpw_api.c`: 77 print individual PASS lines, the other 6 are the
   libm spot checks, which fail the run without printing; the first build
   report's "32" understated the original battery, which counts 35).
 
@@ -110,6 +116,13 @@ every seat route already funnels through this one reader, and the
 Tensorpets copy of the pet files takes the same diff, its `nq2_stream.c`
 being the same file.
 
+**Stage C re-verification (2026-12-08):** the Stage A reflective-functions
+clone did not change `nq2_stream.c` upstream (0-line diff against cf39b50),
+the re-vendor for Stage C left the port's file untouched, and
+`nq2-stream-flag32.diff` was re-checked in a scratch directory: it applies
+to the pristine upstream file and reproduces the port's file byte-for-byte,
+exactly as previously established.
+
 ## NTSE live engine inventory
 
 `main/tools/nq2_glimmer_live.c` (2,480 lines) is the live engine and is
@@ -154,6 +167,7 @@ Tensorpets, so there is one canonical source):
 | `src/harness/nq2_stream.c` | DIVERGED (marked) | The port's one deliberate divergence: the flag-32 extension (three sites marked `[TPW-DIVERGENCE]`, diff enclosed as `nq2-stream-flag32.diff`); everything else in the file is byte-identical to upstream. See the seat-gap section |
 | `src/harness/pet_seat.c`, `pet_session.c`, `pet_engine_setup.c` | KEEP | The seat/session logic; runs end-to-end in the self-test (seat, verify, journal write, journal replay-verify) |
 | `src/harness/interleave_text.c` | KEEP | `metacognate.c` calls `pchie_it_stream_free`; vendored to satisfy it |
+| `src/harness/reflect.c` + `include/pchie_c/reflect.h` (Stage A @ 9dba1de) | KEEP (vendored byte-identical) | The reflective functions: avatar record, mirror, meditate, contemplate. Depends only on already-vendored `chain`, `common`, `pillars` and `sha256`; no new platform surface (its stdio is the avatar file save/load, served by the memfs shim like the pillars). Wired in Stage C: the session-held avatar is bound to the session's journal (`g_sess.sys.journal`), meditate/contemplate run over the session's pillars and that same journal, so their act seals (events 23/24, and the avatar's 25/26) land in the session log the journal write/verify path already exports. API: `tpw_pet_avatar_propose_default/decide/decide_default/state`, `tpw_pet_mirror` (+ form/parts/garments/digest getters), `tpw_pet_meditate` (+ journal length/window/emotion getters), `tpw_pet_contemplate`, `tpw_pet_contemplate_decide` (the named bypass; upstream always refuses and the boundary passes the refusal through). Fail-closed throughout: plain -1 + `tpw_last_error`, no invented defaults |
 | `src/harness/glimmer_process.c` | REDESIGN | fork/exec/pipe child-process engine driver (CreateProcess on Windows). A browser tab has no child processes: replaced by the in-process adapter, `src/tpw_adapter.c`, behind the same `pchie_rec_interp_ops` table |
 
 ### The adapter (`tpw_adapter.c`)
