@@ -63,7 +63,8 @@ function defaultState(){
     emotions:freshEmotions(),
     pillars: JSON.parse(JSON.stringify(PILLAR_DEFAULTS)),
     messages:[{id:1, from:'pet', text:'Hello! I am your tensor pet. My replies are scripted for now; the converter down the page is a working demo, and my journal is real.'}],
-    chatCount:0
+    chatCount:0,
+    shelf:[]
   };
 }
 var state = defaultState();
@@ -359,7 +360,7 @@ function feelingsText(){
   var t = topEmotions(2);
   return 'Right now I feel mostly ' + t[0][0] + ' (' + t[0][1] + ' out of 255), with ' + t[1][0]
     + ' close behind at ' + t[1][1] + '. My mood reads ' + moodInfo().word
-    + '. The full panel of 34 is over in State, if you want the whole weather report.';
+    + '. The full panel of 34 is in the State pop-out, on the right edge of the room, if you want the whole weather report.';
 }
 function statePool(){
   if (emo('Anxiety') >= 165) return REPLIES.nervous;
@@ -677,18 +678,22 @@ function onAvatarDecide(){
   refreshAvatar();
   renderEngineJournal();
 }
+/* The reflective handlers return a one-line summary (used by the room's
+ * "what it's been up to" log); their panel output is unchanged. */
 function onMirror(){
   var m = window.TensorPetsEngine.mirror();
-  if (!m.ok) { engineBox('mirrorBox', 'Mirror (engine, fail closed): ' + m.error); return; }
+  if (!m.ok) { engineBox('mirrorBox', 'Mirror (engine, fail closed): ' + m.error); return 'mirror: the engine failed closed (' + m.error + ')'; }
   engineBox('mirrorBox', 'Mirror (engine): the DECIDED self-image record.\n'
     + 'form: ' + m.form + ' · parts: ' + m.parts + ' · garments: ' + m.garments + '\n'
     + 'record digest (SHA-256): ' + m.digest);
+  return 'mirror: DECIDED self-image, ' + m.form + ', ' + m.parts + ' parts, ' + m.garments
+    + ' garments, digest ' + m.digest.slice(0, 10) + '…';
 }
 function onMeditate(){
   var raw = document.getElementById('meditateWindow').value.trim();
   var win = /^\d+$/.test(raw) ? parseInt(raw, 10) : 0;
   var r = window.TensorPetsEngine.meditate(win);
-  if (!r.ok) { engineBox('meditateBox', 'Meditate (engine error): ' + r.error); return; }
+  if (!r.ok) { engineBox('meditateBox', 'Meditate (engine error): ' + r.error); return 'meditate: engine error (' + r.error + ')'; }
   var emo = r.emotions.length
     ? r.emotions.map(function(e){ return e.name + ' ' + e.value; }).join(' · ')
     : 'none set (the engine session\u2019s emotion pillar has no categories set; nothing is invented here)';
@@ -697,6 +702,8 @@ function onMeditate(){
     + 'Emotion categories set in the engine pillars: ' + emo + '\n'
     + 'One act record (event 23) was sealed into the engine journal; see it below.');
   renderEngineJournal();
+  return 'meditate: saw journal length ' + r.journalLength + ', window ' + r.journalWindow
+    + '; one act record (event 23) sealed in the engine journal';
 }
 function onContemplate(){
   var target = parseInt(document.getElementById('contemplateTarget').value, 10);
@@ -704,12 +711,14 @@ function onContemplate(){
   var value = document.getElementById('contemplateValue').value;
   var reasoning = document.getElementById('contemplateReasoning').value;
   var r = window.TensorPetsEngine.contemplate(target, key, value, reasoning);
-  if (!r.ok) { engineBox('contemplateBox', 'Contemplate (engine error): ' + r.error); renderEngineJournal(); return; }
+  if (!r.ok) { engineBox('contemplateBox', 'Contemplate (engine error): ' + r.error); renderEngineJournal(); return 'contemplate: engine error (' + r.error + ')'; }
   engineBox('contemplateBox', 'Contemplate (engine): the proposal now sits PROPOSED in the '
     + r.target + ' pillar (key "' + r.key + '"), undecided, exactly as the engine\u2019s proposal '
     + 'path leaves it. Contemplation cannot decide it. The act seal (event 24) and the '
     + 'proposal path\u2019s own propose record are in the engine journal below.');
   renderEngineJournal();
+  return 'contemplate: proposed ' + r.target + ' / "' + r.key + '" = "' + value
+    + '" (PROPOSED, undecided); act seal (event 24) in the engine journal';
 }
 function onContemplateDecide(){
   var r = window.TensorPetsEngine.contemplateDecide();
@@ -749,6 +758,478 @@ async function initEngine(){
     engineBox('avatarBox', failMsg);
     document.getElementById('engineJournalMeta').textContent = failMsg;
   }
+}
+
+/* ================= The closet rail (demo outfits) =================
+   Named outfits for browsing, applied to this page's demo face through
+   the same state the customize controls use. DEMO by the house rule:
+   the engine bridge cannot propose a custom self-image record, so
+   nothing on this rail touches the engine's record; only Propose /
+   Decide of the default record (in this same pop-out) does. */
+var OUTFITS = [
+  {name:'Tensor violet, classic orb', note:'the house look', color:'#A970FF', shape:'orb', accessory:'none'},
+  {name:'Warm orange, star buddy', note:'cheerful', color:'#FF9A3C', shape:'orb', accessory:'star'},
+  {name:'Berry pink, cape', note:'theatrical', color:'#FF6B9D', shape:'blob', accessory:'cape'},
+  {name:'Signal sky, leaf sprout', note:'fresh', color:'#4CC9F0', shape:'blob', accessory:'leaf'},
+  {name:'Crayon gold, santa hat', note:'seasonal', color:'#FFD93C', shape:'imp', accessory:'santa'},
+  {name:'Sprout green, plain imp', note:'mischief', color:'#7BD88F', shape:'imp', accessory:'none'}
+];
+function buildOutfitRail(){
+  var rail = document.getElementById('outfitRail');
+  if (!rail) return;
+  OUTFITS.forEach(function(o){
+    var btn = document.createElement('button');
+    btn.type = 'button'; btn.className = 'outfit';
+    btn.setAttribute('aria-pressed', 'false');
+    var dot = document.createElement('span'); dot.className = 'odot'; dot.style.background = o.color;
+    var label = document.createElement('span'); label.textContent = o.name;
+    var note = document.createElement('span'); note.className = 'onote'; note.textContent = o.note;
+    btn.appendChild(dot); btn.appendChild(label); btn.appendChild(note);
+    btn.addEventListener('click', function(){
+      state.color = o.color; state.shape = o.shape; state.accessory = o.accessory;
+      document.getElementById('shapeSel').value = o.shape;
+      document.getElementById('accSel').value = o.accessory;
+      rail.querySelectorAll('.outfit').forEach(function(b){ b.setAttribute('aria-pressed', 'false'); });
+      btn.setAttribute('aria-pressed', 'true');
+      renderPet(); scheduleSave();
+      roomLog('tried on the "' + o.name + '" outfit at the closet (demo rail: the demo face changed; the engine record did not)');
+    });
+    rail.appendChild(btn);
+  });
+}
+
+/* ================= The room: log, travel, stations ================= */
+var roomLogItems = [];
+function roomLog(text){
+  var now = new Date();
+  var hh = String(now.getHours()).padStart(2, '0'), mm = String(now.getMinutes()).padStart(2, '0');
+  roomLogItems.unshift({t: hh + ':' + mm, text: text});
+  if (roomLogItems.length > 7) roomLogItems.length = 7;
+  renderRoomLog();
+}
+function renderRoomLog(){
+  var ul = document.getElementById('roomLog');
+  if (!ul) return;
+  ul.innerHTML = '';
+  if (!roomLogItems.length) {
+    var li = document.createElement('li');
+    li.className = 'rempty';
+    li.textContent = 'Nothing yet this visit. Click a piece of furniture, or leave wander on.';
+    ul.appendChild(li);
+    return;
+  }
+  roomLogItems.forEach(function(it){
+    var li = document.createElement('li');
+    var ts = document.createElement('span'); ts.className = 'rtime'; ts.textContent = it.t;
+    li.appendChild(ts);
+    li.appendChild(document.createTextNode(it.text));
+    ul.appendChild(li);
+  });
+}
+
+/* Anchor points are percentages of the room box, in front of (or on)
+ * each named place. 'home' is the rug. */
+var ANCHORS = {
+  home:       {x:50,   y:66},
+  closet:     {x:12.5, y:38},
+  mirror:     {x:27.5, y:36},
+  computer:   {x:81,   y:33},
+  cushion:    {x:14,   y:79},
+  contemplate:{x:81,   y:80}
+};
+var petPlace = 'home';
+var traveling = false;
+var travelTimer = null;
+var lastInteract = Date.now();
+function travelMs(){
+  return (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) ? 60 : 3300;
+}
+function travelTo(place, done){
+  var pet = document.getElementById('petInRoom');
+  var a = ANCHORS[place];
+  if (!pet || !a) { if (done) done(); return; }
+  pet.style.left = a.x + '%';
+  pet.style.top = a.y + '%';
+  traveling = true;
+  if (travelTimer) clearTimeout(travelTimer);
+  travelTimer = setTimeout(function(){
+    traveling = false;
+    petPlace = place;
+    if (done) done();
+  }, travelMs());
+}
+function openPop(id, open){
+  var z = document.getElementById(id);
+  if (!z) return;
+  z.classList.toggle('open', open);
+  var tab = z.querySelector('.poptab');
+  if (tab) tab.setAttribute('aria-expanded', open ? 'true' : 'false');
+}
+function wirePop(id, tabId){
+  var tab = document.getElementById(tabId);
+  if (!tab) return;
+  tab.addEventListener('click', function(){
+    var z = document.getElementById(id);
+    openPop(id, !(z && z.classList.contains('open')));
+  });
+}
+/* What happens on arrival at each place. The function stations call the
+ * exact handlers the Reflect panel's buttons call, and log their
+ * returned summaries; when the engine is not loaded the log says the
+ * visit was presentation only, in plain words. */
+function visitStation(place, viaWander){
+  if (place === 'closet') {
+    openPop('popStatus', true);
+    roomLog('went to the closet and browsed the outfit rail (demo rail; the engine record changes only through Propose / Decide in Status)');
+    return;
+  }
+  if (place === 'mirror') {
+    if (engineReady) roomLog(onMirror());
+    else roomLog('looked in the mirror (the engine is not loaded, so this was presentation only; no record was read)');
+    return;
+  }
+  if (place === 'cushion') {
+    if (engineReady) roomLog(onMeditate());
+    else roomLog('sat on the meditation cushion a while (the engine is not loaded; nothing was sealed)');
+    return;
+  }
+  if (place === 'contemplate') {
+    if (engineReady) roomLog(onContemplate());
+    else roomLog('sat at the contemplation desk and turned the journal pages (the engine is not loaded; no proposal was made)');
+    return;
+  }
+  if (place === 'computer') {
+    var unread = state.shelf.filter(function(s){ return !s.read; }).length;
+    roomLog('sat at the computer desk' + (state.shelf.length
+      ? ' (' + state.shelf.length + ' item(s) on the shelf, ' + unread + ' unread)'
+      : ' (the shelf below is empty; search a book or hand it an article)'));
+    var panel = document.getElementById('deskPanel');
+    if (!viaWander && panel && panel.scrollIntoView) panel.scrollIntoView({behavior:'smooth', block:'start'});
+    return;
+  }
+  roomLog('ambled back to the rug');
+}
+function goToStation(place, viaWander){
+  lastInteract = Date.now();
+  travelTo(place, function(){ visitStation(place, viaWander); });
+}
+
+/* ================= Wandering (ambient) =================
+   The amble is presentation; the station performances are the real
+   engine calls (see visitStation). Pace: a move is considered at most
+   every 26 s of dwell, only after 20 s without visitor interaction,
+   never while the tab is hidden, and wander-driven meditate /
+   contemplate seals are at least 150 s apart per function, so the
+   engine journal grows gently. Manual station clicks are never
+   throttled. */
+var lastWanderMove = 0;
+var lastWanderSeal = { cushion: 0, contemplate: 0 };
+var WANDER_PLACES = ['mirror','home','closet','mirror','computer','home','cushion','contemplate','home','mirror'];
+var wanderIdx = 0;
+function wanderTick(){
+  var toggle = document.getElementById('wanderToggle');
+  if (!toggle || !toggle.checked) return;
+  if (document.hidden || traveling) return;
+  var now = Date.now();
+  if (now - lastInteract < 20000) return;
+  if (now - lastWanderMove < 26000) return;
+  var place = WANDER_PLACES[wanderIdx % WANDER_PLACES.length];
+  wanderIdx += 1;
+  if ((place === 'cushion' || place === 'contemplate') && now - lastWanderSeal[place] < 150000) place = 'mirror';
+  if (place === petPlace) place = 'home';
+  lastWanderMove = now;
+  travelTo(place, function(){
+    if (place === 'cushion' || place === 'contemplate') lastWanderSeal[place] = Date.now();
+    visitStation(place, true);
+  });
+}
+
+/* ================= Computer desk: books, articles, shelf ================= */
+async function searchBooks(){
+  var q = document.getElementById('bookQuery').value.trim();
+  var status = document.getElementById('bookStatus');
+  var box = document.getElementById('bookResults');
+  if (!q) { status.textContent = 'type a title, author or topic first'; return; }
+  status.textContent = 'asking Google Books for "' + q + '"...';
+  box.innerHTML = '';
+  try {
+    var resp = await fetch('https://www.googleapis.com/books/v1/volumes?maxResults=8&q=' + encodeURIComponent(q));
+    if (!resp.ok) throw new Error('HTTP ' + resp.status);
+    var data = await resp.json();
+    var items = (data.items || []).map(function(it){
+      var v = it.volumeInfo || {};
+      return {
+        title: v.title || '(untitled)',
+        authors: (v.authors || []).join(', '),
+        year: (v.publishedDate || '').slice(0, 4),
+        desc: v.description || '',
+        thumb: (v.imageLinks && (v.imageLinks.smallThumbnail || v.imageLinks.thumbnail)) || ''
+      };
+    });
+    if (!items.length) { status.textContent = 'Google Books returned nothing for "' + q + '".'; return; }
+    status.textContent = 'Google Books returned ' + items.length + ' result(s) for "' + q
+      + '" (of about ' + (data.totalItems != null ? data.totalItems : '?') + ' matches).';
+    items.forEach(function(b){ box.appendChild(bookCard(b)); });
+  } catch (e) {
+    status.textContent = 'The book lookup failed (' + (e && e.message ? e.message : e)
+      + '). The desk needs network access to googleapis.com; nothing was shelved.';
+  }
+}
+function bookCard(b){
+  var card = document.createElement('div'); card.className = 'bookcard';
+  if (b.thumb) {
+    var img = document.createElement('img');
+    img.src = b.thumb.replace(/^http:/, 'https:');
+    img.alt = ''; img.loading = 'lazy';
+    card.appendChild(img);
+  } else {
+    var no = document.createElement('div'); no.className = 'bnoimg'; no.textContent = 'no cover';
+    card.appendChild(no);
+  }
+  var body = document.createElement('div');
+  var t = document.createElement('div'); t.className = 'btitle'; t.textContent = b.title;
+  var a = document.createElement('div'); a.className = 'bauth';
+  a.textContent = (b.authors || 'unknown author') + (b.year ? ' · ' + b.year : '');
+  body.appendChild(t); body.appendChild(a);
+  if (b.desc) {
+    var d = document.createElement('div'); d.className = 'bdesc';
+    d.textContent = b.desc.length > 220 ? b.desc.slice(0, 220) + '…' : b.desc;
+    body.appendChild(d);
+  }
+  var btn = document.createElement('button');
+  btn.type = 'button'; btn.className = 'btn ghost'; btn.textContent = 'Shelve for the pet';
+  btn.addEventListener('click', function(){
+    if (addToShelf({kind:'book', title:b.title, authors:b.authors, year:b.year, desc:b.desc, thumb:b.thumb, read:false, added:new Date().toISOString()})) {
+      btn.disabled = true; btn.textContent = 'On the shelf';
+    }
+  });
+  body.appendChild(btn);
+  card.appendChild(body);
+  return card;
+}
+var SHELF_MAX = 24;
+function addToShelf(item){
+  if (state.shelf.length >= SHELF_MAX) {
+    document.getElementById('bookStatus').textContent = 'The shelf is full (' + SHELF_MAX + ' items); remove something first.';
+    return false;
+  }
+  state.shelf.unshift(item);
+  renderShelf();
+  scheduleSave();
+  journalAppend('reading', (item.kind === 'book' ? 'Shelved a book for the pet: "' : 'Received an article for the pet: "')
+    + item.title + '"' + (item.authors ? ' by ' + item.authors : '')
+    + '. Shelved and journaled at the computer desk; comprehension waits on live generation.');
+  roomLog('shelved "' + item.title + '" at the computer desk (page journal: reading event)');
+  return true;
+}
+function renderShelf(){
+  var box = document.getElementById('shelfList');
+  if (!box) return;
+  box.innerHTML = '';
+  if (!state.shelf.length) {
+    var empty = document.createElement('div');
+    empty.className = 'shelfempty';
+    empty.textContent = 'The shelf is empty. Search a book above, or hand the pet an article.';
+    box.appendChild(empty);
+    return;
+  }
+  state.shelf.forEach(function(item, idx){
+    var row = document.createElement('div'); row.className = 'shelfitem';
+    var main = document.createElement('div');
+    var t = document.createElement('div'); t.className = 'stitle3'; t.textContent = item.title;
+    var meta = document.createElement('div'); meta.className = 'smeta';
+    meta.textContent = (item.kind === 'book'
+        ? 'Book · ' + (item.authors || 'unknown author') + (item.year ? ' · ' + item.year : '')
+        : 'Article · ' + (item.words ? item.words + ' words, handed over by you' : 'handed over by you'))
+      + ' · ' + (item.read ? 'read together' : 'unread');
+    main.appendChild(t); main.appendChild(meta);
+    var btns = document.createElement('div'); btns.className = 'sbtns';
+    var rb = document.createElement('button');
+    rb.type = 'button'; rb.className = 'btn ghost';
+    rb.textContent = item.read ? 'Read again' : 'Read together';
+    rb.addEventListener('click', function(){ readShelfItem(idx); });
+    var xb = document.createElement('button');
+    xb.type = 'button'; xb.className = 'btn ghost'; xb.textContent = 'Remove';
+    xb.addEventListener('click', function(){
+      var gone = state.shelf.splice(idx, 1)[0];
+      renderShelf(); scheduleSave();
+      roomLog('took "' + gone.title + '" off the shelf');
+    });
+    btns.appendChild(rb); btns.appendChild(xb);
+    row.appendChild(main); row.appendChild(btns);
+    box.appendChild(row);
+  });
+}
+function readShelfItem(idx){
+  var item = state.shelf[idx];
+  if (!item) return;
+  lastInteract = Date.now();
+  travelTo('computer', function(){
+    item.read = true;
+    renderShelf(); scheduleSave();
+    nudge({Interest: 6, Calmness: 4});
+    journalAppend('reading', 'Read together at the computer desk: "' + item.title + '"'
+      + (item.authors ? ' by ' + item.authors : '')
+      + '. Shelved and journaled only: the pet cannot summarise it until live generation lands.');
+    roomLog('read "' + item.title + '" together at the computer desk (page journal: reading event; no summary claimed)');
+  });
+}
+function handArticle(){
+  var titleEl = document.getElementById('articleTitle');
+  var textEl = document.getElementById('articleText');
+  var title = titleEl.value.trim();
+  var text = textEl.value.trim();
+  if (!title || !text) {
+    roomLog('tried to hand over an article, but it needs a title and some text first');
+    titleEl.focus();
+    return;
+  }
+  var words = text.split(/\s+/).length;
+  if (addToShelf({kind:'article', title:title, text:text, words:words, read:false, added:new Date().toISOString()})) {
+    titleEl.value = ''; textEl.value = '';
+    lastInteract = Date.now();
+    travelTo('computer', function(){});
+  }
+}
+
+/* ================= Computer desk: Maze Runner (demo) =================
+   Adapted from the Tensor Pets prototype's Maze Runner: recursive-
+   backtracker generation, depth-first solver with backtracking. */
+var MAZE_COLS = 15, MAZE_ROWS = 11, MAZE_CELL = 30;
+var maze = null, mazeSolver = null, mazeTimer = null;
+var mazeState = 'waiting', mazeSteps = 0;
+function genMaze(){
+  var cells = [];
+  for (var y = 0; y < MAZE_ROWS; y++)
+    for (var x = 0; x < MAZE_COLS; x++) cells.push({x:x, y:y, walls:[true,true,true,true], seen:false});
+  function at(x, y){ return (x < 0 || y < 0 || x >= MAZE_COLS || y >= MAZE_ROWS) ? null : cells[y * MAZE_COLS + x]; }
+  var stack = [cells[0]]; cells[0].seen = true;
+  var dirs = [[0,-1,0,2],[1,0,1,3],[0,1,2,0],[-1,0,3,1]];
+  while (stack.length) {
+    var cur = stack[stack.length - 1];
+    var options = [];
+    dirs.forEach(function(d){
+      var n = at(cur.x + d[0], cur.y + d[1]);
+      if (n && !n.seen) options.push([n, d]);
+    });
+    if (!options.length) { stack.pop(); continue; }
+    var pick = options[Math.floor(Math.random() * options.length)];
+    var nxt = pick[0], d = pick[1];
+    cur.walls[d[2]] = false; nxt.walls[d[3]] = false; nxt.seen = true;
+    stack.push(nxt);
+  }
+  cells.forEach(function(c){ c.seen = false; });
+  return {cells:cells, at:at};
+}
+function openMazeNeighbors(c){
+  var out = [];
+  var dirs = [[0,-1,0],[1,0,1],[0,1,2],[-1,0,3]];
+  dirs.forEach(function(d){
+    if (!c.walls[d[2]]) {
+      var n = maze.at(c.x + d[0], c.y + d[1]);
+      if (n) out.push(n);
+    }
+  });
+  return out;
+}
+function drawMaze(){
+  var canvas = document.getElementById('mazeCanvas');
+  if (!canvas) return;
+  var ctx = canvas.getContext('2d');
+  ctx.fillStyle = '#140A24'; ctx.fillRect(0, 0, MAZE_COLS * MAZE_CELL, MAZE_ROWS * MAZE_CELL);
+  if (!maze) {
+    ctx.fillStyle = '#B9A6E0'; ctx.font = '600 14px sans-serif';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText('No maze yet. Press New maze.', MAZE_COLS * MAZE_CELL / 2, MAZE_ROWS * MAZE_CELL / 2);
+    return;
+  }
+  if (mazeSolver) {
+    ctx.fillStyle = 'rgba(169,112,255,0.13)';
+    mazeSolver.visited.forEach(function(key){
+      var x = key % MAZE_COLS, y = Math.floor(key / MAZE_COLS);
+      ctx.fillRect(x * MAZE_CELL, y * MAZE_CELL, MAZE_CELL, MAZE_CELL);
+    });
+  }
+  var ex = (MAZE_COLS - 1) * MAZE_CELL, ey = (MAZE_ROWS - 1) * MAZE_CELL;
+  ctx.fillStyle = '#FF9A3C';
+  ctx.beginPath(); ctx.roundRect(ex + 4, ey + 4, MAZE_CELL - 8, MAZE_CELL - 8, 6); ctx.fill();
+  ctx.fillStyle = '#140A24'; ctx.font = 'bold 15px sans-serif';
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText('★', ex + MAZE_CELL / 2, ey + MAZE_CELL / 2 + 1);
+  ctx.strokeStyle = '#5B3FA0'; ctx.lineWidth = 3; ctx.beginPath();
+  maze.cells.forEach(function(c){
+    var x = c.x * MAZE_CELL, y = c.y * MAZE_CELL;
+    if (c.walls[0]) { ctx.moveTo(x, y); ctx.lineTo(x + MAZE_CELL, y); }
+    if (c.walls[1]) { ctx.moveTo(x + MAZE_CELL, y); ctx.lineTo(x + MAZE_CELL, y + MAZE_CELL); }
+    if (c.walls[2]) { ctx.moveTo(x, y + MAZE_CELL); ctx.lineTo(x + MAZE_CELL, y + MAZE_CELL); }
+    if (c.walls[3]) { ctx.moveTo(x, y); ctx.lineTo(x + MAZE_CELL, y); }
+  });
+  ctx.stroke();
+  if (mazeSolver) {
+    var cx = mazeSolver.cur.x * MAZE_CELL + MAZE_CELL / 2, cy = mazeSolver.cur.y * MAZE_CELL + MAZE_CELL / 2;
+    ctx.fillStyle = state.color;
+    ctx.beginPath(); ctx.arc(cx, cy, 10, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#241335';
+    ctx.beginPath(); ctx.arc(cx - 3.5, cy - 2, 1.6, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(cx + 3.5, cy - 2, 1.6, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#241335'; ctx.lineWidth = 1.6; ctx.beginPath();
+    ctx.arc(cx, cy + 2, 4.5, Math.PI * 0.15, Math.PI * 0.85);
+    ctx.stroke();
+  }
+}
+function setMazeStatus(t){ document.getElementById('mazeStatus').textContent = t; }
+function renderMazeMeta(){
+  document.getElementById('mazeStat').textContent = 'Steps: ' + mazeSteps + ' · State: ' + mazeState;
+  var pb = document.getElementById('mazePauseBtn');
+  pb.disabled = (mazeState === 'waiting' || mazeState === 'finished');
+  pb.textContent = mazeState === 'paused' ? 'Play' : 'Pause';
+}
+function stopMazeTimer(){ if (mazeTimer) { clearInterval(mazeTimer); mazeTimer = null; } }
+function startMaze(){
+  maze = genMaze();
+  var start = maze.cells[0];
+  mazeSolver = {cur: start, stack: [start], visited: new Set([0])};
+  mazeSteps = 0; mazeState = 'running';
+  setMazeStatus('Exploring... the runner checks every corridor it has not seen yet (depth-first).');
+  journalAppend('maze', 'Maze run started at the computer desk (15 by 11). The runner explores on its own.');
+  stopMazeTimer();
+  mazeTimer = setInterval(mazeTick, 150);
+  drawMaze(); renderMazeMeta();
+}
+function mazeTick(){
+  if (!mazeSolver || mazeState !== 'running') return;
+  var cur = mazeSolver.cur;
+  if (cur.x === MAZE_COLS - 1 && cur.y === MAZE_ROWS - 1) { finishMaze(); return; }
+  var options = openMazeNeighbors(cur).filter(function(n){ return !mazeSolver.visited.has(n.y * MAZE_COLS + n.x); });
+  if (options.length) {
+    var nxt = options[0];
+    mazeSolver.stack.push(nxt);
+    mazeSolver.visited.add(nxt.y * MAZE_COLS + nxt.x);
+    mazeSolver.cur = nxt;
+    mazeSteps += 1;
+    if (nxt.x === MAZE_COLS - 1 && nxt.y === MAZE_ROWS - 1) { finishMaze(); return; }
+  } else {
+    /* dead end: backtrack along the stack */
+    mazeSolver.stack.pop();
+    if (!mazeSolver.stack.length) { finishMaze(); return; }
+    mazeSolver.cur = mazeSolver.stack[mazeSolver.stack.length - 1];
+    mazeSteps += 1;
+    setMazeStatus('Backtracking... every corridor it has seen is a clue, not a failure.');
+  }
+  drawMaze(); renderMazeMeta();
+}
+function finishMaze(){
+  mazeState = 'finished';
+  stopMazeTimer();
+  setMazeStatus('Solved in ' + mazeSteps + ' steps. The runner basks in the tensor glow.');
+  journalAppend('maze', 'Maze solved at the computer desk in ' + mazeSteps + ' steps (depth-first search, page demo).');
+  roomLog('the maze runner solved a maze at the computer desk in ' + mazeSteps + ' steps (demo)');
+  drawMaze(); renderMazeMeta();
+}
+function toggleMazePause(){
+  if (mazeState === 'running') { mazeState = 'paused'; setMazeStatus('Paused mid-corridor.'); }
+  else if (mazeState === 'paused') { mazeState = 'running'; setMazeStatus('Exploring again...'); }
+  renderMazeMeta();
 }
 
 /* ================= Wiring ================= */
@@ -814,6 +1295,32 @@ function init(){
   document.getElementById('contemplateBtn').addEventListener('click', onContemplate);
   document.getElementById('contemplateDecideBtn').addEventListener('click', onContemplateDecide);
   document.getElementById('engineJournalBtn').addEventListener('click', renderEngineJournal);
+  /* Room, pop-outs, computer desk, maze */
+  buildOutfitRail();
+  wirePop('popStatus', 'statusTab');
+  wirePop('popState', 'stateTab');
+  if (window.matchMedia && matchMedia('(max-width: 899px)').matches) openPop('popStatus', true);
+  document.querySelectorAll('.station').forEach(function(g){
+    var place = g.getAttribute('data-station');
+    g.addEventListener('click', function(){ goToStation(place, false); });
+    g.addEventListener('keydown', function(e){
+      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); goToStation(place, false); }
+    });
+  });
+  ['pointerdown', 'keydown'].forEach(function(ev){
+    document.addEventListener(ev, function(){ lastInteract = Date.now(); }, {passive: true});
+  });
+  document.getElementById('bookForm').addEventListener('submit', function(e){
+    e.preventDefault();
+    searchBooks();
+  });
+  document.getElementById('articleAddBtn').addEventListener('click', handArticle);
+  document.getElementById('mazeNewBtn').addEventListener('click', startMaze);
+  document.getElementById('mazePauseBtn').addEventListener('click', toggleMazePause);
+  renderShelf();
+  renderRoomLog();
+  drawMaze();
+  setInterval(wanderTick, 4000);
   renderChat();
   renderState();
   runProbes();

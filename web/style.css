@@ -175,3 +175,131 @@ input[type=file]{font:inherit;font-size:13px;color:var(--dim);width:100%}
 
 footer{text-align:center;color:var(--dim);font-size:12px;margin-top:22px;line-height:1.6}
 .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+
+/* ================= The Pet's Room (Stardew-style room view) ================= */
+.roomwrap{margin-bottom:16px}
+.roomhead{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin:2px 2px 6px}
+.roomhead h2{margin:0;font-size:22px;font-weight:800}
+.wanderctl{display:flex;align-items:center;gap:7px;font-size:14px;font-weight:700;cursor:pointer;
+  background:var(--surface);border:1px solid var(--border);border-radius:999px;padding:6px 12px}
+.wanderctl input{width:17px;height:17px;accent-color:var(--accent);cursor:pointer}
+.roomhint{margin:0 2px 10px;line-height:1.5}
+.roomhint b{color:var(--text)}
+
+.room{position:relative;border:2px solid var(--border);border-radius:16px;overflow:hidden;
+  background:#2E1B4E;aspect-ratio:4/3;box-shadow:0 10px 30px rgba(0,0,0,.35)}
+.roomscene{position:absolute;inset:0}
+.roomsvg{position:absolute;inset:0;width:100%;height:100%;display:block}
+.station{cursor:pointer;outline:none}
+.station .station-glow{fill:#FFD93C;opacity:0;transition:opacity .18s ease}
+.station:hover .station-glow,.station:focus .station-glow,.station:focus-visible .station-glow{opacity:.22}
+.stationlabel{fill:#D9BFFF;font-size:12.5px;font-weight:700;text-anchor:middle;
+  font-family:"Nunito","Segoe UI",system-ui,sans-serif;paint-order:stroke;stroke:rgba(20,10,36,.65);stroke-width:3}
+
+.petinroom{position:absolute;left:50%;top:66%;width:19%;z-index:3;cursor:pointer;
+  transform:translate(-50%,-88%);transition:left 3.2s ease-in-out,top 3.2s ease-in-out}
+.petinroom .stage{background:transparent;padding:0;border-radius:0}
+.petinroom .stage svg{width:100%;max-width:none}
+
+/* Edge pop-outs: Status (left) and State (right). The zone itself lets
+   room clicks pass through; only the tab and the panel take events. */
+.popzone{position:absolute;top:0;bottom:0;width:min(352px,90%);z-index:6;pointer-events:none}
+.popzone.left{left:0}
+.popzone.right{right:0}
+.poptab{pointer-events:auto;position:absolute;top:50%;transform:translateY(-50%);
+  writing-mode:vertical-rl;background:var(--surface-alt);color:var(--text);
+  border:1.5px solid var(--border);font:inherit;font-weight:800;font-size:13px;
+  letter-spacing:.14em;text-transform:uppercase;padding:16px 7px;cursor:pointer;z-index:7}
+.popzone.left .poptab{left:0;border-left:none;border-radius:0 12px 12px 0}
+.popzone.right .poptab{right:0;border-right:none;border-radius:12px 0 0 12px}
+.poptab:hover{border-color:var(--accent);color:var(--accent-light)}
+.popout{pointer-events:auto;position:absolute;top:10px;bottom:10px;width:min(330px,calc(100% - 34px));
+  background:var(--surface);border:1.5px solid var(--border);border-radius:16px;
+  padding:14px 16px;overflow-y:auto;box-shadow:0 14px 34px rgba(0,0,0,.5);
+  transition:transform .28s ease,opacity .28s ease;opacity:0;visibility:hidden}
+.popzone.left .popout{left:10px;transform:translateX(-108%)}
+.popzone.right .popout{right:10px;transform:translateX(108%)}
+.popzone:hover .popout,.popzone:focus-within .popout,.popzone.open .popout{
+  transform:none;opacity:1;visibility:visible}
+.popout h2{margin:0 0 10px;font-size:20px;font-weight:800}
+.popout h3{margin:16px 0 8px;font-size:16px;font-weight:800}
+.popout .emolist{max-height:300px}
+
+/* Room log: what the pet has been up to */
+.roomlogwrap{margin-top:10px;background:var(--surface);border:1px solid var(--border);
+  border-radius:12px;padding:10px 14px}
+.roomlogtitle{font-weight:800;font-size:14px}
+.roomlog{list-style:none;margin:8px 0 0;padding:0;font-size:13.5px;line-height:1.5}
+.roomlog li{padding:3px 0;border-bottom:1px solid rgba(91,63,160,.25);color:var(--text)}
+.roomlog li:last-child{border-bottom:none}
+.roomlog .rtime{color:var(--dim);font-variant-numeric:tabular-nums;margin-right:8px;font-size:12px}
+.roomlog .rempty{color:var(--dim)}
+
+/* Closet outfit rail (demo) */
+.outfitrail{display:flex;flex-direction:column;gap:8px;margin-top:8px}
+.outfit{display:flex;align-items:center;gap:10px;text-align:left;width:100%;
+  background:var(--surface-alt);color:var(--text);border:1px solid var(--border);
+  border-radius:12px;padding:8px 11px;font:inherit;font-size:13.5px;font-weight:700;cursor:pointer}
+.outfit:hover{border-color:var(--accent)}
+.outfit[aria-pressed="true"]{border-color:var(--warm);background:#2A1A4A}
+.outfit .odot{flex:none;width:22px;height:22px;border-radius:50%;border:2px solid rgba(255,244,224,.5)}
+.outfit .onote{color:var(--dim);font-weight:600;font-size:12px}
+
+/* ================= Computer Desk ================= */
+.bookform{display:flex;gap:8px;margin-top:6px}
+.bookform input{flex:1}
+.bookresults{display:grid;grid-template-columns:1fr;gap:10px;margin-top:10px}
+@media(min-width:768px){.bookresults{grid-template-columns:1fr 1fr}}
+.bookcard{display:flex;gap:11px;background:var(--surface-alt);border:1px solid var(--border);
+  border-radius:12px;padding:10px 12px}
+.bookcard img{flex:none;width:52px;height:76px;object-fit:cover;border-radius:5px;background:#170B2C}
+.bookcard .bnoimg{flex:none;width:52px;height:76px;border-radius:5px;background:#170B2C;
+  display:flex;align-items:center;justify-content:center;color:var(--dim);font-size:11px;text-align:center;padding:4px}
+.bookcard .btitle{font-weight:800;font-size:14.5px;line-height:1.3}
+.bookcard .bauth{color:var(--dim);font-size:12.5px;margin-top:1px}
+.bookcard .bdesc{color:var(--dim);font-size:12.5px;line-height:1.45;margin-top:4px}
+.bookcard .btn{margin-top:8px;padding:6px 13px;font-size:13px}
+textarea{
+  background:var(--surface-alt);color:var(--text);border:1px solid var(--border);
+  border-radius:10px;padding:9px 11px;font:inherit;font-size:14px;width:100%;resize:vertical;
+}
+.shelfitem{display:flex;gap:10px;align-items:flex-start;background:var(--surface-alt);
+  border:1px solid var(--border);border-radius:12px;padding:10px 12px;margin-top:8px}
+.shelfitem .stitle3{font-weight:800;font-size:14.5px;line-height:1.3}
+.shelfitem .smeta{color:var(--dim);font-size:12.5px;margin-top:1px;line-height:1.45}
+.shelfitem .sbtns{margin-left:auto;flex:none;display:flex;flex-direction:column;gap:6px}
+.shelfitem .btn{padding:6px 12px;font-size:12.5px;white-space:nowrap}
+.shelfempty{color:var(--dim);font-size:13.5px;margin-top:8px}
+
+/* Maze (adapted from the prototype's Maze Runner) */
+.mazestage{background:#0D0620;border:1px solid var(--border);border-radius:12px;padding:10px;
+  display:flex;align-items:center;justify-content:center}
+.mazestage canvas{max-width:100%;height:auto;display:block}
+.mazectl{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px}
+.mazestat{font-size:13px;color:var(--dim)}
+.mazestatus{font-size:13px;margin-top:8px;min-height:18px;color:var(--text)}
+
+.emumount{border:1.5px dashed var(--warm);border-radius:12px;padding:12px 14px;margin-top:8px;
+  background:rgba(255,154,60,.05)}
+.emumount p{margin:0;color:var(--dim);font-size:13.5px;line-height:1.55}
+.emumount b{color:var(--text)}
+
+/* Narrow screens (phones, the RG556 in portrait): the pop-outs become
+   stacked toggle sections under the room; nothing needs hover. */
+@media(max-width:899px){
+  .room{aspect-ratio:auto}
+  .roomscene{position:relative;height:300px}
+  .petinroom{width:24%}
+  .popzone{position:static;width:auto;pointer-events:auto;margin-top:10px}
+  .popzone .poptab{position:static;transform:none;writing-mode:horizontal-tb;width:100%;
+    border:1.5px solid var(--border);border-radius:12px;padding:11px 14px;text-align:left}
+  .popzone .popout{position:static;width:auto;transform:none;opacity:1;visibility:visible;
+    display:none;margin-top:8px;box-shadow:none;max-height:none}
+  .popzone.open .popout{display:block}
+  .popzone:hover .popout{transform:none}
+  .popzone:not(.open) .popout{display:none}
+}
+@media (prefers-reduced-motion: reduce){
+  .petinroom{transition:none}
+  .popout{transition:none}
+}
