@@ -50,7 +50,7 @@ compile shim/tpw_rt.c
 compile_libm shim/tpw_libm.c
 
 # vendored sources (byte-identical copies; see PORT-INVENTORY.md)
-for f in sha256 common chain pillars metacognate nq2_stream pet_seat pet_session pet_engine_setup interleave_text reflect; do
+for f in sha256 common chain pillars metacognate nq2_stream pet_seat pet_session pet_engine_setup interleave_text reflect dream; do
     compile "src/pchie/$f.c"
 done
 
@@ -67,6 +67,10 @@ tpw_pet_avatar_propose_default tpw_pet_avatar_decide tpw_pet_avatar_decide_defau
 tpw_pet_mirror tpw_pet_mirror_form tpw_pet_mirror_parts tpw_pet_mirror_garments tpw_pet_mirror_digest
 tpw_pet_meditate tpw_pet_meditate_journal_length tpw_pet_meditate_journal_window tpw_pet_meditate_emotion
 tpw_pet_contemplate tpw_pet_contemplate_decide
+tpw_pet_rest tpw_pet_sleep tpw_pet_sleep_id tpw_pet_dream tpw_pet_dream_state tpw_pet_dream_set_model
+tpw_pet_dream_id tpw_pet_dream_sleep_id tpw_pet_dream_fragments tpw_pet_dream_fragment
+tpw_pet_dream_eligible tpw_pet_dream_termination tpw_pet_dream_generated
+tpw_pet_wake tpw_pet_wake_dreamt tpw_pet_wake_ponder_owed tpw_pet_wake_dream_id tpw_pet_wake_sleep_id
 tpw_test_make_udec_pack tpw_test_make_uniform_pack tpw_selftest
 exp log sin cos tanh pow atan2 sqrt floor"
 EXARGS=""

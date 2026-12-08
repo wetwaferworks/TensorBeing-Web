@@ -26,22 +26,29 @@ A verified partial port, working end to end for everything it claims:
   (see PORT-INVENTORY.md's pet-layer table). Mirror fails closed until a
   self-image is decided; meditate seals exactly one act event per call;
   contemplate lands a PROPOSED pillar entry and its decide bypass refuses.
+- The rest & dream functions (2026-12-08): rest, sleep, dream and wake
+  from the native dream module (Gizmo Addendum v0.3 + JD's wake-ponder
+  amendment; native work @ ecab57e), vendored byte-identical and exposed
+  over the same session. The state machine fails closed at the boundary;
+  a dream seals exactly one metadata record (event 29) over a snapshot
+  built from the session's captured record log; waking from a dreamt
+  sleep seals the event-31 wake-ponder citation, reported as owed.
 - The transformer forward is NOT ported; `interpret` refuses honestly. The
   metacognate composer is a labelled placeholder.
 
 Smoke result: **self-test ALL PASS, 0 failures** under node. The count,
-stated plainly: the battery holds 83 `check()` calls in `src/tpw_api.c`;
-77 of them print individual PASS lines in the smoke output, and the
+stated plainly: the battery holds 106 `check()` calls in `src/tpw_api.c`;
+100 of them print individual PASS lines in the smoke output, and the
 other 6 are the libm spot checks, which count into the
 module's failure counter like every other check (any failure among them
 breaks the ALL PASS verdict) but whose lines do not appear in the
 harness output. Libm worst deviation vs host `Math.*` ~1.8e-15 over
 samples, journal export visible to the host (4,430 bytes). Module:
-`build/engine.wasm`, 178,553 bytes, 56 exports, only 2 undefined symbols
+`build/engine.wasm`, 198,170 bytes, 74 exports, only 2 undefined symbols
 (the two intended host imports). Count note: the original report's "32/32"
 understated the original battery, which counts 35 assertions; the flag-32
-battery adds 23, for 58 check() calls, and the Stage C reflective battery
-adds 25, for 83. The module's own failure counter
+battery adds 23, for 58 check() calls, the Stage C reflective battery
+adds 25, for 83, and the rest & dream battery adds 23, for 106. The module's own failure counter
 is the verdict either way: 0.
 
 ## Exact build commands
@@ -81,7 +88,10 @@ wasm-ld --no-entry --export-memory --allow-undefined -z stack-size=1048576 \
   `interleave_text.c`, plus all 73 `pchie_c` headers. Stage C adds PCHIE
   `reflect.c` + `reflect.h` (Stage A @ 9dba1de), also byte-identical; its
   dependencies were already vendored, and Stage A changed no other
-  vendored file.
+  vendored file. The rest & dream port adds PCHIE `dream.c` + `dream.h`
+  (@ ecab57e), also byte-identical, and one more header (74 in all); its
+  dependencies (`chain`, `common`, `sha256`) were already vendored, and
+  the native work changed no other vendored file.
 - Vendored with ONE marked divergence: PCHIE `nq2_stream.c`, the flag-32
   extension (three sites marked `[TPW-DIVERGENCE]`, note at the top of the
   file; the change is enclosed as `nq2-stream-flag32.diff` and verified to
@@ -91,7 +101,7 @@ wasm-ld --no-entry --export-memory --allow-undefined -z stack-size=1048576 \
   into `src/ntse/udec_dtc_lane.h` (single-threaded; the harness's own
   summation order).
 - The port's own: `src/tpw_adapter.c` (in-process engine adapter),
-  `src/tpw_api.c` (56 exports, synthetic-pack writers, the self-test).
+  `src/tpw_api.c` (74 exports, synthetic-pack writers, the self-test).
 
 ## What is shimmed
 
@@ -141,7 +151,16 @@ journal verifies after the seal, and no pillar file moves; a contemplate
 seals exactly two records (its event-24 act plus the proposal path's own
 propose record), the change sits PROPOSED in the preferences pillar, the
 contemplate-decide bypass refuses and leaves it PROPOSED, an empty
-reasoning is refused, and the journal verifies at the end. Full output is
+reasoning is refused, and the journal verifies at the end. Then the rest
+& dream battery (23 checks, fifth session): dream and wake refuse from
+AWAKE; rest seals event 27 and enters RESTING, a repeated rest refuses,
+an unbounded sleep refuses; sleep seals event 28 (id 1); a mode-2 dream
+seals exactly one event-29 record (4 distinct in-range fragments, 0
+generated tokens), a second dream in the same sleep refuses and seals
+nothing; the wake reports the ponder debt as owed and the journal's last
+two records are WAKE (30) then PONDER OWED (31); a dreamless sleep's
+wake seals 30 only; DREAM-00 refuses; a DREAM-01 dream's fragments are
+chronological; the journal verifies at the end. Full output is
 reproducible with the commands above.
 
 ## Repo hygiene
