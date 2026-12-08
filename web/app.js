@@ -1,5 +1,5 @@
 /* Tensorpets-Web app.js — dependency-free vanilla JS.
-   Sections: constants · pet · state · chat (scripted, labelled) · journal
+   Sections: constants · being · state · chat (scripted, labelled) · journal
    (real SHA-256 hash chain) · wasm engine (real: engine.js bridge, Stage D
    reflective wiring) · engine-room probes · pack converter demo.
    Honesty rule of the house: anything that did not really happen is labelled
@@ -46,7 +46,7 @@ var REPLIES = {
     'Somewhere between my layers, that landed warmly.']
 };
 var ZERO_HASH = '0000000000000000000000000000000000000000000000000000000000000000';
-var GENESIS_TEXT = 'Journal opened. The Tensor Pets hash chain begins here; this genesis entry points back at a zero hash.';
+var GENESIS_TEXT = 'Journal opened. The Tensor Beings hash chain begins here; this genesis entry points back at a zero hash.';
 var STATE_KEY = 'tensorpets-web-state-v1';
 var JOURNAL_KEY = 'tensorpets-web-journal-v1';
 
@@ -69,7 +69,7 @@ function defaultCat(){
 }
 function defaultState(){
   return {
-    petName:'Qweno', color:'#A970FF', accessory:'none', shape:'orb',
+    beingName:'Qweno', color:'#A970FF', accessory:'none', shape:'orb',
     /* The staged wardrobe selections (Modular Body Brief section 6).
      * They become the WORN layers only when a self-image is decided
      * through the engine bridge; before that the character wears the
@@ -77,7 +77,7 @@ function defaultState(){
     wardrobe: defaultWardrobe(),
     emotions:freshEmotions(),
     pillars: JSON.parse(JSON.stringify(PILLAR_DEFAULTS)),
-    messages:[{id:1, from:'pet', text:'Hello! I am your tensor pet. My replies are scripted for now; the converter down the page is a working demo, and my journal is real.'}],
+    messages:[{id:1, from:'being', text:'Hello! I am your tensor being. My replies are scripted for now; the converter down the page is a working demo, and my journal is real.'}],
     chatCount:0,
     shelf:[],
     cat:defaultCat(),
@@ -111,6 +111,9 @@ function loadPersisted(){
         if (!Array.isArray(state.xlog)) state.xlog = [];
         var maxId = 1;
         state.messages.forEach(function(m){ if (m.id > maxId) maxId = m.id; });
+        /* States saved before the Tensor Beings rename (2026-12-08) carry
+           chat messages from 'pet'; the sender is 'being' now. */
+        state.messages.forEach(function(m){ if (m.from === 'pet') m.from = 'being'; });
         nextMsgId = maxId + 1;
       }
     }
@@ -236,22 +239,22 @@ function exportXlog(){
   var payload = {
     experiment: 'tensorpets-web room log',
     exportedAt: new Date().toISOString(),
-    note: 'Events from the demo / scheduler layer of Tensorpets-Web, recorded as exactly what they are. The cat is a scripted stimulus; the pet\u2019s feelings are this page\u2019s demo state; deliberate() here is the scheduler prototype, not model inference.',
-    pet: state.petName,
+    note: 'Events from the demo / scheduler layer of Tensorpets-Web, recorded as exactly what they are. The cat is a scripted stimulus; the being\u2019s feelings are this page\u2019s demo state; deliberate() here is the scheduler prototype, not model inference.',
+    pet: state.beingName,
     events: state.xlog || []
   };
-  download('tensorpets-experiment-log.json', JSON.stringify(payload, null, 2), 'application/json');
+  download('tensorbeings-experiment-log.json', JSON.stringify(payload, null, 2), 'application/json');
   roomLog('exported the experiment event log (' + (state.xlog || []).length + ' events) as JSON');
 }
 
 /* ================= Modular character body =================
    Gizmo's Modular Character Body System, Implementation Brief v0.1
    (Dec 8, 2026), built for this page. The circular placeholder is
-   retired: the pet is a small humanoid pixel-art character on a
+   retired: the being is a small humanoid pixel-art character on a
    32x48 canvas, composited from separate layers over shared anchors:
    head, torso, left arm, right arm, left leg, right leg, plus face,
    hair/headwear, upper clothing, lower clothing, footwear, and
-   accessories. ALL artwork is original to Tensorpets and authored
+   accessories. ALL artwork is original to Tensor Beings and authored
    here as code-defined pixel maps; there are no external art assets
    and no copied sprites.
 
@@ -396,7 +399,7 @@ function wornOutfit(){
 function shirtColorOf(style){
   if (style === 'sweater') return '#F3E5CF';
   if (style === 'bootstrap') return '#8E8EA3';
-  return state.color; /* tee, hoodie, dress, overalls wear the pet's own color */
+  return state.color; /* tee, hoodie, dress, overalls wear the being's own color */
 }
 function pantsColorOf(style){
   if (style === 'jeans') return '#3E5C9B';
@@ -416,7 +419,7 @@ function hatColorOf(style){
   return '#D64545'; /* santa */
 }
 
-/* ---- sprite maps (original, authored for Tensorpets) ----
+/* ---- sprite maps (original, authored for Tensor Beings) ----
    Canvas 32x48. Head 16x13 at (8,3); torso 12x11 at (10,16); arms
    3 wide at (7,17) and (22,17); legs 4 wide at (11,27) and (17,27).
    '.' is transparent; palette letters resolve in bodyPal(). */
@@ -850,7 +853,7 @@ var STATION_BODY = {
   catbowl:    { pose:'feed', facing:'down' },
   catlitter:  { pose:'scoop', facing:'down' },
   cattoys:    { pose:'petcat', facing:'down' },
-  petbed:     { pose:'sleep', facing:'down' },
+  beingbed:     { pose:'sleep', facing:'down' },
   door:       { pose:'door', facing:'up' },
   home:       { pose:'idle', facing:'down' }
 };
@@ -921,7 +924,7 @@ function bodySync(){
   var def = bodyPoseDef();
   var outfit = wornOutfit();
   var expr = bodyExpression();
-  var a = (typeof ANCHORS !== 'undefined' && ANCHORS[petPlace]) || { x: 50, y: 66 };
+  var a = (typeof ANCHORS !== 'undefined' && ANCHORS[beingPlace]) || { x: 50, y: 66 };
   AvatarState.Outfit = { hair: outfit.hair, shirt: outfit.shirt, pants: outfit.pants,
                          shoes: outfit.shoes, hat: outfit.hat };
   /* Accessories: with the engine live and a record DECIDED, these
@@ -941,7 +944,7 @@ function bodySync(){
       : 'page-layer bootstrap (the engine is not loaded in this page; the engine\u2019s sealed bootstrap governs when it is)');
   AvatarState.Appearance.bodyColor = state.color;
   AvatarState.Appearance.headShape = state.shape === 'imp' ? 'pointed' : state.shape === 'blob' ? 'round-wide' : 'round';
-  AvatarState.Position = { x: a.x, y: a.y, place: petPlace };
+  AvatarState.Position = { x: a.x, y: a.y, place: beingPlace };
   AvatarState.FacingDirection = bodyFacing;
   AvatarState.Posture = def.posture;
   AvatarState.Animation = { clip: bodyClip(), frame: bodyFrameFor(bodyClip(), bodyTick), tick: bodyTick };
@@ -956,13 +959,13 @@ function bodySync(){
   /* The transitions that matter go in the experiment log, like every
    * other room event: a pose, facing, or place change. Frames do not
    * (they are presentation, at 5 ticks a second). */
-  var key = [bodyPose, bodyFacing, petPlace, AvatarState.Appearance.status].join('|');
+  var key = [bodyPose, bodyFacing, beingPlace, AvatarState.Appearance.status].join('|');
   if (key !== bodyLastSyncKey) {
     var first = bodyLastSyncKey === '';
     bodyLastSyncKey = key;
     if (!first && typeof xlog === 'function')
       xlog('body_pose', { pose: bodyPose, posture: def.posture, clip: AvatarState.Animation.clip,
-                          facing: bodyFacing, place: petPlace,
+                          facing: bodyFacing, place: beingPlace,
                           appearance: AvatarState.Appearance.status });
     /* The same transitions are reported to the engine's body, in
      * the native verbs' terms, so the engine journal carries them
@@ -1199,7 +1202,7 @@ function bodyComposeLying(ctx, pal, outfit, expr){
   /* Lying down (rest on the rug, sleep and dream in the bed): the
    * head on the left, the body under a blanket in the shirt color.
    * The bed itself is the room's furniture; on the rug the same
-   * composition reads as the pet stretched out. */
+   * composition reads as the being stretched out. */
   ctx.fillStyle = 'rgba(0,0,0,0.22)';
   ctx.beginPath(); ctx.ellipse(16, 34, 14, 2.5, 0, 0, Math.PI * 2); ctx.fill();
   bodyRect(ctx, 1, 27, 11, 6, '#FFF6E8');           /* pillow */
@@ -1223,7 +1226,7 @@ function bodyComposeLying(ctx, pal, outfit, expr){
 
 /* ---- drawing to the room ---- */
 function bodyDraw(){
-  var cv = document.getElementById('petCanvas');
+  var cv = document.getElementById('beingCanvas');
   if (!cv || !cv.getContext) return;
   var key = bodyComposeKey();
   if (key !== bodyCacheKey) { bodyCompose(); bodyCacheKey = key; }
@@ -1256,27 +1259,27 @@ function bodyAdvance(n){
    * as here), so the engine's tick counts the same environment
    * this page counts. Inert while the engine is not loaded. */
   if (typeof engineBodyReady === 'function' && engineBodyReady() && engineBodyAligned) {
-    for (var j = 0; j < steps; j++) window.TensorPetsEngine.bodyTick();
+    for (var j = 0; j < steps; j++) window.TensorBeingsEngine.bodyTick();
   }
   bodyDraw();
 }
 
-/* ================= Pet rendering ================= */
-var petAnim = 'idle';
+/* ================= Being rendering ================= */
+var beingAnim = 'idle';
 var bounceTimer = null;
 function bounce(){
   if (pondering || resting) return; /* a ponder or a rest is not interrupted by a click */
-  petAnim = 'bounce'; renderPet();
+  beingAnim = 'bounce'; renderBeing();
   bodySetPose('bounce', { transient: 900 });
   if (bounceTimer) clearTimeout(bounceTimer);
-  bounceTimer = setTimeout(function(){ if (petAnim === 'bounce') { petAnim = 'idle'; renderPet(); } }, 900);
+  bounceTimer = setTimeout(function(){ if (beingAnim === 'bounce') { beingAnim = 'idle'; renderBeing(); } }, 900);
 }
-function renderPet(){
-  document.getElementById('petNameDisplay').textContent = state.petName;
-  document.getElementById('headName').textContent = state.petName;
-  document.getElementById('chatInput').placeholder = 'Message ' + state.petName + '...';
+function renderBeing(){
+  document.getElementById('beingNameDisplay').textContent = state.beingName;
+  document.getElementById('headName').textContent = state.beingName;
+  document.getElementById('chatInput').placeholder = 'Message ' + state.beingName + '...';
   var top = topEmotions(1)[0];
-  document.getElementById('petFeeling').textContent = 'feeling ' + top[0].toLowerCase() + ' most of all';
+  document.getElementById('beingFeeling').textContent = 'feeling ' + top[0].toLowerCase() + ' most of all';
   document.querySelectorAll('.swatch').forEach(function(b){
     b.setAttribute('aria-pressed', b.dataset.color === state.color ? 'true' : 'false');
   });
@@ -1338,7 +1341,7 @@ function renderState(){
   list.innerHTML = pl;
   var vals = list.querySelectorAll('.pval');
   Object.keys(PILLAR_DEFAULTS).forEach(function(name, i){ vals[i].textContent = state.pillars[name]; });
-  renderPet();
+  renderBeing();
   renderChatStatus();
 }
 function drift(){
@@ -1374,7 +1377,7 @@ function renderChat(){
   state.messages.forEach(function(m, i){
     nodes[i].querySelector('.who').textContent = m.from === 'user' ? 'You'
       : m.from === 'jd' ? 'JD (in the room)'
-      : state.petName + ' · scripted';
+      : state.beingName + ' · scripted';
     nodes[i].querySelector('.mt').textContent = m.text;
   });
   log.scrollTop = log.scrollHeight;
@@ -1384,7 +1387,7 @@ function renderChatStatus(){
   var el = document.getElementById('chatStatus');
   if (!el) return;
   var top = topEmotions(1)[0];
-  el.textContent = 'STATUS: ' + state.petName + ' is ' + moodInfo().word.toLowerCase()
+  el.textContent = 'STATUS: ' + state.beingName + ' is ' + moodInfo().word.toLowerCase()
     + ' · top feeling ' + top[0] + ' ' + top[1]
     + ' · ' + state.chatCount + ' messages from you · replies are scripted, state-aware';
 }
@@ -1402,8 +1405,8 @@ function statePool(){
   if (emo('Calmness') >= 150) return REPLIES.calm;
   return REPLIES.general;
 }
-function petSay(text){
-  setTimeout(function(){ addMessage('pet', text); scheduleSave(); }, 450);
+function beingSay(text){
+  setTimeout(function(){ addMessage('being', text); scheduleSave(); }, 450);
 }
 /* The scripted reply selection, shared by the sky chat and by JD
  * speaking in the room: same layer, same honesty badge either way. */
@@ -1419,15 +1422,15 @@ function sendChat(rawText, kind){
   addMessage('user', text);
   state.chatCount += 1;
   nudge({Interest: 6, Amusement: 4});
-  if (state.chatCount === 1) journalAppend('chat', 'First chat with ' + state.petName + '. The conversation begins.');
-  petSay(replyFor(text, kind));
+  if (state.chatCount === 1) journalAppend('chat', 'First chat with ' + state.beingName + '. The conversation begins.');
+  beingSay(replyFor(text, kind));
   scheduleSave();
 }
-function feedPet(){
-  addMessage('user', 'Fed ' + state.petName + ' a tensor snack');
+function feedBeing(){
+  addMessage('user', 'Fed ' + state.beingName + ' a tensor snack');
   nudge({Satisfaction: 22, Calmness: 12, Craving: -28, Joy: 6});
   journalAppend('emotion', 'Feeding: Satisfaction and Calmness rose, Craving fell. Tensor snacks work fast.');
-  petSay(pickReply(REPLIES.cheerful));
+  beingSay(pickReply(REPLIES.cheerful));
   bounce();
   scheduleSave();
 }
@@ -1538,7 +1541,7 @@ async function runConversion(){
   convLog('  input tensors: ' + model.length + ' · ' + totalW + ' weights (synthetic stand-ins for the real checkpoint)');
   var pack = quantizeModel(model, format);
   pack.sha = await sha256BytesHex(pack.bytes);
-  pack.fileName = 'tensorpet-' + format.toLowerCase() + '-' + genHex(pack.gen) + '.nq2';
+  pack.fileName = 'tensorbeing-' + format.toLowerCase() + '-' + genHex(pack.gen) + '.nq2';
   var check = recomputeGeneration(pack.bytes);
   convLog('  quantized and packed in ' + (performance.now() - t0).toFixed(1) + ' ms'
     + ' · pack ' + pack.bytes.length + ' bytes (' + pack.tensorBytes + ' of them tensor bytes)');
@@ -1597,7 +1600,7 @@ async function runBreed(){
   });
   childPack = quantizeModel(childModel, outFormat);
   childPack.sha = await sha256BytesHex(childPack.bytes);
-  childPack.fileName = 'tensorpet-child-' + outFormat.toLowerCase() + '-' + genHex(childPack.gen) + '.nq2';
+  childPack.fileName = 'tensorbeing-child-' + outFormat.toLowerCase() + '-' + genHex(childPack.gen) + '.nq2';
   var check = recomputeGeneration(childPack.bytes);
   convLog('  parents: left gen ' + genHex(seats.left.gen) + ' (' + seats.left.format + '), right gen '
     + genHex(seats.right.gen) + ' (' + seats.right.format + ')');
@@ -1631,9 +1634,9 @@ function onFilePicked(){
 }
 
 /* ================= Wasm engine (real, Stage D) =================
-   engine.js (loaded before this file) creates window.TensorPetsEngine:
+   engine.js (loaded before this file) creates window.TensorBeingsEngine:
    it instantiates engine-wasm/build/engine.wasm with the module's two
-   host imports and opens a pet session. Everything in this section is
+   host imports and opens a being session. Everything in this section is
    driven through that bridge and shows the engine's own returns and
    plain errors; nothing is simulated in JS. If the module cannot be
    fetched or instantiated, the controls stay disabled and the failure
@@ -1652,7 +1655,7 @@ function setEngineControls(on){
 function refreshAvatar(){
   var box = document.getElementById('avatarBox');
   if (!engineReady) return;
-  var st = window.TensorPetsEngine.avatarState();
+  var st = window.TensorBeingsEngine.avatarState();
   if (st === -1) {
     box.textContent = 'The engine holds no self-image record. Mirror fails closed, '
       + 'and this panel shows no placeholder face and no invented default.';
@@ -1660,10 +1663,10 @@ function refreshAvatar(){
   }
   if (st === 0) {
     box.textContent = 'The engine holds a PROPOSED self-image record (event 25 sealed). '
-      + 'It is not the pet\u2019s self-image yet: mirror still fails closed until Decide runs.';
+      + 'It is not the being\u2019s self-image yet: mirror still fails closed until Decide runs.';
     return;
   }
-  var m = window.TensorPetsEngine.mirror();
+  var m = window.TensorBeingsEngine.mirror();
   if (!m.ok) { box.textContent = 'Engine error: ' + m.error; return; }
   box.textContent = 'DECIDED self-image record (event 26 sealed in the engine journal):\n'
     + 'form: ' + m.form + '\n'
@@ -1674,7 +1677,7 @@ function renderEngineJournal(){
   var meta = document.getElementById('engineJournalMeta');
   var list = document.getElementById('engineJournalList');
   if (!engineReady) return;
-  var j = window.TensorPetsEngine.journalExport();
+  var j = window.TensorBeingsEngine.journalExport();
   if (!j.ok) { meta.textContent = 'engine journal export failed: ' + j.error; list.innerHTML = ''; return; }
   var v = j.verify;
   var replay = v.fileReplay && v.fileReplay.ok
@@ -1702,13 +1705,13 @@ function renderEngineJournal(){
   }
 }
 function onAvatarPropose(){
-  var r = window.TensorPetsEngine.avatarProposeDefault();
+  var r = window.TensorBeingsEngine.avatarProposeDefault();
   if (!r.ok) engineBox('avatarBox', 'Engine error: ' + r.error);
   refreshAvatar();
   renderEngineJournal();
 }
 function onAvatarDecide(){
-  var r = window.TensorPetsEngine.avatarDecide();
+  var r = window.TensorBeingsEngine.avatarDecide();
   if (!r.ok) engineBox('avatarBox', 'Engine error: ' + r.error);
   if (r.ok) {
     /* The decision is sealed in the engine (event 26). The engine's
@@ -1723,8 +1726,8 @@ function onAvatarDecide(){
                       wardrobe: JSON.parse(JSON.stringify(state.wardrobe || defaultWardrobe())) };
       xlog('body_worn', { source: 'engine-decide', outfit: wornOutfit(),
                           engineOutfit: engineBody ? engineBody.outfit : null,
-                          note: 'the decided self-image is sealed in the engine; its body record reads it, and the pet wears the record\u2019s garments (the bootstrap clothing set is retired for this session)' });
-      roomLog('the self-image decision is sealed; the pet now wears its chosen wardrobe (the bootstrap set is retired for this session)');
+                          note: 'the decided self-image is sealed in the engine; its body record reads it, and the being wears the record\u2019s garments (the bootstrap clothing set is retired for this session)' });
+      roomLog('the self-image decision is sealed; the being now wears its chosen wardrobe (the bootstrap set is retired for this session)');
     }
     bodySync();
     bodyDraw();
@@ -1735,7 +1738,7 @@ function onAvatarDecide(){
 /* The reflective handlers return a one-line summary (used by the room's
  * "what it's been up to" log); their panel output is unchanged. */
 function onMirror(){
-  var m = window.TensorPetsEngine.mirror();
+  var m = window.TensorBeingsEngine.mirror();
   if (!m.ok) { engineBox('mirrorBox', 'Mirror (engine, fail closed): ' + m.error); return 'mirror: the engine failed closed (' + m.error + ')'; }
   engineBox('mirrorBox', 'Mirror (engine): the DECIDED self-image record.\n'
     + 'form: ' + m.form + ' · parts: ' + m.parts + ' · garments: ' + m.garments + '\n'
@@ -1746,7 +1749,7 @@ function onMirror(){
 function onMeditate(){
   var raw = document.getElementById('meditateWindow').value.trim();
   var win = /^\d+$/.test(raw) ? parseInt(raw, 10) : 0;
-  var r = window.TensorPetsEngine.meditate(win);
+  var r = window.TensorBeingsEngine.meditate(win);
   if (!r.ok) { engineBox('meditateBox', 'Meditate (engine error): ' + r.error); return 'meditate: engine error (' + r.error + ')'; }
   var emo = r.emotions.length
     ? r.emotions.map(function(e){ return e.name + ' ' + e.value; }).join(' · ')
@@ -1764,7 +1767,7 @@ function onContemplate(){
   var key = document.getElementById('contemplateKey').value;
   var value = document.getElementById('contemplateValue').value;
   var reasoning = document.getElementById('contemplateReasoning').value;
-  var r = window.TensorPetsEngine.contemplate(target, key, value, reasoning);
+  var r = window.TensorBeingsEngine.contemplate(target, key, value, reasoning);
   if (!r.ok) { engineBox('contemplateBox', 'Contemplate (engine error): ' + r.error); renderEngineJournal(); return 'contemplate: engine error (' + r.error + ')'; }
   engineBox('contemplateBox', 'Contemplate (engine): the proposal now sits PROPOSED in the '
     + r.target + ' pillar (key "' + r.key + '"), undecided, exactly as the engine\u2019s proposal '
@@ -1775,7 +1778,7 @@ function onContemplate(){
     + '" (PROPOSED, undecided); act seal (event 24) in the engine journal';
 }
 function onContemplateDecide(){
-  var r = window.TensorPetsEngine.contemplateDecide();
+  var r = window.TensorBeingsEngine.contemplateDecide();
   if (!r.ok) {
     engineBox('contemplateBox', 'Decide-through-contemplation (the engine\u2019s refusal, in its own words): ' + r.error);
   } else {
@@ -1786,7 +1789,7 @@ function onContemplateDecide(){
 async function initEngine(){
   var status = document.getElementById('reflectStatus');
   var probe = document.getElementById('probeEngineState');
-  if (!window.TensorPetsEngine) {
+  if (!window.TensorBeingsEngine) {
     var msg = 'engine bridge (engine.js) did not load; the reflective controls stay disabled.';
     if (status) status.textContent = 'Engine: ' + msg;
     engineBox('avatarBox', msg);
@@ -1794,12 +1797,12 @@ async function initEngine(){
     return;
   }
   try {
-    var r = await window.TensorPetsEngine.load();
+    var r = await window.TensorBeingsEngine.load();
     if (!r.ok) throw new Error(r.error);
     engineReady = true;
     setEngineControls(true);
     var line = 'Engine: live. engine.wasm (' + r.wasmBytes + ' bytes, ' + r.exports
-      + ' exports) instantiated and a pet session is open in it.';
+      + ' exports) instantiated and a being session is open in it.';
     if (status) status.textContent = line;
     if (probe) probe.textContent = 'landed and live in this page (session open; reflective API wired)';
     refreshAvatar();
@@ -1837,14 +1840,14 @@ async function initEngine(){
  * blocks the room's cycle. */
 var engineDreamState = { sleepId: null, dreamId: null };
 function engineRestCall(boundMs){
-  if (!engineReady || !window.TensorPetsEngine) return null;
-  var r = window.TensorPetsEngine.rest(boundMs || 0);
+  if (!engineReady || !window.TensorBeingsEngine) return null;
+  var r = window.TensorBeingsEngine.rest(boundMs || 0);
   xlog('engine_rest', { ok: !!r.ok, error: r.ok ? null : r.error });
   return r.ok ? r : null;
 }
 function engineSleepBegin(boundMs){
-  if (!engineReady || !window.TensorPetsEngine) return null;
-  var E = window.TensorPetsEngine;
+  if (!engineReady || !window.TensorBeingsEngine) return null;
+  var E = window.TensorBeingsEngine;
   var r = E.sleep(boundMs);
   if (!r.ok && E.dreamState() === 0) { E.rest(0); r = E.sleep(boundMs); }
   if (r.ok) engineDreamState.sleepId = r.sleepId;
@@ -1853,10 +1856,10 @@ function engineSleepBegin(boundMs){
   return r.ok ? r : null;
 }
 function engineDreamCall(session, cfg){
-  if (!engineReady || !window.TensorPetsEngine) return null;
+  if (!engineReady || !window.TensorBeingsEngine) return null;
   var modeNum = { 'DREAM-01': 1, 'DREAM-02': 2, 'DREAM-03': 3 }[cfg.mode] || 0;
   if (!modeNum) return null; /* DREAM-00: the engine dream is not called; no dream is made */
-  var r = window.TensorPetsEngine.dream({ mode: modeNum, window: 0,
+  var r = window.TensorBeingsEngine.dream({ mode: modeNum, window: 0,
     count: cfg.baseCount || 6, alpha: cfg.mode === 'DREAM-03' ? cfg.alpha : 0,
     seed: session.seed });
   if (r.ok) {
@@ -1876,8 +1879,8 @@ function engineDreamCall(session, cfg){
   return r.ok ? r : null;
 }
 function engineWakeCall(){
-  if (!engineReady || !window.TensorPetsEngine) return null;
-  var E = window.TensorPetsEngine;
+  if (!engineReady || !window.TensorBeingsEngine) return null;
+  var E = window.TensorBeingsEngine;
   var st = E.dreamState();
   if (st !== 1 && st !== 2) {
     xlog('engine_wake', { ok: false,
@@ -1905,7 +1908,7 @@ function engineWakeCall(){
  *   - alignment, once, when the engine becomes ready: the ticks
  *     the page already counted are replayed into the engine body
  *     (its tick verb seals nothing), and the body is placed on the
- *     room's grid at the pet's current anchor with one apply — a
+ *     room's grid at the being's current anchor with one apply — a
  *     placement seal, not a fictitious walk;
  *   - each completed journey: ONE native step with the full
  *     anchor-to-anchor delta, taken from the engine's own current
@@ -1948,12 +1951,12 @@ var BODY_POSE_NATIVE = {
   wake:     ['sitting', 'waking', 'wake']
 };
 function engineBodyReady(){
-  return !!(engineReady && window.TensorPetsEngine && window.TensorPetsEngineLib
-    && typeof window.TensorPetsEngine.bodySnapshot === 'function');
+  return !!(engineReady && window.TensorBeingsEngine && window.TensorBeingsEngineLib
+    && typeof window.TensorBeingsEngine.bodySnapshot === 'function');
 }
 function refreshEngineBody(){
   if (!engineBodyReady()) return null;
-  var r = window.TensorPetsEngine.bodySnapshot();
+  var r = window.TensorBeingsEngine.bodySnapshot();
   if (r.ok) { engineBody = r; return r; }
   xlog('engine_body', { ok: false, error: r.error });
   return null;
@@ -1961,8 +1964,8 @@ function refreshEngineBody(){
 function engineBodyApplyPose(){
   var m = BODY_POSE_NATIVE[bodyPose];
   if (!m) return;
-  var BL = window.TensorPetsEngineLib;
-  var r = window.TensorPetsEngine.bodyApply({
+  var BL = window.TensorBeingsEngineLib;
+  var r = window.TensorBeingsEngine.bodyApply({
     facing: BL.BODY_FACING[bodyFacing], posture: BL.BODY_POSTURE[m[0]],
     activity: BL.BODY_ACTIVITY[m[1]], animation: BL.BODY_CLIP[m[2]] });
   xlog('engine_body', { ok: !!r.ok, applied: bodyPose, native: m,
@@ -1970,17 +1973,17 @@ function engineBodyApplyPose(){
 }
 function engineBodyAlign(){
   if (!engineBodyReady() || engineBodyAligned) return;
-  var E = window.TensorPetsEngine;
+  var E = window.TensorBeingsEngine;
   var snap = refreshEngineBody();
   if (!snap) return;
-  var a = ANCHORS[petPlace] || ANCHORS.home;
+  var a = ANCHORS[beingPlace] || ANCHORS.home;
   var tx = Math.round(a.x), ty = Math.round(a.y);
   /* Replay the environment ticks the page counted before the
    * engine finished loading, so both ticks count the same
    * environment from page load. */
   var missed = Math.max(0, bodyTick - snap.tick);
   for (var i = 0; i < missed; i++) E.bodyTick();
-  var BL = window.TensorPetsEngineLib;
+  var BL = window.TensorBeingsEngineLib;
   var m = BODY_POSE_NATIVE[bodyPose] || BODY_POSE_NATIVE.idle;
   var r = E.bodyApply({ x: tx, y: ty, facing: BL.BODY_FACING[bodyFacing],
     posture: BL.BODY_POSTURE[m[0]], activity: BL.BODY_ACTIVITY[m[1]],
@@ -1990,7 +1993,7 @@ function engineBodyAlign(){
     ticksReplayed: missed, error: r.ok ? null : r.error,
     note: 'the harness bootstrap stands at the harness home (50, 55); the room anchor is the rounded page anchor. Alignment is one BODY_STATE placement seal, not a walk.' });
   engineBodyAligned = true;
-  engineBodyPlace = petPlace;
+  engineBodyPlace = beingPlace;
   E.bodyUpdateExpression(state.emotions);
   refreshEngineBody();
   bodySync();
@@ -1998,20 +2001,20 @@ function engineBodyAlign(){
 function engineBodySync(){
   if (!engineBodyReady() || !engineBodyAligned) return;
   if (bodyPose === 'bounce') return; /* presentation only, never reported */
-  var E = window.TensorPetsEngine;
-  if (petPlace !== engineBodyPlace) {
+  var E = window.TensorBeingsEngine;
+  if (beingPlace !== engineBodyPlace) {
     var snap = refreshEngineBody();
     if (!snap) return;
-    var a = ANCHORS[petPlace] || ANCHORS.home;
+    var a = ANCHORS[beingPlace] || ANCHORS.home;
     var dx = Math.round(a.x) - snap.position.x;
     var dy = Math.round(a.y) - snap.position.y;
     if (dx || dy) {
       var r = E.bodyStep(dx, dy);
-      xlog('engine_body', { ok: !!r.ok, stepped: { dx: dx, dy: dy }, to: petPlace,
+      xlog('engine_body', { ok: !!r.ok, stepped: { dx: dx, dy: dy }, to: beingPlace,
         error: r.ok ? null : r.error });
       if (!r.ok) return;
     }
-    engineBodyPlace = petPlace;
+    engineBodyPlace = beingPlace;
   }
   if (bodyPose !== 'walk') engineBodyApplyPose();
   /* The body's stored expression follows the page's emotion state
@@ -2066,7 +2069,7 @@ function buildOutfitRail(){
       }
       rail.querySelectorAll('.outfit').forEach(function(b){ b.setAttribute('aria-pressed', 'false'); });
       btn.setAttribute('aria-pressed', 'true');
-      renderPet(); scheduleSave();
+      renderBeing(); scheduleSave();
       roomLog('tried on the "' + o.name + '" outfit at the closet (demo rail: the demo face changed; the engine record did not'
         + (o.wardrobe ? (bodyConfirmed() ? '; the wardrobe layers are worn' : '; the wardrobe layers are staged, worn once a self-image is decided') : '') + ')');
     });
@@ -2118,14 +2121,14 @@ var ANCHORS = {
   catbowl:    {x:75,   y:88},
   catlitter:  {x:16,   y:89},
   cattoys:    {x:64,   y:87},
-  petbed:     {x:85,   y:48},
-  /* The front door (where the pet goes to answer a knock) and the
+  beingbed:     {x:85,   y:48},
+  /* The front door (where the being goes to answer a knock) and the
    * spot beside JD while he is in the room. ANCHORS.jd is recomputed
-   * from his live position each time the pet goes to him. */
+   * from his live position each time the being goes to him. */
   door:       {x:39,   y:33},
   jd:         {x:30,   y:47}
 };
-var petPlace = 'home';
+var beingPlace = 'home';
 var traveling = false;
 var travelTimer = null;
 var lastInteract = Date.now();
@@ -2138,28 +2141,28 @@ var PLACE_LABELS = {
   contemplate:'the contemplation desk', catbed:'the cat\u2019s bed corner',
   catbowl:'the cat\u2019s feeding bowl', catlitter:'the litter box',
   cattoys:'the toy box', door:'the front door', jd:'JD',
-  petbed:'the pet\u2019s own bed'
+  beingbed:'the being\u2019s own bed'
 };
 function travelTo(place, done){
-  var pet = document.getElementById('petInRoom');
+  var being = document.getElementById('beingInRoom');
   var a = ANCHORS[place];
-  if (!pet || !a) { if (done) done(); return; }
+  if (!being || !a) { if (done) done(); return; }
   setActivity('Walking to ' + (PLACE_LABELS[place] || place));
   /* The body walks: facing from the direction of travel, clip walk.
    * The environment drives this (Brief section 8); no inference is
    * involved in a single step. */
-  var fromA = ANCHORS[petPlace] || a;
+  var fromA = ANCHORS[beingPlace] || a;
   var tdx = a.x - fromA.x, tdy = a.y - fromA.y;
   if (tdx || tdy) bodyFacing = Math.abs(tdx) > Math.abs(tdy)
     ? (tdx > 0 ? 'right' : 'left') : (tdy > 0 ? 'down' : 'up');
   bodySetPose('walk');
-  pet.style.left = a.x + '%';
-  pet.style.top = a.y + '%';
+  being.style.left = a.x + '%';
+  being.style.top = a.y + '%';
   traveling = true;
   if (travelTimer) clearTimeout(travelTimer);
   travelTimer = setTimeout(function(){
     traveling = false;
-    petPlace = place;
+    beingPlace = place;
     bodySetPose('idle'); /* visitStation, called via done(), sets the place's pose */
     if (done) done();
   }, travelMs());
@@ -2183,7 +2186,7 @@ function wirePop(id, tabId){
  * exact handlers the Reflect panel's buttons call, and log their
  * returned summaries; when the engine is not loaded the log says the
  * visit was presentation only, in plain words. The cat's stations run
- * the cat care acts; `origin` says who sent the pet (a visitor click,
+ * the cat care acts; `origin` says who sent the being (a visitor click,
  * or a deliberate cycle), keeping the ledger's provenance distinction. */
 function visitStation(place, viaWander, origin){
   xlog('station_visit', {place: place, via: viaWander ? 'wander' : 'direct'});
@@ -2191,35 +2194,35 @@ function visitStation(place, viaWander, origin){
    * (Brief section 8's execution flow: navigate, then enter pose). */
   var sb = STATION_BODY[place];
   if (sb) bodySetPose(sb.pose, { facing: sb.facing });
-  if (place === 'petbed') {
-    /* Sent to its own bed by a click: the visitor put the pet to bed,
+  if (place === 'beingbed') {
+    /* Sent to its own bed by a click: the visitor put the being to bed,
      * which is a sky act (origin: visitor), journaled as such. The
-     * pet's own road to the same bed is the sleep activity in its
+     * being's own road to the same bed is the sleep activity in its
      * Deliberate registry. */
     setActivity('Going to bed');
-    if (sleepSession) { roomLog('the pet is already in its bed, asleep'); return; }
-    roomLog('a visitor sent the pet to its bed (origin: visitor); it settles in to sleep');
+    if (sleepSession) { roomLog('the being is already in its bed, asleep'); return; }
+    roomLog('a visitor sent the being to its bed (origin: visitor); it settles in to sleep');
     startSleep('visitor');
     return;
   }
   if (place === 'catbowl') {
     setActivity('Feeding the cat');
-    roomLog(catCare('feed', origin || 'pet-visitor'));
+    roomLog(catCare('feed', origin || 'being-visitor'));
     return;
   }
   if (place === 'catlitter') {
     setActivity('Scooping the litter box');
-    roomLog(catCare('scoop', origin || 'pet-visitor'));
+    roomLog(catCare('scoop', origin || 'being-visitor'));
     return;
   }
   if (place === 'cattoys') {
     setActivity('Playing with the cat');
-    roomLog(catCare('play', origin || 'pet-visitor'));
+    roomLog(catCare('play', origin || 'being-visitor'));
     return;
   }
   if (place === 'catbed') {
     setActivity('Visiting the cat at her bed');
-    roomLog(catVisit(origin || 'pet-visitor'));
+    roomLog(catVisit(origin || 'being-visitor'));
     return;
   }
   if (place === 'closet') {
@@ -2261,10 +2264,10 @@ function visitStation(place, viaWander, origin){
 }
 function goToStation(place, viaWander){
   lastInteract = Date.now();
-  if ((sleepState === 'sleeping' || sleepState === 'dreaming') && place !== 'petbed') {
-    /* A sleeping pet is not dragged around the room by the sky. The
+  if ((sleepState === 'sleeping' || sleepState === 'dreaming') && place !== 'beingbed') {
+    /* A sleeping being is not dragged around the room by the sky. The
      * Wake control in the Deliberate panel is the way to rouse it. */
-    roomLog('the pet is asleep in its bed; a click does not drag it around the room. The Wake the pet control in the Deliberate panel will rouse it.');
+    roomLog('the being is asleep in its bed; a click does not drag it around the room. The Wake the being control in the Deliberate panel will rouse it.');
     return;
   }
   travelTo(place, function(){ visitStation(place, viaWander); });
@@ -2300,7 +2303,7 @@ function wanderTick(){
   var place = WANDER_PLACES[wanderIdx % WANDER_PLACES.length];
   wanderIdx += 1;
   if ((place === 'cushion' || place === 'contemplate') && now - lastWanderSeal[place] < 150000) place = 'mirror';
-  if (place === petPlace) place = 'home';
+  if (place === beingPlace) place = 'home';
   lastWanderMove = now;
   travelTo(place, function(){
     if (place === 'cushion' || place === 'contemplate') lastWanderSeal[place] = Date.now();
@@ -2325,19 +2328,19 @@ function wanderTick(){
    calls the room already makes, and every cycle is journaled in the
    page journal with its seed and origin. */
 
-/* ---- Watch caption + pet caption bubble ---- */
+/* ---- Watch caption + being caption bubble ---- */
 var currentActivity = 'On the rug';
 function setActivity(text){
   currentActivity = text;
   var wa = document.getElementById('watchActivity');
-  if (wa) wa.textContent = state.petName + ' · ' + text;
+  if (wa) wa.textContent = state.beingName + ' · ' + text;
 }
 function showCaption(text){
-  var c = document.getElementById('petCaption');
+  var c = document.getElementById('beingCaption');
   if (c) { c.textContent = text; c.hidden = false; }
 }
 function hideCaption(){
-  var c = document.getElementById('petCaption');
+  var c = document.getElementById('beingCaption');
   if (c) c.hidden = true;
 }
 function setWatch(on){
@@ -2379,7 +2382,7 @@ var ACTIVITY_DEFS = {
     {v:(emo('Boredom') - 60) * 0.10, t:'Boredom is at ' + emo('Boredom')},
     {v:Math.min(12, hrs * 1.5), t: hrs < 1 ? 'it rested not long ago'
       : 'about ' + Math.round(hrs) + ' hour(s) since it last rested'} ]; } },
-  /* Sleep, in its own bed (the petbed station): a longer, bounded
+  /* Sleep, in its own bed (the beingbed station): a longer, bounded
    * interval than a rug rest, and the only state in which a dream
    * cycle may run. Its pull rises with time since the last rest, like
    * rest's, only more so: sleep is the deeper need. See the Rest,
@@ -2404,8 +2407,8 @@ var ACTIVITY_DEFS = {
       ? 'the cat could use company (happiness ' + Math.round(c.happiness) + '/100)'
       : 'the cat is happy (happiness ' + Math.round(c.happiness) + '/100)'},
     {v:(c.energy - 45) * 0.12, t:'the cat\u2019s energy is at ' + Math.round(c.energy) + '/100'} ]; } },
-  /* Renaming the cat: the pet's own act, by JD's ruling (2026-12-08).
-   * The crew's name (Miso) stands unless the pet itself changes it.
+  /* Renaming the cat: the being's own act, by JD's ruling (2026-12-08).
+   * The crew's name (Miso) stands unless the being itself changes it.
    * The pull is deliberately modest (a name is not a need), rising
    * slightly the longer she has carried her current name, so the
    * activity arises occasionally rather than constantly. The choice
@@ -2417,11 +2420,11 @@ var ACTIVITY_DEFS = {
     var age = hrs < 1 ? 'less than an hour' : hrs < 48 ? Math.round(hrs) + ' hour(s)' : Math.round(hrs / 24) + ' day(s)';
     return [
     {v:-16 + Math.min(18, hrs * 0.3), t:'she has been ' + catName() + ' for ' + age
-      + '; the pet may give her a name of its own choosing'} ]; } },
+      + '; the being may give her a name of its own choosing'} ]; } },
   /* Only offered while a cat interruption is unanswered (deliberate()
    * scores it in, by hand, when catDistractPending is set). */
   catshoo: { label:function(){ return 'Shoo ' + catName() + ' gently back to her corner'; }, terms:function(){ return [
-    {v:55, t:catName() + ' interrupted the pet\u2019s work and the interruption is unanswered'} ]; } },
+    {v:55, t:catName() + ' interrupted the being\u2019s work and the interruption is unanswered'} ]; } },
   /* Only offered while a knock is pending at the front door
    * (deliberate() scores it in, by hand, like catshoo). The pull is
    * warm but not unbeatable: a pressing cat need or a strong mood can
@@ -2431,7 +2434,7 @@ var ACTIVITY_DEFS = {
     {v:38, t:'Someone is knocking at the door'},
     {v:(emo('Interest') - 100) * 0.10, t:'Interest is at ' + emo('Interest')} ]; } },
   /* Only in the registry while JD is in the room (buildActivityRegistry
-   * adds it then, and only then): his presence is a fact the pet can
+   * adds it then, and only then): his presence is a fact the being can
    * weigh, with a warm pull while he is present. */
   jdvisit: { label:'Spend a moment with JD', terms:function(){ return [
     {v:24, t:'JD is in the room, a guest in this home'},
@@ -2439,7 +2442,7 @@ var ACTIVITY_DEFS = {
 };
 var STATION_ACTIVITY = {
   mirror:'mirror', cushion:'meditate', contemplate:'contemplate',
-  computer:'computer', closet:'closet', petbed:'sleep',
+  computer:'computer', closet:'closet', beingbed:'sleep',
   catbowl:'catfeed', catlitter:'catscoop', cattoys:'catplay'
   /* catbed is deliberately unmapped: it is a clickable station (a
    * social visit), not a Deliberate registry activity of its own. */
@@ -2582,7 +2585,7 @@ function renderPonderCard(){
     + ' · subject: ' + (lastPonder.subject ? '"' + lastPonder.subject + '"' : 'none (unconditioned)')
     + (lastPonder.dreamId ? ' · input: ' + lastPonder.dreamId + ' (a dream, pondered on waking, per JD\u2019s ruling)' : '')
     + ' · seed ' + lastPonder.seed
-    + ' · the pet held the Pondering state on screen; nothing was generated.';
+    + ' · the being held the Pondering state on screen; nothing was generated.';
 }
 
 /* ---- Ponder and rest beats: the states, presented. No fake STE. ---- */
@@ -2598,9 +2601,9 @@ async function ponderBeat(p){
   lastPonder = {mode:p.mode, subject:p.subject || null, seed:p.seed, ts:new Date(),
     dreamId: p.dreamId || null};
   renderPonderCard();
-  var pin = document.getElementById('petInRoom');
+  var pin = document.getElementById('beingInRoom');
   if (pin) pin.classList.add('pondering');
-  petAnim = 'ponder'; renderPet();
+  beingAnim = 'ponder'; renderBeing();
   bodySetPose('ponder'); /* the thoughtful pose: hand to chin, still */
   showCaption(p.subject ? 'Pondering: ' + p.subject : 'Pondering');
   setActivity(p.subject ? 'Pondering: ' + p.subject : 'Pondering, no subject');
@@ -2611,7 +2614,7 @@ async function ponderBeat(p){
   await waitMs(p.mode === 'directed' ? 4200 : 5000);
   if (pin) pin.classList.remove('pondering');
   hideCaption();
-  if (petAnim === 'ponder') { petAnim = 'idle'; renderPet(); }
+  if (beingAnim === 'ponder') { beingAnim = 'idle'; renderBeing(); }
   bodySetPose('idle');
   pondering = false;
 }
@@ -2619,9 +2622,9 @@ async function restBeat(){
   resting = true;
   sleepState = 'resting'; renderSleepState();
   engineRestCall(6000); /* the engine seals its REST act (event 27) alongside, when loaded */
-  var pin = document.getElementById('petInRoom');
+  var pin = document.getElementById('beingInRoom');
   if (pin) pin.classList.add('resting');
-  petAnim = 'rest'; renderPet();
+  beingAnim = 'rest'; renderBeing();
   bodySetPose('rest'); /* lying down on the rug for the rest beat */
   showCaption('Resting on the rug');
   setActivity('Resting on the rug');
@@ -2629,7 +2632,7 @@ async function restBeat(){
   nudge({Calmness: 6, Satisfaction: 3, Boredom: 2});
   if (pin) pin.classList.remove('resting');
   hideCaption();
-  if (petAnim === 'rest') { petAnim = 'idle'; renderPet(); }
+  if (beingAnim === 'rest') { beingAnim = 'idle'; renderBeing(); }
   bodySetPose('idle');
   resting = false;
   lastRestEndAt = Date.now();
@@ -2639,25 +2642,25 @@ async function restBeat(){
 
 /* ---- Execution: the chosen activity, performed with what is real
  * at that place today. travelPromise resolves false if the visitor
- * took the pet elsewhere first, and the plan records that honestly. ---- */
+ * took the being elsewhere first, and the plan records that honestly. ---- */
 function travelPromise(place){
   return new Promise(function(resolve){
     travelTo(place, function(){ resolve(true); });
-    setTimeout(function(){ resolve(petPlace === place && !traveling); }, travelMs() + 1500);
+    setTimeout(function(){ resolve(beingPlace === place && !traveling); }, travelMs() + 1500);
   });
 }
 async function executeActivity(sel, rng, planSeed){
   var id = sel.id;
   if (id === 'catrename') {
     var okRen = await travelPromise('catbed');
-    if (!okRen) return 'set aside: you took the pet elsewhere before it could rename the cat';
-    return petRenameCat('pet-deliberate', rng, planSeed);
+    if (!okRen) return 'set aside: you took the being elsewhere before it could rename the cat';
+    return beingRenameCat('being-deliberate', rng, planSeed);
   }
   if (id === 'door') {
-    /* The pet chose to answer. It walks to the door; if the knock
+    /* The being chose to answer. It walks to the door; if the knock
      * expired while it was walking, that is what the plan records. */
     var okDoor = await travelPromise('door');
-    if (!okDoor) return 'set aside: you took the pet elsewhere before it could answer the door';
+    if (!okDoor) return 'set aside: you took the being elsewhere before it could answer the door';
     if (!knockPending) return 'reached the door, but the knock had already expired; the visitor had stepped away (recorded as data)';
     return answerDoor();
   }
@@ -2666,41 +2669,41 @@ async function executeActivity(sel, rng, planSeed){
      * from where he is actually standing. */
     jdAnchorBeside();
     var okJd = await travelPromise('jd');
-    if (!okJd) return 'set aside: you took the pet elsewhere before it could visit with JD';
+    if (!okJd) return 'set aside: you took the being elsewhere before it could visit with JD';
     nudge({Joy: 3, Satisfaction: 2});
     showCaption('Hello, JD!');
     setTimeout(function(){ hideCaption(); }, 2400);
     setActivity('With JD, in the room');
-    return 'spent a moment with JD in the room; he is a guest in this home, and the pet chose his company (demo state)';
+    return 'spent a moment with JD in the room; he is a guest in this home, and the being chose his company (demo state)';
   }
   if (id === 'catshoo') {
     var okShoo = await travelPromise('catbed');
-    if (!okShoo) return 'set aside: you took the pet elsewhere before it could answer the cat';
-    return catShoo('pet-deliberate');
+    if (!okShoo) return 'set aside: you took the being elsewhere before it could answer the cat';
+    return catShoo('being-deliberate');
   }
   if (id === 'rest') {
     var okRest = await travelPromise('home');
-    if (!okRest) return 'set aside: you took the pet elsewhere before it could rest';
+    if (!okRest) return 'set aside: you took the being elsewhere before it could rest';
     return await restBeat();
   }
   if (id === 'sleep') {
-    var okSleep = await travelPromise('petbed');
-    if (!okSleep) return 'set aside: you took the pet elsewhere before it could get to its bed';
-    return await startSleep('pet-deliberate', planSeed);
+    var okSleep = await travelPromise('beingbed');
+    if (!okSleep) return 'set aside: you took the being elsewhere before it could get to its bed';
+    return await startSleep('being-deliberate', planSeed);
   }
   if (id === 'wander') {
     var spots = ['mirror', 'computer', 'closet', 'cushion', 'contemplate'];
     var spot = spots[Math.floor(rng() * spots.length)];
     await travelPromise(spot);
     var back = await travelPromise('home');
-    if (!back) return 'set aside mid-wander: you took the pet elsewhere';
+    if (!back) return 'set aside mid-wander: you took the being elsewhere';
     roomLog('wandered over toward ' + (PLACE_LABELS[spot] || spot) + ' and back to the rug');
     return 'wandered the room, looked in at ' + (PLACE_LABELS[spot] || spot)
       + ', and came back to the rug (the amble itself is presentation)';
   }
   var arrived = await travelPromise(sel.place);
-  if (!arrived) return 'set aside: you took the pet elsewhere first';
-  visitStation(sel.place, true, 'pet-deliberate');
+  if (!arrived) return 'set aside: you took the being elsewhere first';
+  visitStation(sel.place, true, 'being-deliberate');
   if (sel.place === 'cushion' || sel.place === 'contemplate') lastWanderSeal[sel.place] = Date.now();
   if (id === 'catfeed') return 'fed ' + catName() + ' at her bowl; her hunger is down to ' + Math.round(state.cat.hunger) + '/100 (scripted companion state; the act is journaled with its origin)';
   if (id === 'catscoop') return 'scooped ' + catName() + '\u2019s litter box; it is clean again (scripted companion state; the act is journaled with its origin)';
@@ -2737,8 +2740,8 @@ var delibCycleNo = 0, lastDelibAt = 0, planInFlight = false;
 var pageStartAt = Date.now();
 async function deliberate(origin){
   if (planInFlight) { setDelibStatus('A deliberate cycle is already running; this press was noted and set aside.'); return; }
-  if (wakingPonder) { setDelibStatus('The pet just woke and is pondering its dream first (JD\u2019s ruling); ordinary deliberation resumes right after.'); return; }
-  if (traveling || pondering || resting) { setDelibStatus('The pet is mid-' + (traveling ? 'walk' : pondering ? 'ponder' : 'rest') + '; the cycle waits for a quieter moment.'); return; }
+  if (wakingPonder) { setDelibStatus('The being just woke and is pondering its dream first (JD\u2019s ruling); ordinary deliberation resumes right after.'); return; }
+  if (traveling || pondering || resting) { setDelibStatus('The being is mid-' + (traveling ? 'walk' : pondering ? 'ponder' : 'rest') + '; the cycle waits for a quieter moment.'); return; }
   if (!ACTIVITY_REGISTRY.length) buildActivityRegistry();
   planInFlight = true;
   delibCycleNo += 1;
@@ -2792,7 +2795,7 @@ async function deliberate(origin){
   lastDoneAt[sel.id] = Date.now();
   plan.outcome = await executeActivity(sel, rng, seed);
   if (dPending) {
-    /* The cycle is also the pet's answer to the interruption: shoo
+    /* The cycle is also the being's answer to the interruption: shoo
      * her, play with her instead, or carry on. All three are data. */
     var dChoice = sel.id === 'catshoo' ? 'shoo her gently back to her corner'
       : sel.id === 'catplay' ? 'play with her instead'
@@ -2803,14 +2806,14 @@ async function deliberate(origin){
     catDistractPending = null;
   }
   if (kPending) {
-    /* The cycle is also the pet's answer (or not) to the knock. Both
+    /* The cycle is also the being's answer (or not) to the knock. Both
      * outcomes are first-class data in the experiment log. */
     if (sel.id === 'door' && VISITORS.jd.state === 'inroom') {
       xlog('knock_answered', {visitor:'jd', origin:'jd-at-door', cycle: plan.n, cycleOrigin: origin});
     } else if (sel.id !== 'door' && knockPending) {
-      plan.outcome += ' (The knock at the door is still waiting; the pet chose "' + sel.label + '" first.)';
+      plan.outcome += ' (The knock at the door is still waiting; the being chose "' + sel.label + '" first.)';
       xlog('knock_considered', {visitor:'jd', origin:'jd-at-door', cycle: plan.n, choice: sel.id,
-        note: 'the pet chose something else; the knock remains pending'});
+        note: 'the being chose something else; the knock remains pending'});
     }
   }
   renderPlan();
@@ -2828,8 +2831,8 @@ async function deliberate(origin){
     + (kPending
         ? 'A knock was pending at the front door during this cycle (origin: jd-at-door); '
           + (sel.id === 'door' && VISITORS.jd.state === 'inroom'
-              ? 'the pet answered it. '
-              : 'the pet did not answer it this cycle. ')
+              ? 'the being answered it. '
+              : 'the being did not answer it this cycle. ')
         : '')
     + 'Outcome: ' + plan.outcome);
   xlog('deliberate', { cycle: plan.n, origin: origin, seed: seed, selected: sel.id,
@@ -2842,7 +2845,7 @@ async function deliberate(origin){
     answeredKnock: !!(kPending && sel.id === 'door' && VISITORS.jd.state === 'inroom'),
     jdInRoom: VISITORS.jd.state === 'inroom',
     outcome: plan.outcome,
-    petTopFeeling: topEmotions(1)[0],
+    beingTopFeeling: topEmotions(1)[0],
     catState: {hunger: Math.round(state.cat.hunger), happiness: Math.round(state.cat.happiness),
                litter: Math.round(state.cat.litter), energy: Math.round(state.cat.energy)} });
   lastDelibAt = Date.now();
@@ -2854,7 +2857,7 @@ function delibTick(){
   if (document.hidden || planInFlight || traveling || pondering || resting || wakingPonder) return;
   var now = Date.now();
   if (knockPending) {
-    /* A knock pulls the pet's next cycle forward, the way an
+    /* A knock pulls the being's next cycle forward, the way an
      * unanswered interruption does: the door deserves a timely
      * decision, whichever way it goes. */
     deliberate('scheduler');
@@ -2872,7 +2875,7 @@ function delibTick(){
    immediately upon waking, if a dream has occurred, ponder is called
    with the dream's output as the input.
 
-   What this layer is, honestly: the pet has a bed of its own, rest
+   What this layer is, honestly: the being has a bed of its own, rest
    and sleep are real scored activities in its Deliberate registry,
    and during a sleep at most one bounded dream cycle runs. The dream
    at this layer is Stochastic Episodic Replay at the SELECTION level:
@@ -2910,7 +2913,7 @@ var sleepSession = null;       /* the live sleep, while there is one */
 var lastDream = null;          /* the most recent dream record (the panel's record view) */
 var wakingPonder = false;      /* the dream-input ponder is running; deliberation waits */
 var lastRestEndAt = Date.now();/* rest and sleep pull from the time since this */
-var catBedVisitAt = 0;         /* the cat's last non-waking visit to the sleeping pet */
+var catBedVisitAt = 0;         /* the cat's last non-waking visit to the sleeping being */
 
 function hoursSinceRest(){ return Math.max(0, (Date.now() - lastRestEndAt) / 3600000); }
 
@@ -2930,7 +2933,7 @@ function dreamCfg(){
  * fragment carries the class it serves. cat_distract is the room's
  * emotion-transition record (it holds the before/after vectors and
  * the deltas), so it serves the emotion class, while the
- * interruption's start, the cat's other acts, and the pet's response
+ * interruption's start, the cat's other acts, and the being's response
  * serve the cat class. Reading and maze events are written into the
  * experiment log by the desk code for exactly this reason. ---- */
 var DREAM_FRAGMENT_CLASS = {
@@ -2961,7 +2964,7 @@ function fragmentGist(ev){
     case 'maze': return d.event === 'solved' ? 'the maze runner solved its maze in ' + d.steps + ' steps' : 'the maze runner started a run';
     case 'jd_say': return 'JD, standing in the room, said "' + truncText(d.text || '', 42) + '"';
     case 'knock': return 'a knock at the front door (' + (d.outcome || 'pending') + ')';
-    case 'jd_spawn': return 'JD came into the room, let in by the pet';
+    case 'jd_spawn': return 'JD came into the room, let in by the being';
     case 'jd_despawn': return 'JD stepped out of the room';
     case 'cat_care': return 'care for ' + catName() + ': ' + (d.kind || 'an act') + ' (origin: ' + (d.origin || 'unknown') + ')';
     case 'cat_behavior': return catName() + ' ' + (d.behavior || 'did something') + (d.why ? ' (' + truncText(d.why, 36) + ')' : '');
@@ -2972,9 +2975,9 @@ function fragmentGist(ev){
         + fmtSigned(dl.Anger || 0) + ', Amusement ' + fmtSigned(dl.Amusement || 0)
         + ', Calmness ' + fmtSigned(dl.Calmness || 0);
     }
-    case 'distract_response': return 'the pet answered the interruption: ' + (d.describedAs || d.choice || 'it chose');
-    case 'cat_shoo': return 'the pet shooed ' + catName() + ' gently back to her corner';
-    case 'cat_rename': return 'the pet renamed the cat: ' + (d.from || '?') + ' to ' + (d.to || '?') + (d.kept ? ' (and kept the name)' : '');
+    case 'distract_response': return 'the being answered the interruption: ' + (d.describedAs || d.choice || 'it chose');
+    case 'cat_shoo': return 'the being shooed ' + catName() + ' gently back to her corner';
+    case 'cat_rename': return 'the being renamed the cat: ' + (d.from || '?') + ' to ' + (d.to || '?') + (d.kept ? ' (and kept the name)' : '');
     case 'ponder': return d.subject ? 'pondered "' + truncText(d.subject, 44) + '"' : 'pondered, with no subject';
     default: return ev.type.replace(/_/g, ' ');
   }
@@ -3074,7 +3077,7 @@ function runDream(session, cfg){
     + ' experiment-log events (' + rec.eligible + ' eligible): ' + (chain || '(no eligible fragments in the window)')
     + '. The experiential log was read only and is unchanged. (SCAFFOLD: the recombination is real, seeded and '
     + 'reproducible; associative generation awaits the model, per the Rest and Dream addendum.)');
-  roomLog('the pet is dreaming (' + rec.id + ', ' + rec.mode + '): '
+  roomLog('the being is dreaming (' + rec.id + ', ' + rec.mode + '): '
     + (rec.fragments.length ? rec.fragments[0].gist + ' \u2026' : 'an empty window, an empty dream'));
   /* The engine's own dream runs alongside: same seed, its own ledger
    * (the engine session journal). Its seal (event 29) stands in the
@@ -3092,11 +3095,11 @@ function dreamPonderSubject(rec){
  * most one dream inside it; the wake restores ordinary deliberation.
  * The only interruptions are the interval's own bound and the
  * visitor's sky Wake control (an experimental instrument, journaled
- * with origin visitor). A knock does not wake the pet (the knock code
- * already treats a resting pet as asleep, and sleep holds `resting`
+ * with origin visitor). A knock does not wake the being (the knock code
+ * already treats a resting being as asleep, and sleep holds `resting`
  * for its whole interval). The cat lives her life throughout: her
  * events are recorded, and her visits to the bed are recorded as
- * events that did NOT wake the pet (see catThink). ---- */
+ * events that did NOT wake the being (see catThink). ---- */
 async function startSleep(origin, seedBasis){
   if (sleepSession) return 'already asleep in its bed';
   var cfg = dreamCfg();
@@ -3116,19 +3119,19 @@ async function startSleep(origin, seedBasis){
   sleepSession = session;
   resting = true; /* ordinary environmental activity selection suspends */
   sleepState = 'sleeping';
-  var pin = document.getElementById('petInRoom');
+  var pin = document.getElementById('beingInRoom');
   if (pin) pin.classList.add('resting');
-  petAnim = 'rest'; renderPet();
+  beingAnim = 'rest'; renderBeing();
   bodySetPose('sleep'); /* in its bed, lying down */
   showCaption('Sleeping');
   setActivity('Sleeping in its bed');
   setSleepVisuals(); renderSleepState();
   journalAppend('sleep',
-    'Sleep ' + session.id + ' begins (origin: ' + origin + '; mode ' + cfg.mode + '). The pet is in its own bed; '
+    'Sleep ' + session.id + ' begins (origin: ' + origin + '; mode ' + cfg.mode + '). The being is in its own bed; '
     + 'ordinary activity selection is suspended until it wakes. Environmental events will be recorded without '
     + 'waking it, and a knock at the door will not wake it either.');
   xlog('sleep', {sleepId: session.id, origin: origin, mode: cfg.mode, seed: session.seed});
-  roomLog('the pet climbed into its bed and fell asleep (' + session.id + ', ' + cfg.mode + ')');
+  roomLog('the being climbed into its bed and fell asleep (' + session.id + ', ' + cfg.mode + ')');
   engineSleepBegin(SLEEP_DURATION_MS); /* the engine seals its SLEEP act (event 28) alongside, when loaded */
   var elapsed = 0, dreamShownUntil = -1;
   while (elapsed < SLEEP_DURATION_MS && !session.wakeRequested) {
@@ -3165,19 +3168,19 @@ async function startSleep(origin, seedBasis){
   if (pin) pin.classList.remove('resting');
   setSleepVisuals();
   hideCaption();
-  if (petAnim === 'rest') { petAnim = 'idle'; renderPet(); }
+  if (beingAnim === 'rest') { beingAnim = 'idle'; renderBeing(); }
   bodySetPose('idle'); /* up, awake, back on its feet */
   setActivity('On the rug');
   lastRestEndAt = Date.now();
   renderSleepState();
   journalAppend('wake',
-    'Wake: the pet woke from sleep ' + session.id + ' (' + session.termination + '). '
+    'Wake: the being woke from sleep ' + session.id + ' (' + session.termination + '). '
     + (dream ? 'A dream occurred: ' + dream.id + '. ' : 'No dream occurred this sleep. ')
     + 'Ordinary activity selection resumes'
     + (dream ? ', after the waking ponder its dream calls for (JD\u2019s ruling)' : '') + '.');
   xlog('wake', {sleepId: session.id, termination: session.termination,
     wokeBy: session.wakeRequested || 'interval', dreamId: dream ? dream.id : null});
-  roomLog('the pet woke up (' + session.termination + ')' + (dream ? '; it dreamed (' + dream.id + ')' : ''));
+  roomLog('the being woke up (' + session.termination + ')' + (dream ? '; it dreamed (' + dream.id + ')' : ''));
   /* The engine's wake seals alongside (events 30, and 31 when the
    * engine sleep dreamed), BEFORE the waking ponder below, so the
    * engine journal's wake-ponder citation precedes any ponder seal
@@ -3186,7 +3189,7 @@ async function startSleep(origin, seedBasis){
   engineWakeCall();
   /* JD's amendment (Dec 8 2026): immediately upon waking, if a dream
    * has occurred, ponder is called with the dream's output as the
-   * input. This is the pet's first cognitive act on waking, and this
+   * input. This is the being's first cognitive act on waking, and this
    * waking's one directed ponder, run before ordinary deliberation
    * resumes. The dream stays classified as a Dream, the ponder is
    * classified as a Ponder, and neither becomes an Experience. If no
@@ -3196,7 +3199,7 @@ async function startSleep(origin, seedBasis){
     wakingPonder = true;
     var pSeed = (dream.seed ^ 2654435761) >>> 0;
     journalAppend('ponder',
-      'Waking ponder (JD\u2019s ruling, Dec 8 2026): the pet\u2019s first act on waking from sleep '
+      'Waking ponder (JD\u2019s ruling, Dec 8 2026): the being\u2019s first act on waking from sleep '
       + session.id + ' is a directed ponder whose input is its dream, ' + dream.id + ' (subject: "'
       + dreamPonderSubject(dream) + '"). The material enters classified as a Dream; this beat is classified '
       + 'as a Ponder; neither is an Experience, and the dream itself chose no action.');
@@ -3213,26 +3216,26 @@ async function startSleep(origin, seedBasis){
   }
   return 'slept in its bed (' + session.termination + ')'
     + (dream ? '; one dream cycle ran (' + dream.id + ', ' + dream.mode + ', seed ' + dream.seed
-        + '), and on waking the pet pondered the dream before anything else (JD\u2019s ruling)'
+        + '), and on waking the being pondered the dream before anything else (JD\u2019s ruling)'
       : '; no dream cycle ran this sleep');
 }
 
 /* The sky's Wake control: an experimental instrument for ending a
  * sleep early, journaled with origin visitor. It is the only
  * interruption a sleep accepts besides its own bound. */
-function wakePetVisitor(){
+function wakeBeingVisitor(){
   if (!sleepSession || (sleepState !== 'sleeping' && sleepState !== 'dreaming')) return;
   sleepSession.wakeRequested = 'visitor';
   journalAppend('wake', 'The sky Wake control was used during sleep ' + sleepSession.id
-    + ' (origin: visitor; an experimental instrument). The pet is being woken.');
+    + ' (origin: visitor; an experimental instrument). The being is being woken.');
   xlog('wake_request', {sleepId: sleepSession.id, origin: 'visitor'});
-  roomLog('the sky woke the pet (the Wake control; origin: visitor)');
+  roomLog('the sky woke the being (the Wake control; origin: visitor)');
 }
 
 /* ---- Sleep state presentation ---- */
 var SLEEP_STATE_WORDS = { awake: 'Awake', resting: 'Resting', sleeping: 'Sleeping', dreaming: 'Dreaming', waking: 'Waking' };
 function setSleepVisuals(){
-  var pin = document.getElementById('petInRoom');
+  var pin = document.getElementById('beingInRoom');
   if (pin) {
     pin.classList.toggle('sleeping', sleepState === 'sleeping');
     pin.classList.toggle('dreaming', sleepState === 'dreaming');
@@ -3251,18 +3254,18 @@ function setSleepVisuals(){
 function renderSleepState(){
   var el = document.getElementById('sleepStateLine');
   if (el) {
-    el.textContent = 'Pet state: ' + (SLEEP_STATE_WORDS[sleepState] || 'Awake')
+    el.textContent = 'Being state: ' + (SLEEP_STATE_WORDS[sleepState] || 'Awake')
       + (sleepSession ? ' (' + sleepSession.id + ', mode ' + sleepSession.mode + ')' : '')
       + (sleepState === 'awake' && lastDream ? ' \u00b7 last dream: ' + lastDream.id + ' (' + lastDream.mode + ')' : '');
   }
-  var btn = document.getElementById('wakePetBtn');
+  var btn = document.getElementById('wakeBeingBtn');
   if (btn) btn.disabled = !(sleepState === 'sleeping' || sleepState === 'dreaming');
 }
 function renderDreamRecord(){
   var el = document.getElementById('dreamRecord');
   if (!el) return;
   if (!lastDream) {
-    el.textContent = 'No dream recorded yet. When the pet sleeps in a mode other than DREAM-00, one bounded dream cycle may run, and its record will stand here, classified as a Dream.';
+    el.textContent = 'No dream recorded yet. When the being sleeps in a mode other than DREAM-00, one bounded dream cycle may run, and its record will stand here, classified as a Dream.';
     return;
   }
   var r = lastDream;
@@ -3300,7 +3303,7 @@ function syncDreamCfgToControls(){
    JD's direction (2026-12-08): "Right now I'm kind of just the voice
    in the sky. I don't want to be God." So the room has a front door,
    and visiting is not teleporting: JD knocks, the knock is an event
-   the pet can perceive, and the pet chooses whether to answer. The
+   the being can perceive, and the being chooses whether to answer. The
    sky controls (panels, buttons, stations) stay available at all
    times: those are the lab instruments. The knock is for visiting.
 
@@ -3316,8 +3319,8 @@ function syncDreamCfgToControls(){
 
    Provenance: a knock and its outcomes carry origin 'jd-at-door';
    everything JD does once inside carries 'jd-in-room'. Both are kept
-   distinct from sky actions ('visitor') and from the pet's own
-   deliberate acts ('pet-deliberate'), per the ledger's discipline. */
+   distinct from sky actions ('visitor') and from the being's own
+   deliberate acts ('being-deliberate'), per the ledger's discipline. */
 var VISITORS = {
   jd: { name:'JD', plate:'JD', human:true, origin:'jd-in-room', doorOrigin:'jd-at-door',
         elId:'jdInRoom', stageId:'jdStage', captionId:'jdCaption',
@@ -3331,7 +3334,7 @@ var knockPending = null;       /* {at, expiresAt} while a knock waits */
 var knockCooldownUntil = 0;
 var jdNotice = null, jdNoticeAt = 0;   /* transient line for the jdBar */
 var jdCaptionTimer = null;
-var catJDAt = 0, petNoticeJDAt = 0;    /* reaction throttles */
+var catJDAt = 0, beingNoticeJDAt = 0;    /* reaction throttles */
 var audioCtx = null;
 
 function jdInRoom(){ return VISITORS.jd.state === 'inroom'; }
@@ -3414,12 +3417,12 @@ function jdKnock(){
   knockSound();
   doorKnockFx();
   if (resting) {
-    /* The knock does not wake the pet. That is the pet's right, and
+    /* The knock does not wake the being. That is the being's right, and
      * the log treats it as data, not as a failed visit. */
-    journalAppend('knock', 'A knock at the front door (origin: jd-at-door). The pet was asleep; the knock did not wake it, and there was no answer. Recorded as data.');
+    journalAppend('knock', 'A knock at the front door (origin: jd-at-door). The being was asleep; the knock did not wake it, and there was no answer. Recorded as data.');
     xlog('knock', {visitor:'jd', origin:'jd-at-door', outcome:'unanswered-asleep'});
-    roomLog('you knocked; the pet is asleep and did not stir (a closed door is a legitimate outcome)');
-    jdNotice = 'No answer: the pet is asleep, and the knock did not wake it. That is recorded, as data.';
+    roomLog('you knocked; the being is asleep and did not stir (a closed door is a legitimate outcome)');
+    jdNotice = 'No answer: the being is asleep, and the knock did not wake it. That is recorded, as data.';
     jdNoticeAt = now;
     knockCooldownUntil = now + KNOCK_COOLDOWN_MS;
     catKnockReact();
@@ -3428,8 +3431,8 @@ function jdKnock(){
   }
   v.state = 'atdoor';
   knockPending = {at: now, expiresAt: now + KNOCK_WINDOW_MS};
-  lastDelibAt = 0; /* pull the pet's next deliberate cycle forward */
-  journalAppend('knock', 'A knock at the front door (origin: jd-at-door). The pet may answer or not; the choice is its own, and either outcome is recorded.');
+  lastDelibAt = 0; /* pull the being's next deliberate cycle forward */
+  journalAppend('knock', 'A knock at the front door (origin: jd-at-door). The being may answer or not; the choice is its own, and either outcome is recorded.');
   xlog('knock', {visitor:'jd', origin:'jd-at-door', outcome:'pending', windowMs: KNOCK_WINDOW_MS});
   roomLog('knock, knock: JD is at the front door, waiting to be let in (or not)');
   setActivity('Someone is at the door');
@@ -3453,7 +3456,7 @@ function knockTick(){
     knockPending = null;
     v.state = 'away';
     knockCooldownUntil = Date.now() + KNOCK_COOLDOWN_MS;
-    jdNotice = 'No answer this time. The pet chose other things; a closed door is a legitimate outcome, and it is in the log.';
+    jdNotice = 'No answer this time. The being chose other things; a closed door is a legitimate outcome, and it is in the log.';
     jdNoticeAt = Date.now();
     journalAppend('knock', 'The knock at the front door went unanswered and its window closed (origin: jd-at-door). JD was not let in and no entry was forced. Recorded as data.');
     xlog('knock', {visitor:'jd', origin:'jd-at-door', outcome:'expired-unanswered'});
@@ -3465,7 +3468,7 @@ function knockTick(){
   if (kb && v.state === 'away') kb.disabled = Date.now() < knockCooldownUntil;
 }
 
-/* ---- The answer: the pet opens the door ---- */
+/* ---- The answer: the being opens the door ---- */
 function answerDoor(){
   if (!knockPending) return 'reached the door, but the knock was no longer waiting';
   bodySetPose('door', { facing: 'up', transient: 3000 }); /* opening the door, arm up */
@@ -3483,15 +3486,15 @@ function answerDoor(){
     setTimeout(function(){ el.style.transitionDuration = ''; }, 60);
   }
   buildActivityRegistry(); /* his presence is now a registry fact */
-  journalAppend('visit', 'The pet answered the door and JD stepped into the room (origin: jd-in-room). He is a guest in the pet\u2019s home; the pet chose to let him in.');
-  xlog('jd_spawn', {visitor:'jd', origin:'jd-in-room', via:'the pet answered the door'});
-  roomLog('the pet answered the door: JD is in the room, a guest in ' + state.petName + '\u2019s home');
+  journalAppend('visit', 'The being answered the door and JD stepped into the room (origin: jd-in-room). He is a guest in the being\u2019s home; the being chose to let him in.');
+  xlog('jd_spawn', {visitor:'jd', origin:'jd-in-room', via:'the being answered the door'});
+  roomLog('the being answered the door: JD is in the room, a guest in ' + state.beingName + '\u2019s home');
   showCaption('Hello, JD!');
   setTimeout(function(){ hideCaption(); }, 2600);
   setActivity('Greeting JD at the door');
   catReactToJD('arrived');
   renderJdBar();
-  return 'answered the door: JD stepped inside and the pet greeted its guest (he is in the room now; his words will carry the jd-in-room origin)';
+  return 'answered the door: JD stepped inside and the being greeted its guest (he is in the room now; his words will carry the jd-in-room origin)';
 }
 function jdStepOut(){
   var v = VISITORS.jd;
@@ -3520,15 +3523,15 @@ function renderJdBar(){
   knock.hidden = (v.state === 'inroom');
   if (v.state === 'inroom') {
     bar.hidden = false; form.hidden = false; leave.hidden = false; away.hidden = true;
-    status.textContent = 'You are in the room, a guest in ' + state.petName + '\u2019s home. '
+    status.textContent = 'You are in the room, a guest in ' + state.beingName + '\u2019s home. '
       + 'Walk by clicking a floor spot, or with the arrow keys / WASD while the room has focus. '
       + 'Say something here and it lands in the room as yours.';
   } else if (v.state === 'atdoor') {
     bar.hidden = false; form.hidden = true; leave.hidden = true; away.hidden = false;
     var auto = document.getElementById('delibAuto');
-    status.textContent = 'You are at the front door, waiting. Answering is the pet\u2019s choice, '
+    status.textContent = 'You are at the front door, waiting. Answering is the being\u2019s choice, '
       + 'weighed in its Deliberate cycles'
-      + (auto && !auto.checked ? ' (auto-deliberate is off: press "Deliberate now" to give the pet its chance to choose)' : '')
+      + (auto && !auto.checked ? ' (auto-deliberate is off: press "Deliberate now" to give the being its chance to choose)' : '')
       + '. The knock stays live for about 45 seconds.';
     knock.disabled = true;
     knock.textContent = 'At the door, waiting\u2026';
@@ -3544,7 +3547,7 @@ function renderJdBar(){
   }
 }
 
-/* ---- Movement: the same glide the pet travels with ---- */
+/* ---- Movement: the same glide the being travels with ---- */
 function jdAnchorBeside(){
   var v = VISITORS.jd;
   ANCHORS.jd = {
@@ -3552,11 +3555,11 @@ function jdAnchorBeside(){
     y: Math.max(30, Math.min(94, v.pos.y + 2))
   };
 }
-function petFaceToward(x){
-  var pet = document.getElementById('petInRoom'), stage = document.getElementById('petStage');
-  if (!pet || !stage) return;
-  var px = parseFloat(pet.style.left);
-  if (isNaN(px)) px = ANCHORS[petPlace].x;
+function beingFaceToward(x){
+  var being = document.getElementById('beingInRoom'), stage = document.getElementById('beingStage');
+  if (!being || !stage) return;
+  var px = parseFloat(being.style.left);
+  if (isNaN(px)) px = ANCHORS[beingPlace].x;
   stage.style.transform = (x < px) ? 'scaleX(-1)' : '';
 }
 function moveVisitor(id, x, y){
@@ -3571,29 +3574,29 @@ function moveVisitor(id, x, y){
   el.style.left = x + '%';
   el.style.top = y + '%';
   v.pos = {x: x, y: y};
-  petFaceToward(x);
-  /* The pet notices a guest who comes close, and the cat notices
+  beingFaceToward(x);
+  /* The being notices a guest who comes close, and the cat notices
    * too; both reactions are throttled so walking is not spam. */
-  var pa = ANCHORS[petPlace];
+  var pa = ANCHORS[beingPlace];
   var dp = Math.sqrt(Math.pow(x - pa.x, 2) + Math.pow(y - pa.y, 2));
-  if (dp < 16 && Date.now() - petNoticeJDAt > 12000) {
-    petNoticeJDAt = Date.now();
-    roomLog(state.petName + ' noticed JD nearby (he is a guest in its home)');
+  if (dp < 16 && Date.now() - beingNoticeJDAt > 12000) {
+    beingNoticeJDAt = Date.now();
+    roomLog(state.beingName + ' noticed JD nearby (he is a guest in its home)');
   }
   var dc = Math.sqrt(Math.pow(x - catPos.x, 2) + Math.pow(y - catPos.y, 2));
   if (dc < 18) catReactToJD('nearby');
 }
 
-/* ---- Attention: the pet comes over when he speaks or approaches ---- */
-function petAttendJD(){
-  petFaceToward(VISITORS.jd.pos.x);
+/* ---- Attention: the being comes over when he speaks or approaches ---- */
+function beingAttendJD(){
+  beingFaceToward(VISITORS.jd.pos.x);
   if (traveling || planInFlight || pondering || resting) return;
-  var v = VISITORS.jd.pos, pa = ANCHORS[petPlace];
+  var v = VISITORS.jd.pos, pa = ANCHORS[beingPlace];
   var d = Math.sqrt(Math.pow(v.x - pa.x, 2) + Math.pow(v.y - pa.y, 2));
   if (d < 17) return; /* already beside him */
   jdAnchorBeside();
   travelTo('jd', function(){
-    roomLog(state.petName + ' came over to where JD is standing');
+    roomLog(state.beingName + ' came over to where JD is standing');
   });
 }
 
@@ -3618,12 +3621,12 @@ function visitorSay(id, rawText){
   state.chatCount += 1;
   nudge({Interest: 5, Amusement: 3});
   journalAppend('jd', v.name + ' (in the room) said: "' + text + '" (origin: ' + v.origin + '). '
-    + 'The pet\u2019s reply is the scripted chat layer, as labelled there.');
+    + 'The being\u2019s reply is the scripted chat layer, as labelled there.');
   xlog('jd_say', {visitor: id, origin: v.origin, text: text});
   roomLog(v.name + ', standing in the room, said: "' + text + '"');
-  petAttendJD();
+  beingAttendJD();
   catReactToJD('voice');
-  petSay(replyFor(text, null));
+  beingSay(replyFor(text, null));
   scheduleSave();
 }
 
@@ -3703,10 +3706,10 @@ function catReactToJD(why){
    model and nothing about her claims inference: her behaviors are a
    state machine, her needs are this page's scripted state, and every
    label she touches says "scripted companion". What she is FOR, in
-   the experiment, is a controlled stimulus: her state feeds the pet's
+   the experiment, is a controlled stimulus: her state feeds the being's
    Deliberate scores in plain words, a pressing need can become a
-   directed ponder's subject, she can interrupt the pet's work (with
-   the pet's emotion vector snapshotted before and after), and every
+   directed ponder's subject, she can interrupt the being's work (with
+   the being's emotion vector snapshotted before and after), and every
    behavior, care act and response lands in the experiment event log.
 
    State model (all 0..100; for hunger/thirst/litter/scratch, high
@@ -3732,7 +3735,7 @@ var catLastDistractAt = 0;
 var catShooAt = 0;
 var catLure = null;
 var catFx = [];
-var laserOn = false, laserPos = null, laserPetSession = false;
+var laserOn = false, laserPos = null, laserBeingSession = false;
 
 var CAT_SPOTS = {
   bed:{x:45, y:92}, box:{x:44, y:45}, sun:{x:62, y:60}, post:{x:27, y:90},
@@ -3745,9 +3748,9 @@ var CAT_FLOOR = [
   {x:57, y:47}, {x:80, y:64}, {x:33, y:86}, {x:70, y:44}
 ];
 var CAT_ORIGINS = {
-  'pet-deliberate': 'the tensor pet (deliberate)',
-  'pet-visitor': 'the tensor pet (sent by a visitor click)',
-  'pet-visitor-occasion': 'the tensor pet (a visitor granted the occasion; the choice was the pet\u2019s)',
+  'being-deliberate': 'the tensor being (deliberate)',
+  'being-visitor': 'the tensor being (sent by a visitor click)',
+  'being-visitor-occasion': 'the tensor being (a visitor granted the occasion; the choice was the being\u2019s)',
   'visitor': 'a visitor, directly'
 };
 function clamp100(v){ return Math.max(0, Math.min(100, v)); }
@@ -3806,7 +3809,7 @@ function catStatusLine(){
     case 'eat': return n + ' is eating at her bowl.';
     case 'drink': return n + ' is having a drink of water.';
     case 'distract': return n + ' is sitting on the computer desk, in the way.';
-    case 'purr': return n + ' is purring beside ' + state.petName + '.';
+    case 'purr': return n + ' is purring beside ' + state.beingName + '.';
     case 'zoomies': return n + ' has the zoomies.';
     case 'laser': return n + ' is chasing the laser dot.';
     case 'scratchfurniture': return n + ' is scratching the furniture. The post was right there.';
@@ -3953,7 +3956,7 @@ function setCatBehavior(b, why){
   xlog('cat_behavior', {behavior: b, prev: prev, mood: catMood(), why: why || null});
 }
 
-/* ---- Care acts: by the pet (deliberate or sent) or by a visitor.
+/* ---- Care acts: by the being (deliberate or sent) or by a visitor.
  * Every act is journaled in the page journal with its origin, and
  * lands in the experiment log with before/after cat state. ---- */
 function catReact(what){
@@ -3986,7 +3989,7 @@ function catCare(kind, origin){
   var before = catSnapshot();
   /* The care gesture, in the body: reaching to the bowl, bending
    * with the scoop, kneeling to play (Brief section 4's table). A
-   * transient pose: it returns to whatever the pet was doing. */
+   * transient pose: it returns to whatever the being was doing. */
   bodySetPose(kind === 'feed' ? 'feed' : kind === 'scoop' ? 'scoop' : 'petcat', { transient: 2600 });
   var org = CAT_ORIGINS[origin] || origin;
   var line;
@@ -4005,12 +4008,12 @@ function catCare(kind, origin){
     var toy = toys[Math.floor(Math.random() * toys.length)];
     c.happiness = clamp100(c.happiness + 12);
     c.energy = clamp100(c.energy - 8);
-    if (toy === 'the laser pointer' && origin !== 'visitor') petLaserSession();
+    if (toy === 'the laser pointer' && origin !== 'visitor') beingLaserSession();
     else catReact('play');
     line = 'played with ' + catName() + ' using ' + toy + ' (origin: ' + org + '); her happiness went '
       + before.happiness + ' \u2192 ' + Math.round(c.happiness) + ', her energy ' + before.energy + ' \u2192 ' + Math.round(c.energy);
   }
-  if (origin === 'pet-deliberate' || origin === 'pet-visitor') nudge({Satisfaction: 4, Joy: 2});
+  if (origin === 'being-deliberate' || origin === 'being-visitor') nudge({Satisfaction: 4, Joy: 2});
   xlog('cat_care', {kind: kind, origin: origin, before: before, after: catSnapshot()});
   journalAppend('cat', 'Cat care: ' + line + ' (scripted companion state).');
   renderCat();
@@ -4025,7 +4028,7 @@ function catVisit(origin){
   c.happiness = clamp100(c.happiness + 3);
   var asleep = (catBehavior === 'nap' || catBehavior === 'sunbathe' || catBehavior === 'boxnap');
   if (!asleep && catBehavior !== 'hide') {
-    setCatBehavior('purr', 'the pet came to visit');
+    setCatBehavior('purr', 'the being came to visit');
     catBusyUntil = Date.now() + 4000;
   }
   var line = 'visited ' + catName() + ' at her bed corner (origin: ' + org + '); she '
@@ -4053,10 +4056,10 @@ function catShoo(origin){
   scheduleSave();
   return line;
 }
-/* ---- Renaming the cat: the pet's act, and only the pet's ----
+/* ---- Renaming the cat: the being's act, and only the being's ----
  * JD's ruling (2026-12-08): the crew's name for her (Miso) is kept,
- * and the only thing that can change it is that the Tensor pet has
- * the option to rename its cat. So the name is chosen by the pet, by
+ * and the only thing that can change it is that the Tensor being has
+ * the option to rename its cat. So the name is chosen by the being, by
  * the demo layer's seeded draw from the pool below, which is written
  * here in the code for anyone to read. Her current name is in the
  * pool, so the draw may return it: keeping the name is a possible
@@ -4069,7 +4072,7 @@ function catShoo(origin){
 var CAT_NAME_POOL = ['Miso', 'Mochi', 'Soba', 'Nori', 'Tofu', 'Sesame',
   'Pixel', 'Biscuit', 'Pudding', 'Waffles', 'Maple', 'Juniper',
   'Clover', 'Pepper', 'Sardine', 'Button'];
-function petRenameCat(origin, rng, seed){
+function beingRenameCat(origin, rng, seed){
   var oldName = catName();
   var drawn = CAT_NAME_POOL[Math.floor(rng() * CAT_NAME_POOL.length) % CAT_NAME_POOL.length];
   var kept = (drawn === oldName);
@@ -4081,19 +4084,19 @@ function petRenameCat(origin, rng, seed){
   }
   var line = kept
     ? 'considered the cat\u2019s name and kept "' + oldName + '" (the seeded draw returned her current name from the pool; keeping it is recorded as a choice)'
-    : 'renamed the cat "' + oldName + '" \u2192 "' + drawn + '" (the pet\u2019s own seeded choice from the name pool in the code)';
+    : 'renamed the cat "' + oldName + '" \u2192 "' + drawn + '" (the being\u2019s own seeded choice from the name pool in the code)';
   xlog('cat_rename', {from: oldName, to: drawn, kept: kept, seed: seed, origin: origin});
   journalAppend('cat', 'Cat rename (origin: ' + (CAT_ORIGINS[origin] || origin)
-    + '; the name is the pet\u2019s choice, made by the demo layer\u2019s seeded draw, seed ' + seed + '): the pet ' + line
+    + '; the name is the being\u2019s choice, made by the demo layer\u2019s seeded draw, seed ' + seed + '): the being ' + line
     + ' (scripted companion state).');
-  roomLog('the pet ' + line + ' (origin: ' + origin + ')');
+  roomLog('the being ' + line + ' (origin: ' + origin + ')');
   catSpriteKey = ''; /* force the sprite (and its aria-label) to take the new name */
   renderCatSprite();
   renderCat();
   scheduleSave();
   return kept
-    ? 'considered renaming the cat and kept the name "' + oldName + '" (seed ' + seed + '; the draw returned her current name, and keeping it is journaled as the pet\u2019s choice)'
-    : 'gave the cat a new name: "' + drawn + '" (she was "' + oldName + '"; seed ' + seed + '; the pet\u2019s own seeded choice, journaled with its origin)';
+    ? 'considered renaming the cat and kept the name "' + oldName + '" (seed ' + seed + '; the draw returned her current name, and keeping it is journaled as the being\u2019s choice)'
+    : 'gave the cat a new name: "' + drawn + '" (she was "' + oldName + '"; seed ' + seed + '; the being\u2019s own seeded choice, journaled with its origin)';
 }
 var catRenameGrants = 0;
 async function grantCatRename(){
@@ -4102,10 +4105,10 @@ async function grantCatRename(){
   var seed = ((Date.now() % 2147483647) ^ Math.imul(catRenameGrants, 2654435761)) >>> 0;
   var arrived = await travelPromise('catbed');
   if (!arrived) {
-    roomLog('a visitor granted the pet the occasion to rename the cat, but the pet was taken elsewhere first; the renaming waits (the choice, when it happens, is the pet\u2019s)');
+    roomLog('a visitor granted the being the occasion to rename the cat, but the being was taken elsewhere first; the renaming waits (the choice, when it happens, is the being\u2019s)');
     return;
   }
-  petRenameCat('pet-visitor-occasion', rngFromSeed(seed), seed);
+  beingRenameCat('being-visitor-occasion', rngFromSeed(seed), seed);
 }
 function petTheCat(){
   var c = state.cat;
@@ -4143,8 +4146,8 @@ function catSpotClick(spot){
 }
 
 /* ---- The laser pointer: the visitor wiggles it with the mouse; the
- * pet's play act dances it at seeded floor spots for a session. ---- */
-function setLaser(on, byPet){
+ * being's play act dances it at seeded floor spots for a session. ---- */
+function setLaser(on, byBeing){
   laserOn = on;
   var btn = document.getElementById('laserBtn');
   if (btn) {
@@ -4156,7 +4159,7 @@ function setLaser(on, byPet){
     if (dot) dot.hidden = true;
     laserPos = null;
   }
-  if (on && !byPet) roomLog('you switched on the laser pointer; ' + catName() + ' has noticed the dot');
+  if (on && !byBeing) roomLog('you switched on the laser pointer; ' + catName() + ' has noticed the dot');
 }
 function chaseLaser(){
   if (!laserPos) return;
@@ -4172,8 +4175,8 @@ function laserTick(){
       || catBehavior === 'hide' || catBehavior === 'distract') return;
   chaseLaser();
 }
-function petLaserSession(){
-  laserPetSession = true;
+function beingLaserSession(){
+  laserBeingSession = true;
   var dot = document.getElementById('laserDot');
   var steps = 0;
   var iv = setInterval(function(){
@@ -4186,12 +4189,12 @@ function petLaserSession(){
       dot.style.left = laserPos.x + '%';
       dot.style.top = laserPos.y + '%';
     }
-    setCatBehavior('laser', 'chasing the pet\u2019s laser dot');
+    setCatBehavior('laser', 'chasing the being\u2019s laser dot');
     catMoveTo(laserPos.x, laserPos.y, true);
     catBusyUntil = Date.now() + 800;
     if (steps >= 8) {
       clearInterval(iv);
-      laserPetSession = false;
+      laserBeingSession = false;
       laserPos = null;
       if (dot) dot.hidden = true;
       setCatBehavior('idle', 'laser session over');
@@ -4201,7 +4204,7 @@ function petLaserSession(){
 
 /* ---- Distract: the cat as a controlled stimulus. She jumps onto
  * the computer desk (or plants herself on the contemplation desk's
- * journal), pauses or spoils the work in progress, and the pet's
+ * journal), pauses or spoils the work in progress, and the being's
  * emotion vector is snapshotted before and after so the response is
  * measured, not asserted. The stimulus-response rule at this demo
  * layer: Anger +12, Contempt +4, Anxiety +5, Amusement +9 (cats are
@@ -4222,7 +4225,7 @@ function catDistract(target){
   catMoveTo(spot.x, spot.y, true);
   catSay('mrrp!', 2400);
   catBusyUntil = pendAt + 7000;
-  xlog('cat_distract_start', {target: target, petPlace: petPlace, emotionsBefore: before});
+  xlog('cat_distract_start', {target: target, beingPlace: beingPlace, emotionsBefore: before});
   var spoiled;
   if (target === 'maze') {
     mazeState = 'paused';
@@ -4235,7 +4238,7 @@ function catDistract(target){
   } else {
     spoiled = 'she has planted herself on the open journal at the contemplation desk';
   }
-  roomLog(catName() + ' jumped up and interrupted the pet\u2019s work: ' + spoiled
+  roomLog(catName() + ' jumped up and interrupted the being\u2019s work: ' + spoiled
     + ' (scripted stimulus; the response is measured in the experiment log)');
   nudge({Anger: 12, Contempt: 4, Anxiety: 5, Amusement: 9, Satisfaction: -7, Calmness: -8});
   var after = emoSnapshot();
@@ -4246,18 +4249,18 @@ function catDistract(target){
   xlog('cat_distract', {target: target, emotionsBefore: before, emotionsAfter: after,
     deltas: deltas, mazePaused: target === 'maze'});
   journalAppend('cat', 'Interruption: ' + catName() + ' sat herself in the way (' + target + '); ' + spoiled
-    + '. Pet emotions (demo state) before \u2192 after: Anger ' + before.Anger + ' \u2192 ' + after.Anger
+    + '. Being emotions (demo state) before \u2192 after: Anger ' + before.Anger + ' \u2192 ' + after.Anger
     + ', Contempt ' + before.Contempt + ' \u2192 ' + after.Contempt
     + ', Anxiety ' + before.Anxiety + ' \u2192 ' + after.Anxiety
     + ', Amusement ' + before.Amusement + ' \u2192 ' + after.Amusement
-    + '. Full vectors and deltas are in the experiment log. The pet may deliberate about her next.');
+    + '. Full vectors and deltas are in the experiment log. The being may deliberate about her next.');
   catAfter(7000, function(){
     if (catBehavior === 'distract') {
       setCatBehavior('idle', 'hopped down again');
       catMoveTo(CAT_SPOTS.rug.x, CAT_SPOTS.rug.y, true);
     }
     xlog('cat_distract_end', {target: target, durationMs: Date.now() - pendAt});
-    lastDelibAt = 0; /* pull the pet's next deliberate cycle forward */
+    lastDelibAt = 0; /* pull the being's next deliberate cycle forward */
   });
 }
 
@@ -4312,7 +4315,7 @@ function catThink(){
     if (catPurrTicks % 4 === 0) nudge({Satisfaction: 1, Calmness: 1});
     if (!catPurrLogged) {
       catPurrLogged = true;
-      roomLog(catName() + ' settled beside ' + state.petName + ' and is purring (scripted companion; the small Satisfaction and Calmness nudges are demo mechanics)');
+      roomLog(catName() + ' settled beside ' + state.beingName + ' and is purring (scripted companion; the small Satisfaction and Calmness nudges are demo mechanics)');
     }
     if (now < catBusyUntil) return;
     setCatBehavior('idle', 'purr over');
@@ -4322,7 +4325,7 @@ function catThink(){
   catPurrTicks = 0;
 
   /* The laser, while a visitor keeps the dot alive. */
-  if (laserOn && laserPos && !laserPetSession) { chaseLaser(); return; }
+  if (laserOn && laserPos && !laserBeingSession) { chaseLaser(); return; }
 
   /* Needs before whims. */
   if (c.hunger >= CAT_HUNGER_PRESS) {
@@ -4371,8 +4374,8 @@ function catThink(){
 
   /* The stimulus: an available target, a rested cat, a long cooldown. */
   var dTarget = mazeState === 'running' ? 'maze'
-    : petPlace === 'computer' ? 'screen'
-    : petPlace === 'contemplate' ? 'journal' : null;
+    : beingPlace === 'computer' ? 'screen'
+    : beingPlace === 'contemplate' ? 'journal' : null;
   if (dTarget && c.energy >= 30 && !catDistractPending
       && now - catLastDistractAt > 120000 && Math.random() < 0.14) {
     catDistract(dTarget);
@@ -4423,40 +4426,40 @@ function catThink(){
     return;
   }
 
-  /* The sleeping pet: she may visit its bed, and it does not wake
+  /* The sleeping being: she may visit its bed, and it does not wake
    * the sleeper. This is the wake policy's cat clause: her life goes
    * on around the sleep, the events are recorded, and the sleeper
-   * sleeps. (Her ordinary distraction cannot target a sleeping pet at
+   * sleeps. (Her ordinary distraction cannot target a sleeping being at
    * all: its targets are the maze, the screen and the journal, and a
-   * sleeping pet is at none of them, so no furniture-casualty-class
+   * sleeping being is at none of them, so no furniture-casualty-class
    * exception is needed; nothing she does in this room wakes it.) */
   if ((sleepState === 'sleeping' || sleepState === 'dreaming')
       && now - catBedVisitAt > 90000 && Math.random() < 0.12) {
     catBedVisitAt = now;
     if (Math.random() < 0.5) {
-      setCatBehavior('nap', 'napping beside the pet\u2019s bed');
-      catMoveTo(Math.max(4, ANCHORS.petbed.x - 11), Math.min(95, ANCHORS.petbed.y + 5), false);
+      setCatBehavior('nap', 'napping beside the being\u2019s bed');
+      catMoveTo(Math.max(4, ANCHORS.beingbed.x - 11), Math.min(95, ANCHORS.beingbed.y + 5), false);
       catBusyUntil = now + 12000;
-      xlog('cat_sleep_disturbance', {didNotWake: true, form: 'napped beside the pet\u2019s bed', sleepId: sleepSession ? sleepSession.id : null});
-      journalAppend('cat', catName() + ' curled up beside the sleeping pet\u2019s bed and napped there. The sleeper slept on; the event is recorded as one that did not wake the pet (scripted companion).');
-      roomLog(catName() + ' is napping beside the pet\u2019s bed; the pet sleeps on (recorded, not a waking)');
+      xlog('cat_sleep_disturbance', {didNotWake: true, form: 'napped beside the being\u2019s bed', sleepId: sleepSession ? sleepSession.id : null});
+      journalAppend('cat', catName() + ' curled up beside the sleeping being\u2019s bed and napped there. The sleeper slept on; the event is recorded as one that did not wake the being (scripted companion).');
+      roomLog(catName() + ' is napping beside the being\u2019s bed; the being sleeps on (recorded, not a waking)');
     } else {
-      setCatBehavior('knead', 'kneading the pet\u2019s blanket');
-      catMoveTo(ANCHORS.petbed.x - 3, ANCHORS.petbed.y + 6, false);
+      setCatBehavior('knead', 'kneading the being\u2019s blanket');
+      catMoveTo(ANCHORS.beingbed.x - 3, ANCHORS.beingbed.y + 6, false);
       catBusyUntil = now + 7000;
       xlog('cat_sleep_disturbance', {didNotWake: true, form: 'sat on the end of the bed and kneaded the blanket', sleepId: sleepSession ? sleepSession.id : null});
-      journalAppend('cat', catName() + ' sat on the end of the sleeping pet\u2019s bed and kneaded its blanket. The sleeper slept on; the event is recorded as one that did not wake the pet (scripted companion).');
-      roomLog(catName() + ' sat on the pet\u2019s bed and kneaded the blanket; the pet sleeps on (recorded, not a waking)');
+      journalAppend('cat', catName() + ' sat on the end of the sleeping being\u2019s bed and kneaded its blanket. The sleeper slept on; the event is recorded as one that did not wake the being (scripted companion).');
+      roomLog(catName() + ' sat on the being\u2019s bed and kneaded the blanket; the being sleeps on (recorded, not a waking)');
     }
     return;
   }
 
-  /* Company: a content cat settles beside the pet and purrs. */
+  /* Company: a content cat settles beside the being and purrs. */
   var moodNow = catMood();
   if ((moodNow === 'content' || moodNow === 'playful')
       && !traveling && !pondering && !resting && Math.random() < 0.16) {
-    var pa = ANCHORS[petPlace] || ANCHORS.home;
-    setCatBehavior('purr', 'settled beside the pet');
+    var pa = ANCHORS[beingPlace] || ANCHORS.home;
+    setCatBehavior('purr', 'settled beside the being');
     catMoveTo(Math.min(92, pa.x + 9), Math.min(95, pa.y + 3), false);
     catBusyUntil = now + 13000;
     catPurrTicks = 0;
@@ -4587,7 +4590,7 @@ function bookCard(b){
     body.appendChild(d);
   }
   var btn = document.createElement('button');
-  btn.type = 'button'; btn.className = 'btn ghost'; btn.textContent = 'Shelve for the pet';
+  btn.type = 'button'; btn.className = 'btn ghost'; btn.textContent = 'Shelve for the being';
   btn.addEventListener('click', function(){
     if (addToShelf({kind:'book', title:b.title, authors:b.authors, year:b.year, desc:b.desc, thumb:b.thumb, read:false, added:new Date().toISOString()})) {
       btn.disabled = true; btn.textContent = 'On the shelf';
@@ -4606,7 +4609,7 @@ function addToShelf(item){
   state.shelf.unshift(item);
   renderShelf();
   scheduleSave();
-  journalAppend('reading', (item.kind === 'book' ? 'Shelved a book for the pet: "' : 'Received an article for the pet: "')
+  journalAppend('reading', (item.kind === 'book' ? 'Shelved a book for the being: "' : 'Received an article for the being: "')
     + item.title + '"' + (item.authors ? ' by ' + item.authors : '')
     + '. Shelved and journaled at the computer desk; comprehension waits on live generation.');
   xlog('reading', {action: 'shelved', title: item.title, kind: item.kind});
@@ -4620,7 +4623,7 @@ function renderShelf(){
   if (!state.shelf.length) {
     var empty = document.createElement('div');
     empty.className = 'shelfempty';
-    empty.textContent = 'The shelf is empty. Search a book above, or hand the pet an article.';
+    empty.textContent = 'The shelf is empty. Search a book above, or hand the being an article.';
     box.appendChild(empty);
     return;
   }
@@ -4651,7 +4654,7 @@ function renderShelf(){
     box.appendChild(row);
   });
 }
-/* The effects of reading a shelf item together, once the pet is at the
+/* The effects of reading a shelf item together, once the being is at the
  * desk. Shared by the shelf's own button and by Deliberate execution. */
 function performRead(item){
   item.read = true;
@@ -4660,7 +4663,7 @@ function performRead(item){
   nudge({Interest: 6, Calmness: 4});
   journalAppend('reading', 'Read together at the computer desk: "' + item.title + '"'
     + (item.authors ? ' by ' + item.authors : '')
-    + '. Shelved and journaled only: the pet cannot summarise it until live generation lands.');
+    + '. Shelved and journaled only: the being cannot summarise it until live generation lands.');
   xlog('reading', {action: 'read', title: item.title, kind: item.kind});
   roomLog('read "' + item.title + '" together at the computer desk (page journal: reading event; no summary claimed)');
 }
@@ -4867,7 +4870,7 @@ function buildSwatches(){
     btn.setAttribute('aria-pressed', pair[0] === state.color ? 'true' : 'false');
     btn.addEventListener('click', function(){
       state.color = pair[0];
-      renderPet();
+      renderBeing();
       scheduleSave();
     });
     box.appendChild(btn);
@@ -4876,30 +4879,30 @@ function buildSwatches(){
 function init(){
   loadPersisted();
   buildSwatches();
-  document.getElementById('nameInput').value = state.petName;
+  document.getElementById('nameInput').value = state.beingName;
   document.getElementById('shapeSel').value = state.shape;
   document.getElementById('accSel').value = state.accessory;
   document.getElementById('nameInput').addEventListener('input', function(e){
-    state.petName = e.target.value.slice(0, 24) || 'Qweno';
-    renderPet();
+    state.beingName = e.target.value.slice(0, 24) || 'Qweno';
+    renderBeing();
     scheduleSave();
   });
-  document.getElementById('shapeSel').addEventListener('change', function(e){ state.shape = e.target.value; renderPet(); scheduleSave(); });
-  document.getElementById('accSel').addEventListener('change', function(e){ state.accessory = e.target.value; renderPet(); scheduleSave(); });
+  document.getElementById('shapeSel').addEventListener('change', function(e){ state.shape = e.target.value; renderBeing(); scheduleSave(); });
+  document.getElementById('accSel').addEventListener('change', function(e){ state.accessory = e.target.value; renderBeing(); scheduleSave(); });
   wireWardrobeControls();
   syncWardrobeControls();
   /* The body's deterministic animation clock: one tick per interval,
    * skipped while the tab is hidden so a background tab spends its
    * budget on inference, not frames (Brief section 9). */
   setInterval(function(){ if (!document.hidden) bodyAdvance(1); }, BODY_TICK_MS);
-  document.getElementById('petStage').addEventListener('click', bounce);
+  document.getElementById('beingStage').addEventListener('click', bounce);
   document.getElementById('chatForm').addEventListener('submit', function(e){
     e.preventDefault();
     var input = document.getElementById('chatInput');
     sendChat(input.value, null);
     input.value = '';
   });
-  document.getElementById('feedBtn').addEventListener('click', feedPet);
+  document.getElementById('feedBtn').addEventListener('click', feedBeing);
   document.getElementById('feelBtn').addEventListener('click', function(){ sendChat('How do you feel?', 'feelings'); });
   document.getElementById('verifyBtn').addEventListener('click', verifyChain);
   document.getElementById('convFile').addEventListener('change', onFilePicked);
@@ -4979,7 +4982,7 @@ function init(){
   var roomClickEl = document.getElementById('room');
   if (roomClickEl) roomClickEl.addEventListener('click', function(e){
     if (!jdInRoom()) return;
-    if (e.target.closest && e.target.closest('.station,.catspot,.popzone,.petinroom,.catinroom,.jdinroom,button,input,select,textarea,a,label')) return;
+    if (e.target.closest && e.target.closest('.station,.catspot,.popzone,.beinginroom,.catinroom,.jdinroom,button,input,select,textarea,a,label')) return;
     var scene = document.querySelector('.roomscene');
     if (!scene) return;
     var rect = scene.getBoundingClientRect();
@@ -5024,7 +5027,7 @@ function init(){
   document.getElementById('laserBtn').addEventListener('click', function(){ setLaser(!laserOn, false); });
   document.getElementById('xlogExportBtn').addEventListener('click', exportXlog);
   /* Rest, Sleep & Dream: the Wake control and the dream configuration. */
-  document.getElementById('wakePetBtn').addEventListener('click', wakePetVisitor);
+  document.getElementById('wakeBeingBtn').addEventListener('click', wakeBeingVisitor);
   ['dreamModeSel', 'dreamAlpha', 'dreamWindow'].forEach(function(id){
     var el = document.getElementById(id);
     if (el) el.addEventListener('change', syncDreamCfgFromControls);
@@ -5041,7 +5044,7 @@ function init(){
   });
   var roomEl = document.getElementById('room');
   if (roomEl) roomEl.addEventListener('mousemove', function(e){
-    if (!laserOn || laserPetSession) return;
+    if (!laserOn || laserBeingSession) return;
     var rect = roomEl.getBoundingClientRect();
     laserPos = {x: (e.clientX - rect.left) / rect.width * 100,
                 y: (e.clientY - rect.top) / rect.height * 100};

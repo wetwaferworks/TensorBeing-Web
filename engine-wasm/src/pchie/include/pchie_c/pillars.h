@@ -161,7 +161,7 @@ void pchie_pillars_digest(const pchie_pillars *pp, pchie_pillar_kind kind, uint8
  * as an empty pillar). Round-trip is byte-exact. */
 bool pchie_pillars_save(pchie_pillars *pp, const char *dir, pchie_err *err);
 bool pchie_pillars_load(pchie_pillars *pp, const char *dir, pchie_err *err);
-/* A LINKED load, for a new sitting of the same self (Tensor Pets, Dec 6, 2026): the same
+/* A LINKED load, for a new sitting of the same self (Tensor Beings, Dec 6, 2026): the same
  * parse as pchie_pillars_load, but every pillar seals its PCHIE_PILLAR_EV_LOAD record, a
  * missing file included (count 0), and each record carries the previous sitting's final
  * journal head after the count: u8 kind | u64be entry count | prev head[32]. A fresh

@@ -72,7 +72,7 @@ family/flags it does not implement rather than guess.
 
 **Expected common case (JD refinement, 2026-12-08).** Within that
 preference, the defaults the rest of the system is built around are:
-**seat packs** — the packs loaded into the pet's left and right hemispheres —
+**seat packs** — the packs loaded into the being's left and right hemispheres —
 are **UDEC8 converts** for both hemispheres; **recombinant output packs**
 (the children produced by breeding) default to **UDEC8**, with **UDEC12 as
 the preferred step-up** when a child's fidelity target calls for more

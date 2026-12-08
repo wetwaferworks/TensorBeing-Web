@@ -7,40 +7,40 @@
  *                 tpw_udec_load_tensor, tpw_udec_decode_row, tpw_udec_dtc_apply
  *   uniform     : tpw_upack_open/close/deep_check, tpw_upack_load_tensor,
  *                 tpw_upack_decode_row, tpw_u8dtc_dot_all
- *   pet         : tpw_pet_open/close, tpw_pet_seat (the harness's native
+ *   being         : tpw_being_open/close, tpw_being_seat (the harness's native
  *                 seat path: seats all three seats and seals the binding
  *                 in the journal; takes UDEC packs since the port's
  *                 flag-32 extension to nq2_stream, and uniform packs as
- *                 before), tpw_pet_seat_udec (a lighter adapter-level
+ *                 before), tpw_being_seat_udec (a lighter adapter-level
  *                 directed bind of a UDEC pack into BOTH hemispheres,
  *                 without the seating ceremony; the harness seat route
- *                 above is the default pipeline), tpw_pet_verify,
- *                 tpw_pet_journal_write/verify
- *   reflect     : tpw_pet_avatar_propose_default/decide/decide_default/state,
- *                 tpw_pet_mirror (+ form/parts/garments/digest getters over
- *                 the last successful mirror), tpw_pet_meditate (+ journal
+ *                 above is the default pipeline), tpw_being_verify,
+ *                 tpw_being_journal_write/verify
+ *   reflect     : tpw_being_avatar_propose_default/decide/decide_default/state,
+ *                 tpw_being_mirror (+ form/parts/garments/digest getters over
+ *                 the last successful mirror), tpw_being_meditate (+ journal
  *                 length/window/emotion getters over the last meditation),
- *                 tpw_pet_contemplate, tpw_pet_contemplate_decide (the named
+ *                 tpw_being_contemplate, tpw_being_contemplate_decide (the named
  *                 bypass; always refuses, as upstream). The avatar is held
  *                 alongside the session's pillars, bound to the session's
  *                 (metacognate) journal, in no hemisphere slot. All of these
  *                 fail closed: -1 with tpw_last_error set, no defaults
  *                 invented at the boundary.
- *   dream       : tpw_pet_rest, tpw_pet_sleep (+ sleep id getter),
- *                 tpw_pet_dream (+ result getters over the last dream),
- *                 tpw_pet_wake (+ ponder-owed / dream id getters over the
- *                 last wake), tpw_pet_dream_state, tpw_pet_dream_set_model.
+ *   dream       : tpw_being_rest, tpw_being_sleep (+ sleep id getter),
+ *                 tpw_being_dream (+ result getters over the last dream),
+ *                 tpw_being_wake (+ ponder-owed / dream id getters over the
+ *                 last wake), tpw_being_dream_state, tpw_being_dream_set_model.
  *                 The dreamer is session-held exactly like the avatar,
  *                 bound to the same journal; the dream's episodic snapshot
  *                 is built from the session's captured record log (indices
  *                 and payload lengths), never from record contents. Event
  *                 codes 27..31 (dream.h). Same fail-closed convention.
- *   body        : tpw_pet_body_snapshot (+ the snapshot's getters:
+ *   body        : tpw_being_body_snapshot (+ the snapshot's getters:
  *                 appearance state/form/digest, outfit and accessory
  *                 names, position/facing/posture/activity/animation/
  *                 frame/tick, the six components, the composed
- *                 expression), tpw_pet_body_tick, tpw_pet_body_step,
- *                 tpw_pet_body_apply, tpw_pet_body_update_expression,
+ *                 expression), tpw_being_body_tick, tpw_being_body_step,
+ *                 tpw_being_body_apply, tpw_being_body_update_expression,
  *                 and the vocabulary name getters. The body holder is
  *                 session-held exactly like the avatar: bound to the
  *                 session's avatar (its appearance authority) and to
@@ -68,8 +68,8 @@
 #include "udec_dtc_lane.h"
 #include "tpw_memfs.h"
 #include "tpw_adapter.h"
-#include "pchie_c/pet_session.h"
-#include "pchie_c/pet_seat.h"
+#include "pchie_c/being_session.h"
+#include "pchie_c/being_seat.h"
 #include "pchie_c/nq2_stream.h"
 #include "pchie_c/reflect.h"
 #include "pchie_c/dream.h"
@@ -233,16 +233,16 @@ int tpw_u8dtc_dot_all(const float *x, float *out) {
     return 0;
 }
 
-/* ---------------- pet session ---------------- */
-static pchie_pet_session g_sess;
+/* ---------------- being session ---------------- */
+static pchie_being_session g_sess;
 static pchie_rec_interpreter g_left, g_right;
-static int g_pet_open;
+static int g_being_open;
 
 /* ---------------- reflective functions (Stage C) ----------------
  * The avatar holder, the last meditation and the last contemplation are
- * session-held, alongside the pillars: created on tpw_pet_open, bound to
+ * session-held, alongside the pillars: created on tpw_being_open, bound to
  * the session's journal (g_sess.sys.journal, the metacognate chain whose
- * records the session log observes), and freed on tpw_pet_close. */
+ * records the session log observes), and freed on tpw_being_close. */
 static pchie_avatar *g_avatar;
 static const pchie_avatar_record *g_mirror_rec;
 static pchie_meditation g_med;
@@ -277,8 +277,8 @@ static void tpw_dream_reset(void);
 static int tpw_body_bind(void);
 static void tpw_body_reset(void);
 
-int tpw_pet_open(const char *self_dir, const char *persona) {
-    if (g_pet_open) { pchie_pet_session_close(&g_sess); g_pet_open = 0; }
+int tpw_being_open(const char *self_dir, const char *persona) {
+    if (g_being_open) { pchie_being_session_close(&g_sess); g_being_open = 0; }
     memset(&g_sess, 0, sizeof g_sess);
     g_left = tpw_interpreter_new(PCHIE_IV_LEFT);
     g_right = tpw_interpreter_new(PCHIE_IV_RIGHT);
@@ -289,40 +289,40 @@ int tpw_pet_open(const char *self_dir, const char *persona) {
      * uniform ladder's language (U4/U6/U8). The web port's seat policy is
      * family-aware and lives in the adapter: UDEC packs verify with
      * ud_open, uniform packs with up_open, each by its own family's rules. */
-    if (!pchie_pet_session_open(&g_sess, g_left, g_right, meta, 0, &err)) {
+    if (!pchie_being_session_open(&g_sess, g_left, g_right, meta, 0, &err)) {
         set_err(err.msg);
         return -1;
     }
-    g_pet_open = 1;
+    g_being_open = 1;
     if (tpw_reflect_bind() != 0) return -1;
     if (tpw_dream_bind() != 0) return -1;
     if (tpw_body_bind() != 0) return -1;
     if (self_dir && *self_dir) {
-        if (!pchie_pet_session_load_self(&g_sess, self_dir, persona ? persona : "", &err)) {
+        if (!pchie_being_session_load_self(&g_sess, self_dir, persona ? persona : "", &err)) {
             set_err(err.msg);
             return -1;
         }
     }
     return 0;
 }
-void tpw_pet_close(void) {
+void tpw_being_close(void) {
     tpw_reflect_reset();
     tpw_dream_reset();
     tpw_body_reset();
-    if (g_pet_open) pchie_pet_session_close(&g_sess);
-    g_pet_open = 0;
+    if (g_being_open) pchie_being_session_close(&g_sess);
+    g_being_open = 0;
 }
-/* The harness's native seat path (pet_session_seat -> seat_all): streams
+/* The harness's native seat path (being_session_seat -> seat_all): streams
  * and verifies the pack through nq2_stream and seals every seat in the
  * journal. Since the port's flag-32 extension (see nq2_stream.c's
  * divergence note) this route takes UDEC packs as well as uniform ones;
  * JD's default pipeline (UDEC8 seated in both hemispheres) runs here. */
-int tpw_pet_seat(const char *pack) {
-    if (!g_pet_open) { set_err("tpw_pet_seat: no session"); return -1; }
+int tpw_being_seat(const char *pack) {
+    if (!g_being_open) { set_err("tpw_being_seat: no session"); return -1; }
     pchie_err err;
     pchie_err_clear(&err);
-    pchie_pet_seating out;
-    if (!pchie_pet_session_seat(&g_sess, pack, stdout, &out, &err)) { set_err(err.msg); return -1; }
+    pchie_being_seating out;
+    if (!pchie_being_session_seat(&g_sess, pack, stdout, &out, &err)) { set_err(err.msg); return -1; }
     return 0;
 }
 /* A UDEC pack (UDEC8 unless a wider one is given) bound into BOTH
@@ -333,10 +333,10 @@ int tpw_pet_seat(const char *pack) {
  *      ud_open before binding and keeps the old pack on any failure).
  * This bind is NOT journal-sealed: no seat records are written. It is
  * kept for callers that want the bind alone; the default pipeline seats
- * through tpw_pet_seat, whose binding IS sealed, now that the port's
+ * through tpw_being_seat, whose binding IS sealed, now that the port's
  * nq2_stream accepts flag 32 (see its divergence note). */
-int tpw_pet_seat_udec(const char *pack) {
-    if (!g_pet_open) { set_err("tpw_pet_seat_udec: no session"); return -1; }
+int tpw_being_seat_udec(const char *pack) {
+    if (!g_being_open) { set_err("tpw_being_seat_udec: no session"); return -1; }
     ud_pack U;
     char why[512];
     if (ud_open(&U, pack, why, sizeof why)) { set_err(why); return -1; }
@@ -350,23 +350,23 @@ int tpw_pet_seat_udec(const char *pack) {
     if (!g_right.ops->load_pack(g_right.self, pack, &err)) { set_err(err.msg); return -1; }
     return 0;
 }
-int tpw_pet_verify(void) {
-    if (!g_pet_open) return -1;
-    return pchie_pet_session_verify(&g_sess) ? 1 : 0;
+int tpw_being_verify(void) {
+    if (!g_being_open) return -1;
+    return pchie_being_session_verify(&g_sess) ? 1 : 0;
 }
-int tpw_pet_journal_write(const char *path) {
-    if (!g_pet_open) { set_err("tpw_pet_journal_write: no session"); return -1; }
+int tpw_being_journal_write(const char *path) {
+    if (!g_being_open) { set_err("tpw_being_journal_write: no session"); return -1; }
     pchie_err err;
     pchie_err_clear(&err);
-    if (!pchie_pet_session_write_journal(&g_sess, path, &err)) { set_err(err.msg); return -1; }
+    if (!pchie_being_session_write_journal(&g_sess, path, &err)) { set_err(err.msg); return -1; }
     return 0;
 }
-int tpw_pet_journal_verify(const char *path, uint8_t *head_out, size_t *n_out) {
+int tpw_being_journal_verify(const char *path, uint8_t *head_out, size_t *n_out) {
     pchie_err err;
     pchie_err_clear(&err);
     uint8_t head[32];
     size_t n = 0;
-    if (!pchie_pet_journal_verify_file(path, head, &n, &err)) { set_err(err.msg); return -1; }
+    if (!pchie_being_journal_verify_file(path, head, &n, &err)) { set_err(err.msg); return -1; }
     if (head_out) memcpy(head_out, head, 32);
     if (n_out) *n_out = n;
     return 0;
@@ -374,14 +374,14 @@ int tpw_pet_journal_verify(const char *path, uint8_t *head_out, size_t *n_out) {
 
 /* ---------------- reflective API ---------------- */
 static int tpw_reflect_ready(const char *who) {
-    if (!g_pet_open || !g_avatar) { char b[128]; snprintf(b, sizeof b, "%s: no session", who); set_err(b); return -1; }
+    if (!g_being_open || !g_avatar) { char b[128]; snprintf(b, sizeof b, "%s: no session", who); set_err(b); return -1; }
     return 0;
 }
 /* Propose the anthropomorphic default record (PROPOSED only; mirror still
  * fails closed until a decision). A decided record is never replaced by a
  * proposal (upstream refuses, and so does this boundary). */
-int tpw_pet_avatar_propose_default(void) {
-    if (tpw_reflect_ready("tpw_pet_avatar_propose_default") != 0) return -1;
+int tpw_being_avatar_propose_default(void) {
+    if (tpw_reflect_ready("tpw_being_avatar_propose_default") != 0) return -1;
     pchie_avatar_record rec;
     pchie_avatar_record_default(&rec);
     pchie_err err; pchie_err_clear(&err);
@@ -391,16 +391,16 @@ int tpw_pet_avatar_propose_default(void) {
 }
 /* Decide the pending proposal (validated at the DECIDED standard and
  * sealed as event 26 before the state moves). */
-int tpw_pet_avatar_decide(void) {
-    if (tpw_reflect_ready("tpw_pet_avatar_decide") != 0) return -1;
+int tpw_being_avatar_decide(void) {
+    if (tpw_reflect_ready("tpw_being_avatar_decide") != 0) return -1;
     pchie_err err; pchie_err_clear(&err);
     if (!pchie_avatar_decide(g_avatar, &err)) { set_err(err.msg); return -1; }
     return 0;
 }
 /* The direct decide path: decide the default record in one act (the amend
  * analogue; same validation, same event-26 seal). */
-int tpw_pet_avatar_decide_default(void) {
-    if (tpw_reflect_ready("tpw_pet_avatar_decide_default") != 0) return -1;
+int tpw_being_avatar_decide_default(void) {
+    if (tpw_reflect_ready("tpw_being_avatar_decide_default") != 0) return -1;
     pchie_avatar_record rec;
     pchie_avatar_record_default(&rec);
     pchie_err err; pchie_err_clear(&err);
@@ -409,38 +409,38 @@ int tpw_pet_avatar_decide_default(void) {
 }
 /* PCHIE_ENTRY_PROPOSED (0) / PCHIE_ENTRY_DECIDED (1), or -1 when no record
  * is held (or no session is open). */
-int tpw_pet_avatar_state(void) {
-    if (!g_pet_open || !g_avatar) return -1;
+int tpw_being_avatar_state(void) {
+    if (!g_being_open || !g_avatar) return -1;
     return pchie_avatar_state(g_avatar);
 }
 /* Mirror: the pure read. Fails closed (-1, plain error) when nothing is
  * held or only proposed; on success the decided record is cached for the
  * getters below. Seals nothing, writes nothing. */
-int tpw_pet_mirror(void) {
-    if (tpw_reflect_ready("tpw_pet_mirror") != 0) return -1;
+int tpw_being_mirror(void) {
+    if (tpw_reflect_ready("tpw_being_mirror") != 0) return -1;
     const pchie_avatar_record *out = NULL;
     pchie_err err; pchie_err_clear(&err);
     if (!pchie_reflect_mirror(g_avatar, &out, &err)) { g_mirror_rec = NULL; set_err(err.msg); return -1; }
     g_mirror_rec = out;
     return 0;
 }
-int tpw_pet_mirror_form(char *out, size_t cap) {
-    if (!g_mirror_rec || !out || cap == 0) { set_err("tpw_pet_mirror_form: no mirrored record"); return -1; }
+int tpw_being_mirror_form(char *out, size_t cap) {
+    if (!g_mirror_rec || !out || cap == 0) { set_err("tpw_being_mirror_form: no mirrored record"); return -1; }
     snprintf(out, cap, "%s", g_mirror_rec->form);
     return 0;
 }
-int tpw_pet_mirror_parts(void) { return g_mirror_rec ? (int)g_mirror_rec->n_parts : -1; }
-int tpw_pet_mirror_garments(void) { return g_mirror_rec ? (int)g_mirror_rec->n_garments : -1; }
-int tpw_pet_mirror_digest(uint8_t *out) {
-    if (!g_mirror_rec || !out) { set_err("tpw_pet_mirror_digest: no mirrored record"); return -1; }
+int tpw_being_mirror_parts(void) { return g_mirror_rec ? (int)g_mirror_rec->n_parts : -1; }
+int tpw_being_mirror_garments(void) { return g_mirror_rec ? (int)g_mirror_rec->n_garments : -1; }
+int tpw_being_mirror_digest(uint8_t *out) {
+    if (!g_mirror_rec || !out) { set_err("tpw_being_mirror_digest: no mirrored record"); return -1; }
     pchie_avatar_record_digest(g_mirror_rec, PCHIE_ENTRY_DECIDED, out);
     return 0;
 }
 /* Meditate: assembles from the session pillars via the seal-free sample
  * read and seals exactly one event-23 act record into the session journal.
  * window == 0 selects the upstream default window. */
-int tpw_pet_meditate(int window) {
-    if (tpw_reflect_ready("tpw_pet_meditate") != 0) return -1;
+int tpw_being_meditate(int window) {
+    if (tpw_reflect_ready("tpw_being_meditate") != 0) return -1;
     if (g_med_valid) { pchie_meditation_free(&g_med); g_med_valid = 0; }
     pchie_err err; pchie_err_clear(&err);
     if (!pchie_reflect_meditate(g_sess.pp, &g_sess.sys.journal, window > 0 ? (size_t)window : 0, &g_med, &err)) {
@@ -449,19 +449,19 @@ int tpw_pet_meditate(int window) {
     g_med_valid = 1;
     return 0;
 }
-int tpw_pet_meditate_journal_length(void) { return g_med_valid ? (int)g_med.journal_length : -1; }
-int tpw_pet_meditate_journal_window(void) { return g_med_valid ? (int)g_med.journal_window : -1; }
+int tpw_being_meditate_journal_length(void) { return g_med_valid ? (int)g_med.journal_length : -1; }
+int tpw_being_meditate_journal_window(void) { return g_med_valid ? (int)g_med.journal_window : -1; }
 /* The emotion value at a vocabulary index in the last meditation, or -1
  * when unset / out of range / no meditation has run. */
-int tpw_pet_meditate_emotion(int index) {
+int tpw_being_meditate_emotion(int index) {
     if (!g_med_valid || index < 0 || index >= PCHIE_EMOTION_COUNT || !g_med.emotion_set[index]) return -1;
     return g_med.emotion[index];
 }
 /* Contemplate: routes a reasoned change into the ordinary pillar proposal
  * path (lands PROPOSED, never DECIDED) and seals exactly one event-24 act
  * record of its own. Empty reasoning is refused upstream, fail closed. */
-int tpw_pet_contemplate(int target, const char *key, const char *value, const char *reasoning) {
-    if (tpw_reflect_ready("tpw_pet_contemplate") != 0) return -1;
+int tpw_being_contemplate(int target, const char *key, const char *value, const char *reasoning) {
+    if (tpw_reflect_ready("tpw_being_contemplate") != 0) return -1;
     if (g_con_valid) { pchie_contemplation_free(&g_con); g_con_valid = 0; }
     pchie_err err; pchie_err_clear(&err);
     if (!pchie_reflect_contemplate(g_sess.pp, &g_sess.sys.journal, (pchie_pillar_kind)target, key, value,
@@ -474,9 +474,9 @@ int tpw_pet_contemplate(int target, const char *key, const char *value, const ch
 /* The named bypass: attempts to decide through the contemplation itself.
  * Upstream always fails closed; this boundary passes that refusal through
  * unchanged (-1, plain error, nothing decided). */
-int tpw_pet_contemplate_decide(void) {
-    if (tpw_reflect_ready("tpw_pet_contemplate_decide") != 0) return -1;
-    if (!g_con_valid) { set_err("tpw_pet_contemplate_decide: no contemplation"); return -1; }
+int tpw_being_contemplate_decide(void) {
+    if (tpw_reflect_ready("tpw_being_contemplate_decide") != 0) return -1;
+    if (!g_con_valid) { set_err("tpw_being_contemplate_decide: no contemplation"); return -1; }
     pchie_err err; pchie_err_clear(&err);
     if (!pchie_contemplation_decide(&g_con, g_sess.pp, &err)) { set_err(err.msg); return -1; }
     return 0; /* unreachable while upstream fails closed */
@@ -484,7 +484,7 @@ int tpw_pet_contemplate_decide(void) {
 
 /* ---------------- rest & dream API ----------------
  * The dreamer is session-held exactly like the avatar: created on
- * tpw_pet_open, bound to the session's journal, freed on tpw_pet_close.
+ * tpw_being_open, bound to the session's journal, freed on tpw_being_close.
  * The episodic snapshot for a dream is built here from the session's
  * captured record log (g_sess.log): each fragment is a journal index plus
  * its payload length, taken from the capture the chain's own observer
@@ -516,28 +516,28 @@ static int tpw_dream_bind(void) {
     return 0;
 }
 static int tpw_dream_ready(const char *who) {
-    if (!g_pet_open || !g_dreamer) { char b[128]; snprintf(b, sizeof b, "%s: no session", who); set_err(b); return -1; }
+    if (!g_being_open || !g_dreamer) { char b[128]; snprintf(b, sizeof b, "%s: no session", who); set_err(b); return -1; }
     return 0;
 }
 /* The dreamer's cognitive state (PCHIE_DREAM_STATE_*), or -1 with no
  * session. */
-int tpw_pet_dream_state(void) {
-    if (!g_pet_open || !g_dreamer) return -1;
+int tpw_being_dream_state(void) {
+    if (!g_being_open || !g_dreamer) return -1;
     return pchie_dreamer_state(g_dreamer);
 }
 /* Register a seated model's identity for future dream records (slot:
  * 0 left, 1 right, 2 metacognate; digest: 32 identity bytes). */
-int tpw_pet_dream_set_model(int slot, const char *name, const uint8_t *digest) {
-    if (tpw_dream_ready("tpw_pet_dream_set_model") != 0) return -1;
-    if (!digest) { set_err("tpw_pet_dream_set_model: no digest"); return -1; }
+int tpw_being_dream_set_model(int slot, const char *name, const uint8_t *digest) {
+    if (tpw_dream_ready("tpw_being_dream_set_model") != 0) return -1;
+    if (!digest) { set_err("tpw_being_dream_set_model: no digest"); return -1; }
     pchie_err err; pchie_err_clear(&err);
     if (!pchie_dreamer_set_model(g_dreamer, slot, name, digest, &err)) { set_err(err.msg); return -1; }
     return 0;
 }
 /* rest(): AWAKE -> RESTING, sealing one event-27 act record. max_ms is
  * the rest's recorded bound; <= 0 means caller-managed (recorded as 0). */
-int tpw_pet_rest(int max_ms) {
-    if (tpw_dream_ready("tpw_pet_rest") != 0) return -1;
+int tpw_being_rest(int max_ms) {
+    if (tpw_dream_ready("tpw_being_rest") != 0) return -1;
     pchie_rest_config cfg;
     cfg.max_duration_ms = max_ms > 0 ? (uint64_t)max_ms : 0;
     pchie_rest_result res;
@@ -547,8 +547,8 @@ int tpw_pet_rest(int max_ms) {
 }
 /* sleep(): RESTING -> SLEEPING, sealing one event-28 act record. The
  * bound is required (upstream refuses an unbounded sleep). */
-int tpw_pet_sleep(int max_ms) {
-    if (tpw_dream_ready("tpw_pet_sleep") != 0) return -1;
+int tpw_being_sleep(int max_ms) {
+    if (tpw_dream_ready("tpw_being_sleep") != 0) return -1;
     pchie_sleep_config cfg;
     cfg.max_duration_ms = max_ms > 0 ? (uint64_t)max_ms : 0;
     pchie_err err; pchie_err_clear(&err);
@@ -557,19 +557,19 @@ int tpw_pet_sleep(int max_ms) {
     return 0;
 }
 /* The current/last sleep's id, or -1 when no sleep has begun. */
-int tpw_pet_sleep_id(void) { return g_sleep_valid ? (int)g_sleep_res.sleep_id : -1; }
+int tpw_being_sleep_id(void) { return g_sleep_valid ? (int)g_sleep_res.sleep_id : -1; }
 /* dream(): SLEEPING only, once per sleep. mode is PCHIE_DREAM_MODE_*
  * (0 DREAM-00 refuses upstream, 1 chronological, 2 random, 3 random +
  * alpha); window/count/max_fragment_len <= 0 select the native defaults
  * (whole snapshot / default count / no ceiling); alpha_milli is the
  * excitation coefficient in thousandths; the seed is seed_lo | seed_hi<<32. */
-int tpw_pet_dream(int mode, int window, int count, int max_fragment_len, int alpha_milli,
+int tpw_being_dream(int mode, int window, int count, int max_fragment_len, int alpha_milli,
                   uint32_t seed_lo, uint32_t seed_hi) {
-    if (tpw_dream_ready("tpw_pet_dream") != 0) return -1;
-    if (g_sess.log.oom) { set_err("tpw_pet_dream: the session's captured journal is incomplete; refusing"); return -1; }
+    if (tpw_dream_ready("tpw_being_dream") != 0) return -1;
+    if (g_sess.log.oom) { set_err("tpw_being_dream: the session's captured journal is incomplete; refusing"); return -1; }
     const size_t n = g_sess.log.n;
     pchie_episodic_fragment *frags = (pchie_episodic_fragment *)malloc((n ? n : 1) * sizeof *frags);
-    if (!frags) { set_err("tpw_pet_dream: out of memory (snapshot)"); return -1; }
+    if (!frags) { set_err("tpw_being_dream: out of memory (snapshot)"); return -1; }
     for (size_t i = 0; i < n; i++) {
         frags[i].journal_index = (uint64_t)i;
         frags[i].payload_len = (uint32_t)g_sess.log.v[i].len;
@@ -598,36 +598,36 @@ int tpw_pet_dream(int mode, int window, int count, int max_fragment_len, int alp
     return 0;
 }
 /* Getters over the last successful dream (-1 when none). */
-int tpw_pet_dream_id(void) { return g_dream_valid ? (int)g_dream_res.dream_id : -1; }
-int tpw_pet_dream_sleep_id(void) { return g_dream_valid ? (int)g_dream_res.sleep_id : -1; }
-int tpw_pet_dream_fragments(void) { return g_dream_valid ? (int)g_dream_res.n_fragments : -1; }
-int tpw_pet_dream_fragment(int i) {
+int tpw_being_dream_id(void) { return g_dream_valid ? (int)g_dream_res.dream_id : -1; }
+int tpw_being_dream_sleep_id(void) { return g_dream_valid ? (int)g_dream_res.sleep_id : -1; }
+int tpw_being_dream_fragments(void) { return g_dream_valid ? (int)g_dream_res.n_fragments : -1; }
+int tpw_being_dream_fragment(int i) {
     if (!g_dream_valid || i < 0 || (size_t)i >= g_dream_res.n_fragments) return -1;
     return (int)g_dream_res.fragment_index[i];
 }
-int tpw_pet_dream_eligible(void) { return g_dream_valid ? (int)g_dream_res.eligible : -1; }
-int tpw_pet_dream_termination(void) { return g_dream_valid ? g_dream_res.termination : -1; }
-int tpw_pet_dream_generated(void) { return g_dream_valid ? (int)g_dream_res.generated_tokens : -1; }
+int tpw_being_dream_eligible(void) { return g_dream_valid ? (int)g_dream_res.eligible : -1; }
+int tpw_being_dream_termination(void) { return g_dream_valid ? g_dream_res.termination : -1; }
+int tpw_being_dream_generated(void) { return g_dream_valid ? (int)g_dream_res.generated_tokens : -1; }
 /* wake(): RESTING|SLEEPING -> AWAKE, sealing one event-30 act record and,
  * after a dreamt sleep, the event-31 wake-ponder citation (JD's
  * amendment). The citation is a debt record: no ponder is executed at
  * this layer, and the getters below report it as owed, never as done. */
-int tpw_pet_wake(void) {
-    if (tpw_dream_ready("tpw_pet_wake") != 0) return -1;
+int tpw_being_wake(void) {
+    if (tpw_dream_ready("tpw_being_wake") != 0) return -1;
     pchie_err err; pchie_err_clear(&err);
     if (!pchie_dreamer_wake(g_dreamer, &g_wake_res, &err)) { set_err(err.msg); return -1; }
     g_wake_valid = 1;
     return 0;
 }
 /* Getters over the last successful wake (-1 when none). */
-int tpw_pet_wake_dreamt(void) { return g_wake_valid ? (g_wake_res.dreamt ? 1 : 0) : -1; }
-int tpw_pet_wake_ponder_owed(void) { return g_wake_valid ? (g_wake_res.ponder_owed ? 1 : 0) : -1; }
-int tpw_pet_wake_dream_id(void) { return g_wake_valid ? (int)g_wake_res.dream_id : -1; }
-int tpw_pet_wake_sleep_id(void) { return g_wake_valid ? (int)g_wake_res.sleep_id : -1; }
+int tpw_being_wake_dreamt(void) { return g_wake_valid ? (g_wake_res.dreamt ? 1 : 0) : -1; }
+int tpw_being_wake_ponder_owed(void) { return g_wake_valid ? (g_wake_res.ponder_owed ? 1 : 0) : -1; }
+int tpw_being_wake_dream_id(void) { return g_wake_valid ? (int)g_wake_res.dream_id : -1; }
+int tpw_being_wake_sleep_id(void) { return g_wake_valid ? (int)g_wake_res.sleep_id : -1; }
 
 /* ---------------- body schema API ----------------
  * The body holder is session-held exactly like the avatar and the
- * dreamer: created on tpw_pet_open, bound to the session's avatar (the
+ * dreamer: created on tpw_being_open, bound to the session's avatar (the
  * body's appearance authority: the body holds no appearance of its
  * own) and to the session's journal, then OPENED there. Opening a
  * stateless body seals the one BODY_BOOTSTRAP event (33) with the
@@ -635,9 +635,9 @@ int tpw_pet_wake_sleep_id(void) { return g_wake_valid ? (int)g_wake_res.sleep_id
  * the holder is created fresh per session, so the bootstrap seals
  * exactly once per session and never re-seals. Reads are the native
  * pure snapshot, cached here for the getters (the mirror pattern);
- * changes go through the native verbs: tpw_pet_body_step (one
- * walking step, sealing BODY_STATE 32), tpw_pet_body_apply (a field-
- * masked transition, sealing BODY_STATE 32) and tpw_pet_body_tick
+ * changes go through the native verbs: tpw_being_body_step (one
+ * walking step, sealing BODY_STATE 32), tpw_being_body_apply (a field-
+ * masked transition, sealing BODY_STATE 32) and tpw_being_body_tick
  * (the deterministic tick, sealing nothing: frame phase is derived).
  * The expression update composes the native descriptor from a
  * caller-supplied emotion vector; it seals nothing and writes
@@ -663,14 +663,14 @@ static int tpw_body_bind(void) {
     return 0;
 }
 static int tpw_body_ready(const char *who) {
-    if (!g_pet_open || !g_body) { char b[128]; snprintf(b, sizeof b, "%s: no session", who); set_err(b); return -1; }
+    if (!g_being_open || !g_body) { char b[128]; snprintf(b, sizeof b, "%s: no session", who); set_err(b); return -1; }
     return 0;
 }
 /* Refresh the cached snapshot from the holder (the native read is
  * pure: it seals nothing and changes nothing). The getters below
  * serve this cache; call this first. */
-int tpw_pet_body_snapshot(void) {
-    if (tpw_body_ready("tpw_pet_body_snapshot") != 0) return -1;
+int tpw_being_body_snapshot(void) {
+    if (tpw_body_ready("tpw_being_body_snapshot") != 0) return -1;
     pchie_body_snapshot(g_body, &g_body_snap);
     g_body_snap_valid = 1;
     return 0;
@@ -680,62 +680,62 @@ static int tpw_body_snap_ready(const char *who) {
     if (!g_body_snap_valid) { char b[160]; snprintf(b, sizeof b, "%s: no body snapshot taken", who); set_err(b); return -1; }
     return 0;
 }
-/* 1 when the session's body is open (it is, from tpw_pet_open on),
+/* 1 when the session's body is open (it is, from tpw_being_open on),
  * 0 when not, -1 with no session. */
-int tpw_pet_body_is_open(void) {
-    if (!g_pet_open || !g_body) return -1;
+int tpw_being_body_is_open(void) {
+    if (!g_being_open || !g_body) return -1;
     return pchie_body_is_open(g_body) ? 1 : 0;
 }
 /* PCHIE_BODY_APPEARANCE_UNDECIDED (0) / _DECIDED (1), from the last
  * snapshot; -1 when none was taken. */
-int tpw_pet_body_appearance_state(void) {
+int tpw_being_body_appearance_state(void) {
     if (!g_body_snap_valid) return -1;
     return g_body_snap.appearance_state;
 }
-int tpw_pet_body_form(char *out, size_t cap) {
-    if (tpw_body_snap_ready("tpw_pet_body_form") != 0) return -1;
-    if (!out || cap == 0) { set_err("tpw_pet_body_form: no output buffer"); return -1; }
+int tpw_being_body_form(char *out, size_t cap) {
+    if (tpw_body_snap_ready("tpw_being_body_form") != 0) return -1;
+    if (!out || cap == 0) { set_err("tpw_being_body_form: no output buffer"); return -1; }
     snprintf(out, cap, "%s", g_body_snap.form);
     return 0;
 }
 /* The decided record's digest (zero while UNDECIDED: the snapshot
  * says so plainly and carries no invented identity). */
-int tpw_pet_body_digest(uint8_t *out) {
-    if (tpw_body_snap_ready("tpw_pet_body_digest") != 0) return -1;
-    if (!out) { set_err("tpw_pet_body_digest: no output buffer"); return -1; }
+int tpw_being_body_digest(uint8_t *out) {
+    if (tpw_body_snap_ready("tpw_being_body_digest") != 0) return -1;
+    if (!out) { set_err("tpw_being_body_digest: no output buffer"); return -1; }
     memcpy(out, g_body_snap.appearance_digest, 32);
     return 0;
 }
-int tpw_pet_body_outfit_count(void) { return g_body_snap_valid ? (int)g_body_snap.n_outfit : -1; }
-int tpw_pet_body_outfit_name(int i, char *out, size_t cap) {
-    if (tpw_body_snap_ready("tpw_pet_body_outfit_name") != 0) return -1;
+int tpw_being_body_outfit_count(void) { return g_body_snap_valid ? (int)g_body_snap.n_outfit : -1; }
+int tpw_being_body_outfit_name(int i, char *out, size_t cap) {
+    if (tpw_body_snap_ready("tpw_being_body_outfit_name") != 0) return -1;
     if (i < 0 || (size_t)i >= g_body_snap.n_outfit || !out || cap == 0) {
-        set_err("tpw_pet_body_outfit_name: bad index or buffer"); return -1;
+        set_err("tpw_being_body_outfit_name: bad index or buffer"); return -1;
     }
     snprintf(out, cap, "%s", g_body_snap.outfit[i]);
     return 0;
 }
-int tpw_pet_body_accessory_count(void) { return g_body_snap_valid ? (int)g_body_snap.n_accessories : -1; }
-int tpw_pet_body_accessory_name(int i, char *out, size_t cap) {
-    if (tpw_body_snap_ready("tpw_pet_body_accessory_name") != 0) return -1;
+int tpw_being_body_accessory_count(void) { return g_body_snap_valid ? (int)g_body_snap.n_accessories : -1; }
+int tpw_being_body_accessory_name(int i, char *out, size_t cap) {
+    if (tpw_body_snap_ready("tpw_being_body_accessory_name") != 0) return -1;
     if (i < 0 || (size_t)i >= g_body_snap.n_accessories || !out || cap == 0) {
-        set_err("tpw_pet_body_accessory_name: bad index or buffer"); return -1;
+        set_err("tpw_being_body_accessory_name: bad index or buffer"); return -1;
     }
     snprintf(out, cap, "%s", g_body_snap.accessories[i]);
     return 0;
 }
 /* The AnimState, from the last snapshot (-1 when none was taken). */
-int tpw_pet_body_pos_x(void) { return g_body_snap_valid ? (int)g_body_snap.anim.position_x : -1; }
-int tpw_pet_body_pos_y(void) { return g_body_snap_valid ? (int)g_body_snap.anim.position_y : -1; }
-int tpw_pet_body_facing(void) { return g_body_snap_valid ? g_body_snap.anim.facing : -1; }
-int tpw_pet_body_posture(void) { return g_body_snap_valid ? g_body_snap.anim.posture : -1; }
-int tpw_pet_body_activity(void) { return g_body_snap_valid ? g_body_snap.current_activity : -1; }
-int tpw_pet_body_animation(void) { return g_body_snap_valid ? g_body_snap.anim.animation : -1; }
-int tpw_pet_body_frame(void) { return g_body_snap_valid ? g_body_snap.anim.frame_index : -1; }
-uint32_t tpw_pet_body_tick_lo(void) { return g_body_snap_valid ? (uint32_t)(g_body_snap.anim.tick & 0xffffffffu) : 0; }
-uint32_t tpw_pet_body_tick_hi(void) { return g_body_snap_valid ? (uint32_t)(g_body_snap.anim.tick >> 32) : 0; }
-uint32_t tpw_pet_body_clip_tick_lo(void) { return g_body_snap_valid ? (uint32_t)(g_body_snap.anim.clip_tick & 0xffffffffu) : 0; }
-uint32_t tpw_pet_body_clip_tick_hi(void) { return g_body_snap_valid ? (uint32_t)(g_body_snap.anim.clip_tick >> 32) : 0; }
+int tpw_being_body_pos_x(void) { return g_body_snap_valid ? (int)g_body_snap.anim.position_x : -1; }
+int tpw_being_body_pos_y(void) { return g_body_snap_valid ? (int)g_body_snap.anim.position_y : -1; }
+int tpw_being_body_facing(void) { return g_body_snap_valid ? g_body_snap.anim.facing : -1; }
+int tpw_being_body_posture(void) { return g_body_snap_valid ? g_body_snap.anim.posture : -1; }
+int tpw_being_body_activity(void) { return g_body_snap_valid ? g_body_snap.current_activity : -1; }
+int tpw_being_body_animation(void) { return g_body_snap_valid ? g_body_snap.anim.animation : -1; }
+int tpw_being_body_frame(void) { return g_body_snap_valid ? g_body_snap.anim.frame_index : -1; }
+uint32_t tpw_being_body_tick_lo(void) { return g_body_snap_valid ? (uint32_t)(g_body_snap.anim.tick & 0xffffffffu) : 0; }
+uint32_t tpw_being_body_tick_hi(void) { return g_body_snap_valid ? (uint32_t)(g_body_snap.anim.tick >> 32) : 0; }
+uint32_t tpw_being_body_clip_tick_lo(void) { return g_body_snap_valid ? (uint32_t)(g_body_snap.anim.clip_tick & 0xffffffffu) : 0; }
+uint32_t tpw_being_body_clip_tick_hi(void) { return g_body_snap_valid ? (uint32_t)(g_body_snap.anim.clip_tick >> 32) : 0; }
 /* The six anatomical components, by schema index (head, torso,
  * arm_left, arm_right, leg_left, leg_right). */
 static const pchie_body_component *tpw_body_comp_at(int i) {
@@ -750,41 +750,41 @@ static const pchie_body_component *tpw_body_comp_at(int i) {
         default: return NULL;
     }
 }
-int tpw_pet_body_component_count(void) { return g_body_snap_valid ? PCHIE_COMPONENT_COUNT : -1; }
-int tpw_pet_body_comp_present(int i) {
+int tpw_being_body_component_count(void) { return g_body_snap_valid ? PCHIE_COMPONENT_COUNT : -1; }
+int tpw_being_body_comp_present(int i) {
     const pchie_body_component *c = tpw_body_comp_at(i);
     return c ? (c->present ? 1 : 0) : -1;
 }
-int tpw_pet_body_comp_anchor_x(int i) {
+int tpw_being_body_comp_anchor_x(int i) {
     const pchie_body_component *c = tpw_body_comp_at(i);
     return c ? c->anchor_x : -1;
 }
-int tpw_pet_body_comp_anchor_y(int i) {
+int tpw_being_body_comp_anchor_y(int i) {
     const pchie_body_component *c = tpw_body_comp_at(i);
     return c ? c->anchor_y : -1;
 }
-int tpw_pet_body_comp_part(int i, char *out, size_t cap) {
-    if (tpw_body_snap_ready("tpw_pet_body_comp_part") != 0) return -1;
+int tpw_being_body_comp_part(int i, char *out, size_t cap) {
+    if (tpw_body_snap_ready("tpw_being_body_comp_part") != 0) return -1;
     const pchie_body_component *c = tpw_body_comp_at(i);
-    if (!c || !out || cap == 0) { set_err("tpw_pet_body_comp_part: bad index or buffer"); return -1; }
+    if (!c || !out || cap == 0) { set_err("tpw_being_body_comp_part: bad index or buffer"); return -1; }
     snprintf(out, cap, "%s", c->part_name);
     return 0;
 }
 /* The composed expression descriptor, from the last snapshot: the
  * emotion index it represents (-1 neutral), its authoritative value,
  * and the six parameter choices as schema indices. */
-int tpw_pet_body_expr_top(void) { return g_body_snap_valid ? g_body_snap.expression.top_emotion : -2; }
-int tpw_pet_body_expr_top_value(void) { return g_body_snap_valid ? g_body_snap.expression.top_value : -1; }
-int tpw_pet_body_expr_eye(void) { return g_body_snap_valid ? g_body_snap.expression.eye_shape : -1; }
-int tpw_pet_body_expr_mouth(void) { return g_body_snap_valid ? g_body_snap.expression.mouth_shape : -1; }
-int tpw_pet_body_expr_head(void) { return g_body_snap_valid ? g_body_snap.expression.head_orientation : -1; }
-int tpw_pet_body_expr_posture_mod(void) { return g_body_snap_valid ? g_body_snap.expression.posture_modifier : -1; }
-int tpw_pet_body_expr_arms(void) { return g_body_snap_valid ? g_body_snap.expression.arm_position : -1; }
-int tpw_pet_body_expr_indicator(void) { return g_body_snap_valid ? g_body_snap.expression.indicator : -1; }
+int tpw_being_body_expr_top(void) { return g_body_snap_valid ? g_body_snap.expression.top_emotion : -2; }
+int tpw_being_body_expr_top_value(void) { return g_body_snap_valid ? g_body_snap.expression.top_value : -1; }
+int tpw_being_body_expr_eye(void) { return g_body_snap_valid ? g_body_snap.expression.eye_shape : -1; }
+int tpw_being_body_expr_mouth(void) { return g_body_snap_valid ? g_body_snap.expression.mouth_shape : -1; }
+int tpw_being_body_expr_head(void) { return g_body_snap_valid ? g_body_snap.expression.head_orientation : -1; }
+int tpw_being_body_expr_posture_mod(void) { return g_body_snap_valid ? g_body_snap.expression.posture_modifier : -1; }
+int tpw_being_body_expr_arms(void) { return g_body_snap_valid ? g_body_snap.expression.arm_position : -1; }
+int tpw_being_body_expr_indicator(void) { return g_body_snap_valid ? g_body_snap.expression.indicator : -1; }
 /* Advance the deterministic tick by one environment tick. Seals
  * nothing (the frame phase is derived from the tick). */
-int tpw_pet_body_tick(void) {
-    if (tpw_body_ready("tpw_pet_body_tick") != 0) return -1;
+int tpw_being_body_tick(void) {
+    if (tpw_body_ready("tpw_being_body_tick") != 0) return -1;
     pchie_body_tick(g_body);
     return 0;
 }
@@ -792,8 +792,8 @@ int tpw_pet_body_tick(void) {
  * terms: advance one tick, move by (dx, dy) environment units, face
  * the dominant axis, stand in the walking activity/clip, and seal
  * one BODY_STATE event (32). A (0, 0) step is refused natively. */
-int tpw_pet_body_step(int dx, int dy) {
-    if (tpw_body_ready("tpw_pet_body_step") != 0) return -1;
+int tpw_being_body_step(int dx, int dy) {
+    if (tpw_body_ready("tpw_being_body_step") != 0) return -1;
     pchie_err err; pchie_err_clear(&err);
     if (!pchie_body_step(g_body, dx, dy, &err)) { set_err(err.msg); return -1; }
     return 0;
@@ -802,8 +802,8 @@ int tpw_pet_body_step(int dx, int dy) {
  * fields change, the rest hold; a changed clip restarts its phase.
  * Seals exactly one BODY_STATE event (32) carrying the resulting
  * state. Out-of-range values refuse, fail closed, unsealed. */
-int tpw_pet_body_apply(int fields, int x, int y, int facing, int posture, int activity, int animation) {
-    if (tpw_body_ready("tpw_pet_body_apply") != 0) return -1;
+int tpw_being_body_apply(int fields, int x, int y, int facing, int posture, int activity, int animation) {
+    if (tpw_body_ready("tpw_being_body_apply") != 0) return -1;
     pchie_body_change chg;
     memset(&chg, 0, sizeof chg);
     chg.fields = (uint32_t)fields;
@@ -822,9 +822,9 @@ int tpw_pet_body_apply(int fields, int x, int y, int facing, int posture, int ac
  * and set flags as 0/1), the arrays a meditation carries. Derived
  * representation: seals nothing, and the composer structurally
  * cannot write back into the emotion state. */
-int tpw_pet_body_update_expression(const uint8_t *values, const uint8_t *setflags) {
-    if (tpw_body_ready("tpw_pet_body_update_expression") != 0) return -1;
-    if (!values || !setflags) { set_err("tpw_pet_body_update_expression: no emotion vector"); return -1; }
+int tpw_being_body_update_expression(const uint8_t *values, const uint8_t *setflags) {
+    if (tpw_body_ready("tpw_being_body_update_expression") != 0) return -1;
+    if (!values || !setflags) { set_err("tpw_being_body_update_expression: no emotion vector"); return -1; }
     bool setb[PCHIE_EMOTION_COUNT];
     for (int i = 0; i < PCHIE_EMOTION_COUNT; i++) setb[i] = setflags[i] != 0;
     pchie_body_update_expression(g_body, values, setb);
@@ -840,16 +840,16 @@ static int tpw_body_name(const char *(*fn)(int), int v, char *out, size_t cap, c
     snprintf(out, cap, "%s", s);
     return 0;
 }
-int tpw_pet_body_facing_name(int v, char *out, size_t cap) { return tpw_body_name(pchie_facing_name, v, out, cap, "tpw_pet_body_facing_name"); }
-int tpw_pet_body_posture_name(int v, char *out, size_t cap) { return tpw_body_name(pchie_posture_name, v, out, cap, "tpw_pet_body_posture_name"); }
-int tpw_pet_body_activity_name(int v, char *out, size_t cap) { return tpw_body_name(pchie_activity_name, v, out, cap, "tpw_pet_body_activity_name"); }
-int tpw_pet_body_clip_name(int v, char *out, size_t cap) { return tpw_body_name(pchie_clip_name, v, out, cap, "tpw_pet_body_clip_name"); }
-int tpw_pet_body_eye_name(int v, char *out, size_t cap) { return tpw_body_name(pchie_eye_shape_name, v, out, cap, "tpw_pet_body_eye_name"); }
-int tpw_pet_body_mouth_name(int v, char *out, size_t cap) { return tpw_body_name(pchie_mouth_shape_name, v, out, cap, "tpw_pet_body_mouth_name"); }
-int tpw_pet_body_head_name(int v, char *out, size_t cap) { return tpw_body_name(pchie_head_orientation_name, v, out, cap, "tpw_pet_body_head_name"); }
-int tpw_pet_body_posture_mod_name(int v, char *out, size_t cap) { return tpw_body_name(pchie_posture_modifier_name, v, out, cap, "tpw_pet_body_posture_mod_name"); }
-int tpw_pet_body_arm_name(int v, char *out, size_t cap) { return tpw_body_name(pchie_arm_position_name, v, out, cap, "tpw_pet_body_arm_name"); }
-int tpw_pet_body_indicator_name(int v, char *out, size_t cap) { return tpw_body_name(pchie_indicator_name, v, out, cap, "tpw_pet_body_indicator_name"); }
+int tpw_being_body_facing_name(int v, char *out, size_t cap) { return tpw_body_name(pchie_facing_name, v, out, cap, "tpw_being_body_facing_name"); }
+int tpw_being_body_posture_name(int v, char *out, size_t cap) { return tpw_body_name(pchie_posture_name, v, out, cap, "tpw_being_body_posture_name"); }
+int tpw_being_body_activity_name(int v, char *out, size_t cap) { return tpw_body_name(pchie_activity_name, v, out, cap, "tpw_being_body_activity_name"); }
+int tpw_being_body_clip_name(int v, char *out, size_t cap) { return tpw_body_name(pchie_clip_name, v, out, cap, "tpw_being_body_clip_name"); }
+int tpw_being_body_eye_name(int v, char *out, size_t cap) { return tpw_body_name(pchie_eye_shape_name, v, out, cap, "tpw_being_body_eye_name"); }
+int tpw_being_body_mouth_name(int v, char *out, size_t cap) { return tpw_body_name(pchie_mouth_shape_name, v, out, cap, "tpw_being_body_mouth_name"); }
+int tpw_being_body_head_name(int v, char *out, size_t cap) { return tpw_body_name(pchie_head_orientation_name, v, out, cap, "tpw_being_body_head_name"); }
+int tpw_being_body_posture_mod_name(int v, char *out, size_t cap) { return tpw_body_name(pchie_posture_modifier_name, v, out, cap, "tpw_being_body_posture_mod_name"); }
+int tpw_being_body_arm_name(int v, char *out, size_t cap) { return tpw_body_name(pchie_arm_position_name, v, out, cap, "tpw_being_body_arm_name"); }
+int tpw_being_body_indicator_name(int v, char *out, size_t cap) { return tpw_body_name(pchie_indicator_name, v, out, cap, "tpw_being_body_indicator_name"); }
 
 /* ---------------- synthetic pack writers (tests + demos) ---------------- */
 /* One shared container writer for both families: the on-disk layout is the
@@ -1119,12 +1119,12 @@ int tpw_selftest(void) {
     }
     tpw_upack_close();
 
-    /* ---- pet session: self, native seat, UDEC seat, journal ---- */
-    check(tpw_pet_open("selftest-self", "A small test pet.") == 0, "pet session open + load_self (memfs pillars)");
-    check(tpw_pet_seat("selftest-u8.nq2") == 0, "native seat path seats the uniform U8 pack");
-    check(tpw_pet_verify() == 1, "journal recompute matches after native seat");
-    check(tpw_pet_seat_udec("selftest-udec8.nq2") == 0, "UDEC8 directed into both hemispheres (adapter verifies)");
-    check(tpw_pet_verify() == 1, "journal recompute matches after UDEC seat");
+    /* ---- being session: self, native seat, UDEC seat, journal ---- */
+    check(tpw_being_open("selftest-self", "A small test being.") == 0, "being session open + load_self (memfs pillars)");
+    check(tpw_being_seat("selftest-u8.nq2") == 0, "native seat path seats the uniform U8 pack");
+    check(tpw_being_verify() == 1, "journal recompute matches after native seat");
+    check(tpw_being_seat_udec("selftest-udec8.nq2") == 0, "UDEC8 directed into both hemispheres (adapter verifies)");
+    check(tpw_being_verify() == 1, "journal recompute matches after UDEC seat");
     {
         tpw_binding b;
         int ok = tpw_interpreter_binding(&g_left, &b) && b.bound && b.family == 32 && b.bits == 8;
@@ -1132,17 +1132,17 @@ int tpw_selftest(void) {
         ok = tpw_interpreter_binding(&g_right, &b) && b.bound && b.family == 32 && b.bits == 8;
         check(ok, "right hemisphere holds the UDEC8 pack");
     }
-    check(tpw_pet_journal_write("selftest-journal.jsonl") == 0, "journal JSONL written to the store");
+    check(tpw_being_journal_write("selftest-journal.jsonl") == 0, "journal JSONL written to the store");
     {
         uint8_t head[32];
         size_t nrec = 0;
-        int ok = tpw_pet_journal_verify("selftest-journal.jsonl", head, &nrec) == 0 && nrec > 0;
+        int ok = tpw_being_journal_verify("selftest-journal.jsonl", head, &nrec) == 0 && nrec > 0;
         check(ok, "journal file replays and verifies from the store");
     }
-    tpw_pet_close();
+    tpw_being_close();
 
-    /* ---- pet sessions 2 and 3: the flag-32 extension battery ----
-     * Session 2: the default pack seats through pet_session_seat
+    /* ---- being sessions 2 and 3: the flag-32 extension battery ----
+     * Session 2: the default pack seats through being_session_seat
      * (seat_all), the binding lands in the journal and replays, and a
      * corrupted copy is refused by the adapter bind without touching the
      * journal or the seated binding. Session 3 (a session seats once, so
@@ -1168,9 +1168,9 @@ int tpw_selftest(void) {
         if (pk) pchie_nq2_close(pk);
         check(ok, "stream verifier opens the uniform U8 pack as before");
     }
-    check(tpw_pet_open("selftest-self2", "A small test pet.") == 0, "second pet session open + load_self");
-    check(tpw_pet_seat("selftest-udec8.nq2") == 0, "harness seat route seats the UDEC8 pack (flag 32)");
-    check(tpw_pet_verify() == 1, "journal recompute matches after the harness UDEC8 seat");
+    check(tpw_being_open("selftest-self2", "A small test being.") == 0, "second being session open + load_self");
+    check(tpw_being_seat("selftest-udec8.nq2") == 0, "harness seat route seats the UDEC8 pack (flag 32)");
+    check(tpw_being_verify() == 1, "journal recompute matches after the harness UDEC8 seat");
     {
         tpw_binding b;
         int ok = tpw_interpreter_binding(&g_left, &b) && b.bound && b.family == 32 && b.bits == 8 && b.gen == udec8_gen;
@@ -1187,19 +1187,19 @@ int tpw_selftest(void) {
         int feed_hemi = 0, load_done = 0;
         char desc[2048];
         for (size_t i = 0; i < g_sess.log.n; i++) {
-            const char *ev = pchie_pet_event_name(&g_sess.log.v[i]);
-            pchie_pet_describe(&g_sess.log.v[i], desc, sizeof desc);
+            const char *ev = pchie_being_event_name(&g_sess.log.v[i]);
+            pchie_being_describe(&g_sess.log.v[i], desc, sizeof desc);
             if (!strcmp(ev, "FEED_HEMI") && strstr(desc, genhex) && strstr(desc, "bits=8")) feed_hemi = 1;
             if (!strcmp(ev, "LOAD_PACK_DONE") && strstr(desc, "outcome=bound")) load_done = 1;
         }
         check(feed_hemi, "journal seals the UDEC8 seat identity (FEED_HEMI, generation + bits)");
         check(load_done, "journal seals the directed bind (LOAD_PACK_DONE, bound)");
     }
-    check(tpw_pet_journal_write("selftest-journal2.jsonl") == 0, "second journal JSONL written to the store");
+    check(tpw_being_journal_write("selftest-journal2.jsonl") == 0, "second journal JSONL written to the store");
     {
         uint8_t head[32];
         size_t nrec = 0;
-        int ok = tpw_pet_journal_verify("selftest-journal2.jsonl", head, &nrec) == 0 && nrec > 0;
+        int ok = tpw_being_journal_verify("selftest-journal2.jsonl", head, &nrec) == 0 && nrec > 0;
         check(ok, "second journal file replays and verifies from the store");
     }
     {
@@ -1225,22 +1225,22 @@ int tpw_selftest(void) {
         }
         check(made, "corrupted UDEC8 copy written (one payload byte flipped)");
     }
-    check(tpw_pet_seat_udec("selftest-udec8-corrupt.nq2") != 0, "corrupted UDEC8 pack refused by the adapter bind");
-    check(tpw_pet_verify() == 1, "journal still verifies after the refusals (nothing sealed)");
+    check(tpw_being_seat_udec("selftest-udec8-corrupt.nq2") != 0, "corrupted UDEC8 pack refused by the adapter bind");
+    check(tpw_being_verify() == 1, "journal still verifies after the refusals (nothing sealed)");
     {
         tpw_binding b;
         int ok = tpw_interpreter_binding(&g_left, &b) && b.bound && b.family == 32 && b.gen == udec8_gen;
         check(ok, "the good UDEC8 binding survives the refused seat");
     }
-    tpw_pet_close();
+    tpw_being_close();
 
-    /* ---- pet session 3: the verifier's refusal, in an unseated session ----
-     * A session seats once (pet_session's own rule), so the harness-level
+    /* ---- being session 3: the verifier's refusal, in an unseated session ----
+     * A session seats once (being_session's own rule), so the harness-level
      * refusal of the corrupted pack is proven here, where seat-once cannot
      * be the reason: the only refusal path left is the verifier's. The
      * uniform seat that follows proves the flag-32 extension left the
      * uniform route unchanged. */
-    check(tpw_pet_open("selftest-self3", "A small test pet.") == 0, "third pet session open + load_self");
+    check(tpw_being_open("selftest-self3", "A small test being.") == 0, "third being session open + load_self");
     {
         pchie_nq2_pack *pk = NULL;
         pchie_err e;
@@ -1249,18 +1249,18 @@ int tpw_selftest(void) {
         if (pk) pchie_nq2_close(pk);
         check(ok, "stream verifier refuses the corrupted UDEC8 pack (UDEC deep check)");
     }
-    check(tpw_pet_seat("selftest-udec8-corrupt.nq2") != 0, "harness seat route refuses the corrupted UDEC8 pack");
-    check(tpw_pet_verify() == 1, "third journal verifies after the refusal (nothing sealed)");
-    check(tpw_pet_seat("selftest-u8.nq2") == 0, "harness seat route still seats the uniform U8 pack");
+    check(tpw_being_seat("selftest-udec8-corrupt.nq2") != 0, "harness seat route refuses the corrupted UDEC8 pack");
+    check(tpw_being_verify() == 1, "third journal verifies after the refusal (nothing sealed)");
+    check(tpw_being_seat("selftest-u8.nq2") == 0, "harness seat route still seats the uniform U8 pack");
     {
         tpw_binding b;
         int ok = tpw_interpreter_binding(&g_left, &b) && b.bound && b.family == 8 && b.bits == 8;
         check(ok, "left hemisphere bound to the uniform U8 pack");
     }
-    check(tpw_pet_verify() == 1, "journal recompute matches after the uniform seat");
-    tpw_pet_close();
+    check(tpw_being_verify() == 1, "journal recompute matches after the uniform seat");
+    tpw_being_close();
 
-    /* ---- pet session 4: the reflective functions battery (Stage C) ----
+    /* ---- being session 4: the reflective functions battery (Stage C) ----
      * (a) mirror fails closed with no avatar, and with only a proposed one;
      * (b) decide, then mirror returns the decided record; (c) meditate
      * seals exactly one act event and the journal verifies; (d) contemplate
@@ -1268,22 +1268,22 @@ int tpw_selftest(void) {
      * fails; (e) pillar files and the journal head are byte-identical
      * across mirror calls, and across meditate calls excepting the act
      * seals (journal length +1 per meditate, pillar files untouched). */
-    check(tpw_pet_open("selftest-self4", "A small test pet.") == 0, "fourth pet session open + load_self");
-    check(tpw_pet_mirror() != 0 && tpw_last_error()[0], "mirror fails closed with no avatar (plain error)");
-    check(tpw_pet_avatar_propose_default() == 0, "the default self-image is proposed");
-    check(tpw_pet_avatar_state() == PCHIE_ENTRY_PROPOSED, "avatar state is PROPOSED after the proposal");
-    check(tpw_pet_mirror() != 0, "mirror still fails closed when the record is only PROPOSED");
-    check(tpw_pet_avatar_decide() == 0, "the model decides its self-image (event 26 sealed)");
-    check(tpw_pet_avatar_state() == PCHIE_ENTRY_DECIDED, "avatar state is DECIDED after the decision");
+    check(tpw_being_open("selftest-self4", "A small test being.") == 0, "fourth being session open + load_self");
+    check(tpw_being_mirror() != 0 && tpw_last_error()[0], "mirror fails closed with no avatar (plain error)");
+    check(tpw_being_avatar_propose_default() == 0, "the default self-image is proposed");
+    check(tpw_being_avatar_state() == PCHIE_ENTRY_PROPOSED, "avatar state is PROPOSED after the proposal");
+    check(tpw_being_mirror() != 0, "mirror still fails closed when the record is only PROPOSED");
+    check(tpw_being_avatar_decide() == 0, "the model decides its self-image (event 26 sealed)");
+    check(tpw_being_avatar_state() == PCHIE_ENTRY_DECIDED, "avatar state is DECIDED after the decision");
     {
         char form[64];
         uint8_t dig[32];
         int nonzero = 0;
-        int mirrored = tpw_pet_mirror() == 0;
-        if (mirrored && tpw_pet_mirror_digest(dig) == 0) for (int i = 0; i < 32; i++) if (dig[i]) nonzero = 1;
-        int ok = mirrored && tpw_pet_mirror_form(form, sizeof form) == 0 &&
-                 strcmp(form, "anthropomorphic") == 0 && tpw_pet_mirror_parts() >= 7 &&
-                 tpw_pet_mirror_garments() >= 1 && nonzero;
+        int mirrored = tpw_being_mirror() == 0;
+        if (mirrored && tpw_being_mirror_digest(dig) == 0) for (int i = 0; i < 32; i++) if (dig[i]) nonzero = 1;
+        int ok = mirrored && tpw_being_mirror_form(form, sizeof form) == 0 &&
+                 strcmp(form, "anthropomorphic") == 0 && tpw_being_mirror_parts() >= 7 &&
+                 tpw_being_mirror_garments() >= 1 && nonzero;
         check(ok, "mirror returns the decided record (form, floor parts, dressed, digest)");
     }
     {
@@ -1305,7 +1305,7 @@ int tpw_selftest(void) {
         uint8_t head0[32], head1[32];
         pchie_metacognate_system_journal_head(&g_sess.sys, head0);
         size_t jlen0 = pchie_metacognate_system_journal_length(&g_sess.sys);
-        for (int i = 0; i < 3; i++) tpw_pet_mirror();
+        for (int i = 0; i < 3; i++) tpw_being_mirror();
         pchie_metacognate_system_journal_head(&g_sess.sys, head1);
         check(pchie_metacognate_system_journal_length(&g_sess.sys) == jlen0 && memcmp(head0, head1, 32) == 0,
               "mirror is a pure read: journal head and length identical across mirror calls");
@@ -1314,21 +1314,21 @@ int tpw_selftest(void) {
         /* (c)+(e) meditate: exactly one act seal per call, journal verifies,
          * pillar files untouched. */
         size_t jlen_m0 = pchie_metacognate_system_journal_length(&g_sess.sys);
-        check(tpw_pet_meditate(3) == 0, "meditate assembles a meditation");
+        check(tpw_being_meditate(3) == 0, "meditate assembles a meditation");
         check(pchie_metacognate_system_journal_length(&g_sess.sys) == jlen_m0 + 1 &&
-                  tpw_pet_meditate_journal_length() == (int)jlen_m0 && tpw_pet_meditate_journal_window() == 3,
+                  tpw_being_meditate_journal_length() == (int)jlen_m0 && tpw_being_meditate_journal_window() == 3,
               "meditate seals exactly one act event (23) and reports the journal it saw");
-        check(tpw_pet_verify() == 1, "journal verifies after the meditate act seal");
+        check(tpw_being_verify() == 1, "journal verifies after the meditate act seal");
         check(tpw_pillar_files_match("selftest-self4", snap, snaplen),
               "pillar files byte-identical after a meditate (excepting the act seal)");
         size_t jlen_m1 = pchie_metacognate_system_journal_length(&g_sess.sys);
-        check(tpw_pet_meditate(3) == 0 && pchie_metacognate_system_journal_length(&g_sess.sys) == jlen_m1 + 1 &&
+        check(tpw_being_meditate(3) == 0 && pchie_metacognate_system_journal_length(&g_sess.sys) == jlen_m1 + 1 &&
                   tpw_pillar_files_match("selftest-self4", snap, snaplen),
               "a second meditate again seals exactly one act event and touches no pillar file");
         /* Mirror across the meditations: still a pure read. */
         pchie_metacognate_system_journal_head(&g_sess.sys, head0);
         size_t jlen_m2 = pchie_metacognate_system_journal_length(&g_sess.sys);
-        tpw_pet_mirror();
+        tpw_being_mirror();
         pchie_metacognate_system_journal_head(&g_sess.sys, head1);
         check(pchie_metacognate_system_journal_length(&g_sess.sys) == jlen_m2 && memcmp(head0, head1, 32) == 0 &&
                   tpw_pillar_files_match("selftest-self4", snap, snaplen),
@@ -1338,7 +1338,7 @@ int tpw_selftest(void) {
     {
         /* (d) contemplate: proposal, not decision; the bypass fails. */
         size_t jlen_c0 = pchie_metacognate_system_journal_length(&g_sess.sys);
-        check(tpw_pet_contemplate(PCHIE_PILLAR_PREFERENCES, "focus", "proofs before speed",
+        check(tpw_being_contemplate(PCHIE_PILLAR_PREFERENCES, "focus", "proofs before speed",
                                    "the journal's arc shows haste costing rework twice") == 0,
               "contemplate completes and routes its proposal");
         check(pchie_metacognate_system_journal_length(&g_sess.sys) == jlen_c0 + 2,
@@ -1348,17 +1348,17 @@ int tpw_selftest(void) {
         int ok = pchie_pillars_get(g_sess.pp, PCHIE_PILLAR_PREFERENCES, "focus", &pv, &pstate) &&
                  pstate == PCHIE_ENTRY_PROPOSED && pv && strcmp(pv, "proofs before speed") == 0;
         check(ok, "the contemplated change sits PROPOSED in the pillar, undecided");
-        check(tpw_pet_contemplate_decide() != 0, "attempting to decide through the contemplation fails closed");
+        check(tpw_being_contemplate_decide() != 0, "attempting to decide through the contemplation fails closed");
         pv = NULL; pstate = -1;
         pchie_pillars_get(g_sess.pp, PCHIE_PILLAR_PREFERENCES, "focus", &pv, &pstate);
         check(pstate == PCHIE_ENTRY_PROPOSED, "the bypass attempt decided nothing: still PROPOSED");
-        check(tpw_pet_contemplate(PCHIE_PILLAR_PREFERENCES, "x", "y", "") != 0,
+        check(tpw_being_contemplate(PCHIE_PILLAR_PREFERENCES, "x", "y", "") != 0,
               "contemplate refuses a proposal with no reasoning");
-        check(tpw_pet_verify() == 1, "journal verifies after the reflective battery");
+        check(tpw_being_verify() == 1, "journal verifies after the reflective battery");
     }
-    tpw_pet_close();
+    tpw_being_close();
 
-    /* ---- pet session 5: the rest & dream battery ----
+    /* ---- being session 5: the rest & dream battery ----
      * (a) the state machine fails closed from AWAKE (dream, wake) and on
      * repeated transitions; (b) rest/sleep seal events 27/28 and the dream
      * seals exactly one event-29 record whose selection the getters report;
@@ -1367,73 +1367,73 @@ int tpw_selftest(void) {
      * debt as owed; (e) a dreamless wake seals 30 only; (f) DREAM-00
      * refuses; (g) DREAM-01's selection is chronological; (h) the journal
      * verifies throughout. */
-    check(tpw_pet_open("selftest-self5", "A small test pet.") == 0, "fifth pet session open + load_self");
+    check(tpw_being_open("selftest-self5", "A small test being.") == 0, "fifth being session open + load_self");
     {
         /* The event code of the session journal's last captured record. */
         #define TPW_LAST_CODE() \
             ((g_sess.log.n && g_sess.log.v[g_sess.log.n - 1].len) ? (int)g_sess.log.v[g_sess.log.n - 1].payload[0] : -1)
-        check(tpw_pet_dream_state() == PCHIE_DREAM_STATE_AWAKE, "the dreamer starts AWAKE");
-        check(tpw_pet_dream(2, 0, 4, 0, 350, 42, 0) != 0 && tpw_last_error()[0],
+        check(tpw_being_dream_state() == PCHIE_DREAM_STATE_AWAKE, "the dreamer starts AWAKE");
+        check(tpw_being_dream(2, 0, 4, 0, 350, 42, 0) != 0 && tpw_last_error()[0],
               "dream while awake fails closed (plain error)");
-        check(tpw_pet_wake() != 0, "wake while awake fails closed");
-        check(tpw_pet_rest(60000) == 0 && tpw_pet_dream_state() == PCHIE_DREAM_STATE_RESTING &&
+        check(tpw_being_wake() != 0, "wake while awake fails closed");
+        check(tpw_being_rest(60000) == 0 && tpw_being_dream_state() == PCHIE_DREAM_STATE_RESTING &&
                   TPW_LAST_CODE() == PCHIE_DREAM_EV_REST,
               "rest seals one REST act (27) and enters RESTING");
-        check(tpw_pet_rest(60000) != 0, "rest while resting fails closed");
-        check(tpw_pet_sleep(0) != 0, "sleep without a bound fails closed");
-        check(tpw_pet_sleep(480000) == 0 && tpw_pet_sleep_id() == 1 &&
-                  tpw_pet_dream_state() == PCHIE_DREAM_STATE_SLEEPING && TPW_LAST_CODE() == PCHIE_DREAM_EV_SLEEP,
+        check(tpw_being_rest(60000) != 0, "rest while resting fails closed");
+        check(tpw_being_sleep(0) != 0, "sleep without a bound fails closed");
+        check(tpw_being_sleep(480000) == 0 && tpw_being_sleep_id() == 1 &&
+                  tpw_being_dream_state() == PCHIE_DREAM_STATE_SLEEPING && TPW_LAST_CODE() == PCHIE_DREAM_EV_SLEEP,
               "sleep seals one SLEEP act (28, id 1) and enters SLEEPING");
-        check(tpw_pet_sleep(480000) != 0, "sleep while sleeping fails closed");
+        check(tpw_being_sleep(480000) != 0, "sleep while sleeping fails closed");
         size_t jlen_d0 = pchie_metacognate_system_journal_length(&g_sess.sys);
-        check(tpw_pet_dream(2, 0, 4, 0, 350, 424242, 0) == 0 && tpw_pet_dream_id() == 1 &&
-                  tpw_pet_dream_sleep_id() == 1 && tpw_pet_dream_fragments() == 4 &&
-                  tpw_pet_dream_generated() == 0 && TPW_LAST_CODE() == PCHIE_DREAM_EV_DREAM &&
+        check(tpw_being_dream(2, 0, 4, 0, 350, 424242, 0) == 0 && tpw_being_dream_id() == 1 &&
+                  tpw_being_dream_sleep_id() == 1 && tpw_being_dream_fragments() == 4 &&
+                  tpw_being_dream_generated() == 0 && TPW_LAST_CODE() == PCHIE_DREAM_EV_DREAM &&
                   pchie_metacognate_system_journal_length(&g_sess.sys) == jlen_d0 + 1,
               "the dream seals exactly one DREAM record (29): 4 fragments, 0 generated tokens");
         {
             int distinct = 1, inrange = 1;
-            for (int i = 0; i < tpw_pet_dream_fragments(); i++) {
-                int f = tpw_pet_dream_fragment(i);
+            for (int i = 0; i < tpw_being_dream_fragments(); i++) {
+                int f = tpw_being_dream_fragment(i);
                 if (f < 0 || (size_t)f >= jlen_d0) inrange = 0;
-                for (int j = i + 1; j < tpw_pet_dream_fragments(); j++)
-                    if (tpw_pet_dream_fragment(j) == f) distinct = 0;
+                for (int j = i + 1; j < tpw_being_dream_fragments(); j++)
+                    if (tpw_being_dream_fragment(j) == f) distinct = 0;
             }
             check(inrange && distinct, "mode 2 fragments are distinct journal indices inside the journal");
         }
         size_t jlen_d1 = pchie_metacognate_system_journal_length(&g_sess.sys);
-        check(tpw_pet_dream(2, 0, 4, 0, 350, 777, 0) != 0 &&
+        check(tpw_being_dream(2, 0, 4, 0, 350, 777, 0) != 0 &&
                   pchie_metacognate_system_journal_length(&g_sess.sys) == jlen_d1,
               "a second dream in the same sleep fails closed and seals nothing");
-        check(tpw_pet_wake() == 0 && tpw_pet_wake_dreamt() == 1 && tpw_pet_wake_ponder_owed() == 1 &&
-                  tpw_pet_wake_dream_id() == 1 && tpw_pet_dream_state() == PCHIE_DREAM_STATE_AWAKE,
+        check(tpw_being_wake() == 0 && tpw_being_wake_dreamt() == 1 && tpw_being_wake_ponder_owed() == 1 &&
+                  tpw_being_wake_dream_id() == 1 && tpw_being_dream_state() == PCHIE_DREAM_STATE_AWAKE,
               "waking from the dreamt sleep reports the wake-ponder debt (owed, not executed)");
         check(g_sess.log.n >= 2 && g_sess.log.v[g_sess.log.n - 2].payload[0] == PCHIE_DREAM_EV_WAKE &&
                   g_sess.log.v[g_sess.log.n - 1].payload[0] == PCHIE_DREAM_EV_PONDER_OWED,
               "the wake seals WAKE (30) then PONDER OWED (31), in that order");
-        check(tpw_pet_verify() == 1, "journal verifies after the dream and the citation");
+        check(tpw_being_verify() == 1, "journal verifies after the dream and the citation");
         /* A dreamless sleep: WAKE only. */
-        check(tpw_pet_rest(60000) == 0 && tpw_pet_sleep(480000) == 0 && tpw_pet_sleep_id() == 2,
+        check(tpw_being_rest(60000) == 0 && tpw_being_sleep(480000) == 0 && tpw_being_sleep_id() == 2,
               "a second sleep begins (id 2)");
         size_t jlen_w0 = pchie_metacognate_system_journal_length(&g_sess.sys);
-        check(tpw_pet_wake() == 0 && tpw_pet_wake_dreamt() == 0 && tpw_pet_wake_ponder_owed() == 0 &&
+        check(tpw_being_wake() == 0 && tpw_being_wake_dreamt() == 0 && tpw_being_wake_ponder_owed() == 0 &&
                   pchie_metacognate_system_journal_length(&g_sess.sys) == jlen_w0 + 1 &&
                   TPW_LAST_CODE() == PCHIE_DREAM_EV_WAKE,
               "waking from a dreamless sleep seals WAKE (30) only: no citation");
         /* DREAM-00 refuses; DREAM-01 replays chronologically. */
-        check(tpw_pet_rest(60000) == 0 && tpw_pet_sleep(480000) == 0, "a third sleep begins");
-        check(tpw_pet_dream(0, 0, 4, 0, 350, 42, 0) != 0, "DREAM-00 makes no dream (refused at the boundary)");
-        check(tpw_pet_dream(1, 0, 3, 0, 0, 1, 0) == 0 && tpw_pet_dream_fragments() == 3 &&
-                  tpw_pet_dream_fragment(0) < tpw_pet_dream_fragment(1) &&
-                  tpw_pet_dream_fragment(1) < tpw_pet_dream_fragment(2),
+        check(tpw_being_rest(60000) == 0 && tpw_being_sleep(480000) == 0, "a third sleep begins");
+        check(tpw_being_dream(0, 0, 4, 0, 350, 42, 0) != 0, "DREAM-00 makes no dream (refused at the boundary)");
+        check(tpw_being_dream(1, 0, 3, 0, 0, 1, 0) == 0 && tpw_being_dream_fragments() == 3 &&
+                  tpw_being_dream_fragment(0) < tpw_being_dream_fragment(1) &&
+                  tpw_being_dream_fragment(1) < tpw_being_dream_fragment(2),
               "DREAM-01 replays the most recent fragments chronologically");
-        check(tpw_pet_wake() == 0 && tpw_pet_wake_ponder_owed() == 1, "the chronological dream's wake owes its ponder");
-        check(tpw_pet_verify() == 1, "journal verifies after the rest & dream battery");
+        check(tpw_being_wake() == 0 && tpw_being_wake_ponder_owed() == 1, "the chronological dream's wake owes its ponder");
+        check(tpw_being_verify() == 1, "journal verifies after the rest & dream battery");
         #undef TPW_LAST_CODE
     }
-    tpw_pet_close();
+    tpw_being_close();
 
-    /* ---- pet session 6: the body schema battery ----
+    /* ---- being session 6: the body schema battery ----
      * (a) opening the session sealed exactly one BODY_BOOTSTRAP (33)
      * with the native 13-byte payload (the harness's neutral first
      * AnimState, home position, tick 0) and the snapshot reports it
@@ -1448,7 +1448,7 @@ int tpw_selftest(void) {
      * the mirror's, garments split outfit/accessories); (f) the six
      * components and the vocabulary getters speak the schema's own
      * words; (g) the journal verifies throughout. */
-    check(tpw_pet_open("selftest-self6", "A small test pet.") == 0, "sixth pet session open + load_self");
+    check(tpw_being_open("selftest-self6", "A small test being.") == 0, "sixth being session open + load_self");
     {
         static const uint8_t want_boot[13] = {33, 0, 0, 0, 50, 0, 0, 0, 55, 0, 0, 0, 0};
         int boots = 0, boot_ok = 0;
@@ -1461,64 +1461,64 @@ int tpw_selftest(void) {
         }
         check(boots == 1 && boot_ok,
               "session open sealed exactly one BODY_BOOTSTRAP (33), the native 13-byte payload");
-        check(tpw_pet_body_is_open() == 1 && tpw_pet_body_snapshot() == 0, "the body is open; a snapshot is taken");
+        check(tpw_being_body_is_open() == 1 && tpw_being_body_snapshot() == 0, "the body is open; a snapshot is taken");
         uint8_t dig[32];
-        int dig_zero = tpw_pet_body_digest(dig) == 0;
+        int dig_zero = tpw_being_body_digest(dig) == 0;
         if (dig_zero) for (int i = 0; i < 32; i++) if (dig[i]) dig_zero = 0;
         char form[64];
-        check(tpw_pet_body_appearance_state() == PCHIE_BODY_APPEARANCE_UNDECIDED && dig_zero &&
-                  tpw_pet_body_form(form, sizeof form) == 0 && form[0] == '\0' &&
-                  tpw_pet_body_outfit_count() == 0 && tpw_pet_body_accessory_count() == 0,
+        check(tpw_being_body_appearance_state() == PCHIE_BODY_APPEARANCE_UNDECIDED && dig_zero &&
+                  tpw_being_body_form(form, sizeof form) == 0 && form[0] == '\0' &&
+                  tpw_being_body_outfit_count() == 0 && tpw_being_body_accessory_count() == 0,
               "the bootstrap body reports appearance UNDECIDED (zero digest, no form, no garments)");
-        check(tpw_pet_body_pos_x() == PCHIE_BODY_HOME_X && tpw_pet_body_pos_y() == PCHIE_BODY_HOME_Y &&
-                  tpw_pet_body_facing() == PCHIE_FACING_DOWN && tpw_pet_body_posture() == PCHIE_POSTURE_STANDING &&
-                  tpw_pet_body_activity() == PCHIE_ACTIVITY_IDLE && tpw_pet_body_animation() == PCHIE_CLIP_IDLE &&
-                  tpw_pet_body_frame() == 0 && tpw_pet_body_tick_lo() == 0 && tpw_pet_body_tick_hi() == 0,
+        check(tpw_being_body_pos_x() == PCHIE_BODY_HOME_X && tpw_being_body_pos_y() == PCHIE_BODY_HOME_Y &&
+                  tpw_being_body_facing() == PCHIE_FACING_DOWN && tpw_being_body_posture() == PCHIE_POSTURE_STANDING &&
+                  tpw_being_body_activity() == PCHIE_ACTIVITY_IDLE && tpw_being_body_animation() == PCHIE_CLIP_IDLE &&
+                  tpw_being_body_frame() == 0 && tpw_being_body_tick_lo() == 0 && tpw_being_body_tick_hi() == 0,
               "the snapshot is the bootstrapped AnimState (home, standing idle, tick 0)");
         static const char *const want_parts[6] = {"head", "body", "arm_left", "arm_right", "leg_left", "leg_right"};
         static const int want_ax[6] = {16, 16, 6, 26, 12, 20};
         static const int want_ay[6] = {8, 24, 24, 24, 38, 38};
-        int comps_ok = tpw_pet_body_component_count() == 6;
+        int comps_ok = tpw_being_body_component_count() == 6;
         for (int i = 0; i < 6 && comps_ok; i++) {
             char part[64];
-            comps_ok = tpw_pet_body_comp_present(i) == 1 && tpw_pet_body_comp_anchor_x(i) == want_ax[i] &&
-                       tpw_pet_body_comp_anchor_y(i) == want_ay[i] &&
-                       tpw_pet_body_comp_part(i, part, sizeof part) == 0 && strcmp(part, want_parts[i]) == 0;
+            comps_ok = tpw_being_body_comp_present(i) == 1 && tpw_being_body_comp_anchor_x(i) == want_ax[i] &&
+                       tpw_being_body_comp_anchor_y(i) == want_ay[i] &&
+                       tpw_being_body_comp_part(i, part, sizeof part) == 0 && strcmp(part, want_parts[i]) == 0;
         }
         check(comps_ok, "the six components are present, anchored, and named for their avatar-record parts");
         /* (b) a step: one 25-byte BODY_STATE with the native layout */
         static const uint8_t want_state[25] = {32, 0, 0, 0, 0x1f, 0, 0, 0, 53, 0, 0, 0, 55,
                                                2, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 1};
         size_t jlen_s0 = pchie_metacognate_system_journal_length(&g_sess.sys);
-        int step_ok = tpw_pet_body_step(3, 0) == 0 && tpw_pet_body_snapshot() == 0 &&
-                      tpw_pet_body_pos_x() == 53 && tpw_pet_body_pos_y() == 55 &&
-                      tpw_pet_body_facing() == PCHIE_FACING_RIGHT &&
-                      tpw_pet_body_activity() == PCHIE_ACTIVITY_WALKING &&
-                      tpw_pet_body_animation() == PCHIE_CLIP_WALK &&
-                      tpw_pet_body_tick_lo() == 1 &&
+        int step_ok = tpw_being_body_step(3, 0) == 0 && tpw_being_body_snapshot() == 0 &&
+                      tpw_being_body_pos_x() == 53 && tpw_being_body_pos_y() == 55 &&
+                      tpw_being_body_facing() == PCHIE_FACING_RIGHT &&
+                      tpw_being_body_activity() == PCHIE_ACTIVITY_WALKING &&
+                      tpw_being_body_animation() == PCHIE_CLIP_WALK &&
+                      tpw_being_body_tick_lo() == 1 &&
                       pchie_metacognate_system_journal_length(&g_sess.sys) == jlen_s0 + 1 &&
                       g_sess.log.n && g_sess.log.v[g_sess.log.n - 1].len == sizeof want_state &&
                       memcmp(g_sess.log.v[g_sess.log.n - 1].payload, want_state, sizeof want_state) == 0;
         check(step_ok, "a step seals one BODY_STATE (32), the native 25-byte payload, and walks the body");
         size_t jlen_s1 = pchie_metacognate_system_journal_length(&g_sess.sys);
-        check(tpw_pet_body_step(0, 0) != 0 &&
+        check(tpw_being_body_step(0, 0) != 0 &&
                   pchie_metacognate_system_journal_length(&g_sess.sys) == jlen_s1,
               "a (0,0) step refuses and seals nothing");
-        check(tpw_pet_body_tick() == 0 && tpw_pet_body_snapshot() == 0 && tpw_pet_body_tick_lo() == 2 &&
+        check(tpw_being_body_tick() == 0 && tpw_being_body_snapshot() == 0 && tpw_being_body_tick_lo() == 2 &&
                   pchie_metacognate_system_journal_length(&g_sess.sys) == jlen_s1,
               "a tick advances the deterministic tick and seals nothing");
         /* (c) apply: seals the transition; out-of-range refuses */
-        int apply_ok = tpw_pet_body_apply(PCHIE_BODY_FIELD_POSTURE | PCHIE_BODY_FIELD_ACTIVITY |
+        int apply_ok = tpw_being_body_apply(PCHIE_BODY_FIELD_POSTURE | PCHIE_BODY_FIELD_ACTIVITY |
                                               PCHIE_BODY_FIELD_ANIMATION,
                                           0, 0, 0, PCHIE_POSTURE_SITTING, PCHIE_ACTIVITY_SITTING,
                                           PCHIE_CLIP_SIT) == 0 &&
-                       tpw_pet_body_snapshot() == 0 && tpw_pet_body_posture() == PCHIE_POSTURE_SITTING &&
-                       tpw_pet_body_activity() == PCHIE_ACTIVITY_SITTING &&
-                       tpw_pet_body_animation() == PCHIE_CLIP_SIT &&
+                       tpw_being_body_snapshot() == 0 && tpw_being_body_posture() == PCHIE_POSTURE_SITTING &&
+                       tpw_being_body_activity() == PCHIE_ACTIVITY_SITTING &&
+                       tpw_being_body_animation() == PCHIE_CLIP_SIT &&
                        g_sess.log.n && g_sess.log.v[g_sess.log.n - 1].payload[0] == PCHIE_BODY_EV_STATE;
         check(apply_ok, "an apply transition seals one BODY_STATE (32) and sits the body down");
         size_t jlen_a1 = pchie_metacognate_system_journal_length(&g_sess.sys);
-        check(tpw_pet_body_apply(PCHIE_BODY_FIELD_POSTURE, 0, 0, 0, 99, 0, 0) != 0 &&
+        check(tpw_being_body_apply(PCHIE_BODY_FIELD_POSTURE, 0, 0, 0, 99, 0, 0) != 0 &&
                   pchie_metacognate_system_journal_length(&g_sess.sys) == jlen_a1,
               "an out-of-range transition refuses, fail closed, unsealed");
         /* (d) expression: the native descriptor, composed, unsealed */
@@ -1528,57 +1528,57 @@ int tpw_selftest(void) {
             vals[23] = 200; /* Joy, in the pillar vocabulary's order */
             sets[23] = 1;
             size_t jlen_e0 = pchie_metacognate_system_journal_length(&g_sess.sys);
-            int expr_ok = tpw_pet_body_update_expression(vals, sets) == 0 && tpw_pet_body_snapshot() == 0 &&
-                          tpw_pet_body_expr_top() == 23 && tpw_pet_body_expr_top_value() == 200 &&
-                          tpw_pet_body_expr_eye() == PCHIE_EYE_HAPPY_CLOSED &&
-                          tpw_pet_body_expr_mouth() == PCHIE_MOUTH_GRIN &&
-                          tpw_pet_body_expr_head() == PCHIE_HEAD_LEVEL &&
-                          tpw_pet_body_expr_posture_mod() == PCHIE_POSTURE_MOD_UPRIGHT &&
-                          tpw_pet_body_expr_arms() == PCHIE_ARMS_RAISED &&
-                          tpw_pet_body_expr_indicator() == PCHIE_INDICATOR_HEARTS &&
+            int expr_ok = tpw_being_body_update_expression(vals, sets) == 0 && tpw_being_body_snapshot() == 0 &&
+                          tpw_being_body_expr_top() == 23 && tpw_being_body_expr_top_value() == 200 &&
+                          tpw_being_body_expr_eye() == PCHIE_EYE_HAPPY_CLOSED &&
+                          tpw_being_body_expr_mouth() == PCHIE_MOUTH_GRIN &&
+                          tpw_being_body_expr_head() == PCHIE_HEAD_LEVEL &&
+                          tpw_being_body_expr_posture_mod() == PCHIE_POSTURE_MOD_UPRIGHT &&
+                          tpw_being_body_expr_arms() == PCHIE_ARMS_RAISED &&
+                          tpw_being_body_expr_indicator() == PCHIE_INDICATOR_HEARTS &&
                           pchie_metacognate_system_journal_length(&g_sess.sys) == jlen_e0;
             check(expr_ok, "the expression update composes the native Joy descriptor and seals nothing");
         }
         /* (f) the vocabulary getters speak the schema's own words */
         {
             char nm[64];
-            int names_ok = tpw_pet_body_facing_name(PCHIE_FACING_RIGHT, nm, sizeof nm) == 0 &&
+            int names_ok = tpw_being_body_facing_name(PCHIE_FACING_RIGHT, nm, sizeof nm) == 0 &&
                                strcmp(nm, "right") == 0 &&
-                           tpw_pet_body_posture_name(PCHIE_POSTURE_SEATED_MEDITATION, nm, sizeof nm) == 0 &&
+                           tpw_being_body_posture_name(PCHIE_POSTURE_SEATED_MEDITATION, nm, sizeof nm) == 0 &&
                                strcmp(nm, "seated_meditation") == 0 &&
-                           tpw_pet_body_activity_name(PCHIE_ACTIVITY_DREAMING, nm, sizeof nm) == 0 &&
+                           tpw_being_body_activity_name(PCHIE_ACTIVITY_DREAMING, nm, sizeof nm) == 0 &&
                                strcmp(nm, "dreaming") == 0 &&
-                           tpw_pet_body_clip_name(PCHIE_CLIP_SLEEP, nm, sizeof nm) == 0 &&
+                           tpw_being_body_clip_name(PCHIE_CLIP_SLEEP, nm, sizeof nm) == 0 &&
                                strcmp(nm, "sleep") == 0 &&
-                           tpw_pet_body_indicator_name(PCHIE_INDICATOR_HEARTS, nm, sizeof nm) == 0 &&
+                           tpw_being_body_indicator_name(PCHIE_INDICATOR_HEARTS, nm, sizeof nm) == 0 &&
                                strcmp(nm, "hearts") == 0 &&
-                           tpw_pet_body_facing_name(99, nm, sizeof nm) != 0;
+                           tpw_being_body_facing_name(99, nm, sizeof nm) != 0;
             check(names_ok, "the name getters return the schema's vocabulary (and refuse out of range)");
         }
         /* (e) appearance through the avatar binding */
-        check(tpw_pet_avatar_propose_default() == 0 && tpw_pet_body_snapshot() == 0 &&
-                  tpw_pet_body_appearance_state() == PCHIE_BODY_APPEARANCE_UNDECIDED,
+        check(tpw_being_avatar_propose_default() == 0 && tpw_being_body_snapshot() == 0 &&
+                  tpw_being_body_appearance_state() == PCHIE_BODY_APPEARANCE_UNDECIDED,
               "a merely PROPOSED record does not populate the body");
-        check(tpw_pet_avatar_decide() == 0 && tpw_pet_body_snapshot() == 0 &&
-                  tpw_pet_body_appearance_state() == PCHIE_BODY_APPEARANCE_DECIDED,
+        check(tpw_being_avatar_decide() == 0 && tpw_being_body_snapshot() == 0 &&
+                  tpw_being_body_appearance_state() == PCHIE_BODY_APPEARANCE_DECIDED,
               "the DECIDED record populates the body's appearance at read time");
         {
             uint8_t bdig[32], mdig[32];
             int nz = 0;
-            int ok = tpw_pet_body_form(form, sizeof form) == 0 && strcmp(form, "anthropomorphic") == 0 &&
-                     tpw_pet_body_digest(bdig) == 0 && tpw_pet_mirror() == 0 &&
-                     tpw_pet_mirror_digest(mdig) == 0 && memcmp(bdig, mdig, 32) == 0 &&
-                     tpw_pet_body_outfit_count() == 3 && tpw_pet_body_accessory_count() == 0;
+            int ok = tpw_being_body_form(form, sizeof form) == 0 && strcmp(form, "anthropomorphic") == 0 &&
+                     tpw_being_body_digest(bdig) == 0 && tpw_being_mirror() == 0 &&
+                     tpw_being_mirror_digest(mdig) == 0 && memcmp(bdig, mdig, 32) == 0 &&
+                     tpw_being_body_outfit_count() == 3 && tpw_being_body_accessory_count() == 0;
             if (ok) for (int i = 0; i < 32; i++) if (bdig[i]) nz = 1;
             char g0[64], g1[64], g2[64];
-            ok = ok && nz && tpw_pet_body_outfit_name(0, g0, sizeof g0) == 0 && strcmp(g0, "shirt") == 0 &&
-                 tpw_pet_body_outfit_name(1, g1, sizeof g1) == 0 && strcmp(g1, "trousers") == 0 &&
-                 tpw_pet_body_outfit_name(2, g2, sizeof g2) == 0 && strcmp(g2, "shoes") == 0;
+            ok = ok && nz && tpw_being_body_outfit_name(0, g0, sizeof g0) == 0 && strcmp(g0, "shirt") == 0 &&
+                 tpw_being_body_outfit_name(1, g1, sizeof g1) == 0 && strcmp(g1, "trousers") == 0 &&
+                 tpw_being_body_outfit_name(2, g2, sizeof g2) == 0 && strcmp(g2, "shoes") == 0;
             check(ok, "the decided appearance: form, the mirror's own digest, outfit split from the record");
         }
-        check(tpw_pet_verify() == 1, "journal verifies after the body battery");
+        check(tpw_being_verify() == 1, "journal verifies after the body battery");
     }
-    tpw_pet_close();
+    tpw_being_close();
 
     printf("selftest: %s (%d failures)\n", g_fail ? "FAIL" : "ALL PASS", g_fail);
     (void)why;

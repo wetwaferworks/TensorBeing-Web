@@ -12,7 +12,7 @@ A verified partial port, working end to end for everything it claims:
   full-table lane, for UDEC8 and UDEC12.
 - The uniform U8 path (secondary) opens, deep-checks, decodes, and runs its
   DTC lane.
-- The PCHIE pet layer seats a pack through the harness's own native route,
+- The PCHIE being layer seats a pack through the harness's own native route,
   verifies its journal, writes the journal JSONL and replays-verifies it
   from the store.
 - JD's default pipeline works through that same route: a UDEC8 pack seats
@@ -22,8 +22,8 @@ A verified partial port, working end to end for everything it claims:
   seat-gap section has the details and the upstream diff).
 - The reflective functions (Stage C, 2026-12-08): the avatar record,
   mirror, meditate and contemplate from Stage A's PCHIE module, vendored
-  byte-identical and exposed through the API over the live pet session
-  (see PORT-INVENTORY.md's pet-layer table). Mirror fails closed until a
+  byte-identical and exposed through the API over the live being session
+  (see PORT-INVENTORY.md's being-layer table). Mirror fails closed until a
   self-image is decided; meditate seals exactly one act event per call;
   contemplate lands a PROPOSED pillar entry and its decide bypass refuses.
 - The rest & dream functions (2026-12-08): rest, sleep, dream and wake
@@ -96,8 +96,11 @@ wasm-ld --no-entry --export-memory --allow-undefined -z stack-size=1048576 \
 - Vendored byte-identical: NTSE `u_dec.h`, `u_pack.h`, `u_fused.h`,
   `u8_dtc.h`, `u8_direct.h`, `glimmer_tok.h`, `ntse_speed.h`,
   `ntse_prefix.h`; PCHIE `sha256.c`, `common.c`, `chain.c`, `pillars.c`,
-  `metacognate.c`, `pet_seat.c`, `pet_session.c`, `pet_engine_setup.c`,
-  `interleave_text.c`, plus all 73 `pchie_c` headers. Stage C adds PCHIE
+  `metacognate.c`, `being_seat.c`, `being_session.c`, `being_engine_setup.c`,
+  `interleave_text.c`, plus all 73 `pchie_c` headers. (The three `being_*`
+  sources and their headers were vendored byte-identical under their `pet_*`
+  names and renamed in place on 2026-12-08; see PORT-INVENTORY.md's rename
+  note. The byte-identical claim above covers the files as vendored.) Stage C adds PCHIE
   `reflect.c` + `reflect.h` (Stage A @ 9dba1de), also byte-identical; its
   dependencies were already vendored, and Stage A changed no other
   vendored file. The rest & dream port adds PCHIE `dream.c` + `dream.h`
@@ -145,7 +148,7 @@ parse-grade strtod, f64-path fmaf) are in PORT-INVENTORY.md.
 Libm spot checks; UDEC8 pack build -> open -> deep check -> Split DTC and
 full lane vs a dense fp64 control (rel L2 <= 1e-6); UDEC12 same battery;
 uniform U8 pack -> open -> deep check -> DTC vs control (<= 1e-5, fused
-rounding); pet session open + load_self (pillars in memfs); native seat of
+rounding); being session open + load_self (pillars in memfs); native seat of
 the U8 pack (harness stream + verify, all three seats); journal recompute;
 UDEC8 adapter bind into both hemispheres + binding inspection; journal
 write + replay-verify. Then the flag-32 battery (23 checks): the stream
@@ -202,7 +205,7 @@ The page (web/app.js) reports the room's activity execution to the
 engine body at the same seams where it logs its own `body_pose`
 events, and reads the body back through the bridge after every
 report: one alignment apply when the engine becomes ready (the
-harness home (50, 55) placed onto the room's grid at the pet's
+harness home (50, 55) placed onto the room's grid at the being's
 current anchor, with the page ticks counted before the engine
 loaded replayed into the engine body, so both ticks count the same
 environment); one native step per completed journey, its delta

@@ -1,10 +1,10 @@
-/* Bolt PCHIE (C port) - the Tensor Pets live session. See pchie_c/pet_session.h.
+/* Bolt PCHIE (C port) - the Tensor Beings live session. See pchie_c/being_session.h.
  * MIT License, (c) 2026 Jaydee Wetwork / Wet Wafer Works. */
 #define _FILE_OFFSET_BITS 64
 #if !defined(_WIN32) && !defined(_POSIX_C_SOURCE)
 #define _POSIX_C_SOURCE 200809L
 #endif
-#include "pchie_c/pet_session.h"
+#include "pchie_c/being_session.h"
 #include "pchie_c/sha256.h"
 #include <errno.h>
 #include <stdlib.h>
@@ -16,7 +16,7 @@
 #include <sys/stat.h>
 #endif
 
-static const char DEFAULT_PERSONA[] = "You are a small, friendly Tensor Pet. Reply in one short sentence.";
+static const char DEFAULT_PERSONA[] = "You are a small, friendly Tensor Being. Reply in one short sentence.";
 static const char SITTING_FILE[] = "sitting.pchie";
 
 /* ---- small file helpers ---- */
@@ -84,7 +84,7 @@ static bool parse_hex(const char *s, size_t nbytes, uint8_t *out) {
 
 static void sitting_text(char *out, size_t cap, uint64_t sitting, const uint8_t head[32], size_t records) {
     char hx[65];
-    pchie_pet_hex(head, 32, hx);
+    pchie_being_hex(head, 32, hx);
     snprintf(out, cap, "PCHIE-SITTING 1\nsitting %llu\nhead %s\nrecords %llu\nEND\n", (unsigned long long)sitting, hx,
              (unsigned long long)records);
 }
@@ -95,7 +95,7 @@ static bool read_sitting(const char *dir, bool *present, uint64_t *sitting, uint
     char path[1100];
     *present = false;
     if (!path_join(path, sizeof path, dir, SITTING_FILE)) {
-        if (err) pchie_err_set(err, "pet session: self folder path too long");
+        if (err) pchie_err_set(err, "being session: self folder path too long");
         return false;
     }
     size_t len = 0;
@@ -103,7 +103,7 @@ static bool read_sitting(const char *dir, bool *present, uint64_t *sitting, uint
     char *buf = read_small(path, 512, &len, &missing);
     if (!buf) {
         if (missing) return true;
-        if (err) pchie_err_set(err, "pet session: %s could not be read", path);
+        if (err) pchie_err_set(err, "being session: %s could not be read", path);
         return false;
     }
     unsigned long long sn = 0, rc = 0;
@@ -118,7 +118,7 @@ static bool read_sitting(const char *dir, bool *present, uint64_t *sitting, uint
     }
     free(buf);
     if (!canonical) {
-        if (err) pchie_err_set(err, "pet session: %s is not a canonical sitting record; refusing to link to it", path);
+        if (err) pchie_err_set(err, "being session: %s is not a canonical sitting record; refusing to link to it", path);
         return false;
     }
     *present = true;
@@ -130,23 +130,23 @@ static bool read_sitting(const char *dir, bool *present, uint64_t *sitting, uint
 static bool write_atomic_text(const char *path, const char *text, pchie_err *err) {
     char tmp[1200];
     if (snprintf(tmp, sizeof tmp, "%s.tmp", path) >= (int)sizeof tmp) {
-        if (err) pchie_err_set(err, "pet session: path too long");
+        if (err) pchie_err_set(err, "being session: path too long");
         return false;
     }
     FILE *f = fopen(tmp, "wb");
     if (!f) {
-        if (err) pchie_err_set(err, "pet session: cannot write %s", tmp);
+        if (err) pchie_err_set(err, "being session: cannot write %s", tmp);
         return false;
     }
     const size_t n = strlen(text);
     bool ok = fwrite(text, 1, n, f) == n;
     ok = fclose(f) == 0 && ok;
     if (ok) ok = replace_file(tmp, path);
-    if (!ok && err) pchie_err_set(err, "pet session: could not replace %s", path);
+    if (!ok && err) pchie_err_set(err, "being session: could not replace %s", path);
     return ok;
 }
 
-static bool journal_path(const pchie_pet_session *ps, uint64_t sitting, char *out, size_t cap) {
+static bool journal_path(const pchie_being_session *ps, uint64_t sitting, char *out, size_t cap) {
     char name[64];
     snprintf(name, sizeof name, "journal-sitting-%04llu.jsonl", (unsigned long long)sitting);
     return path_join(out, cap, ps->self_dir, name);
@@ -161,7 +161,7 @@ static const char *find_last(const char *hay, const char *end, const char *needl
     return last;
 }
 
-bool pchie_pet_journal_verify_file(const char *path, uint8_t head_out[32], size_t *records_out, pchie_err *err) {
+bool pchie_being_journal_verify_file(const char *path, uint8_t head_out[32], size_t *records_out, pchie_err *err) {
     size_t len = 0;
     bool missing = false;
     char *buf = read_small(path, (size_t)256 << 20, &len, &missing);
@@ -234,10 +234,10 @@ bool pchie_pet_journal_verify_file(const char *path, uint8_t head_out[32], size_
 }
 
 /* ---- the session ---- */
-bool pchie_pet_session_open(pchie_pet_session *ps, pchie_rec_interpreter left, pchie_rec_interpreter right,
+bool pchie_being_session_open(pchie_being_session *ps, pchie_rec_interpreter left, pchie_rec_interpreter right,
                             pchie_metacognate meta, int required_bits, pchie_err *err) {
     if (!ps) {
-        if (err) pchie_err_set(err, "pet session: no session");
+        if (err) pchie_err_set(err, "being session: no session");
         return false;
     }
     memset(ps, 0, sizeof *ps);
@@ -247,31 +247,31 @@ bool pchie_pet_session_open(pchie_pet_session *ps, pchie_rec_interpreter left, p
         return false;
     }
     /* The session must not move in memory after this: the observer keeps a pointer. */
-    ps->sys.journal.observer = pchie_pet_rec_log_observe;
+    ps->sys.journal.observer = pchie_being_rec_log_observe;
     ps->sys.journal.observer_ctx = &ps->log;
     ps->open = true;
     return true;
 }
 
-bool pchie_pet_session_seat(pchie_pet_session *ps, const char *pack, FILE *progress, pchie_pet_seating *out,
+bool pchie_being_session_seat(pchie_being_session *ps, const char *pack, FILE *progress, pchie_being_seating *out,
                             pchie_err *err) {
-    return pchie_pet_session_seat_ex(ps, pack, progress, NULL, out, err);
+    return pchie_being_session_seat_ex(ps, pack, progress, NULL, out, err);
 }
 
-bool pchie_pet_session_seat_ex(pchie_pet_session *ps, const char *pack, FILE *progress, const pchie_pet_seat_opts *opts,
-                               pchie_pet_seating *out, pchie_err *err) {
+bool pchie_being_session_seat_ex(pchie_being_session *ps, const char *pack, FILE *progress, const pchie_being_seat_opts *opts,
+                               pchie_being_seating *out, pchie_err *err) {
     if (!ps || !ps->open || ps->seated) {
-        if (err) pchie_err_set(err, "pet session: seat once, on an open session");
+        if (err) pchie_err_set(err, "being session: seat once, on an open session");
         return false;
     }
-    pchie_pet_seating local;
-    if (!pchie_pet_seat_all_ex(&ps->sys, pack, progress, opts, out ? out : &local, err)) return false;
+    pchie_being_seating local;
+    if (!pchie_being_seat_all_ex(&ps->sys, pack, progress, opts, out ? out : &local, err)) return false;
     ps->seated = true;
     return true;
 }
 
-static bool read_state(pchie_pet_session *ps) {
-    pchie_pet_state *st = &ps->shown;
+static bool read_state(pchie_being_session *ps) {
+    pchie_being_state *st = &ps->shown;
     memset(st, 0, sizeof *st);
     st->sitting = ps->sitting;
     st->linked = ps->linked;
@@ -298,27 +298,27 @@ static bool read_state(pchie_pet_session *ps) {
     return true;
 }
 
-bool pchie_pet_session_write_journal(const pchie_pet_session *ps, const char *path, pchie_err *err) {
+bool pchie_being_session_write_journal(const pchie_being_session *ps, const char *path, pchie_err *err) {
     char tmp[1200];
     if (!ps || !path || snprintf(tmp, sizeof tmp, "%s.tmp", path) >= (int)sizeof tmp) {
-        if (err) pchie_err_set(err, "pet session: bad journal path");
+        if (err) pchie_err_set(err, "being session: bad journal path");
         return false;
     }
     FILE *f = fopen(tmp, "wb");
     if (!f) {
-        if (err) pchie_err_set(err, "pet session: cannot write %s", tmp);
+        if (err) pchie_err_set(err, "being session: cannot write %s", tmp);
         return false;
     }
-    bool ok = pchie_pet_write_jsonl(f, &ps->log);
+    bool ok = pchie_being_write_jsonl(f, &ps->log);
     ok = fclose(f) == 0 && ok;
     if (ok) ok = replace_file(tmp, path);
-    if (!ok && err) pchie_err_set(err, "pet session: could not write the journal %s", path);
+    if (!ok && err) pchie_err_set(err, "being session: could not write the journal %s", path);
     return ok;
 }
 
-bool pchie_pet_session_refresh(pchie_pet_session *ps, pchie_err *err) {
+bool pchie_being_session_refresh(pchie_being_session *ps, pchie_err *err) {
     if (!ps || !ps->open || !ps->self_home) {
-        if (err) pchie_err_set(err, "pet session: the self is not home");
+        if (err) pchie_err_set(err, "being session: the self is not home");
         return false;
     }
     read_state(ps);
@@ -326,22 +326,22 @@ bool pchie_pet_session_refresh(pchie_pet_session *ps, pchie_err *err) {
     /* The journal file first, then the sitting record that points at it. */
     char jp[1100], sp[1100], text[256];
     if (!journal_path(ps, ps->sitting, jp, sizeof jp) || !path_join(sp, sizeof sp, ps->self_dir, SITTING_FILE)) {
-        if (err) pchie_err_set(err, "pet session: self folder path too long");
+        if (err) pchie_err_set(err, "being session: self folder path too long");
         return false;
     }
-    if (!pchie_pet_session_write_journal(ps, jp, err)) return false;
+    if (!pchie_being_session_write_journal(ps, jp, err)) return false;
     sitting_text(text, sizeof text, ps->sitting, ps->shown.head, ps->shown.records);
     return write_atomic_text(sp, text, err);
 }
 
-bool pchie_pet_session_load_self(pchie_pet_session *ps, const char *self_dir, const char *persona, pchie_err *err) {
+bool pchie_being_session_load_self(pchie_being_session *ps, const char *self_dir, const char *persona, pchie_err *err) {
     if (!ps || !ps->open || ps->self_home) {
-        if (err) pchie_err_set(err, "pet session: bring the self home once, on an open session");
+        if (err) pchie_err_set(err, "being session: bring the self home once, on an open session");
         return false;
     }
     if (self_dir && *self_dir) {
         if (strlen(self_dir) >= sizeof ps->self_dir - 64) {
-            if (err) pchie_err_set(err, "pet session: self folder path too long");
+            if (err) pchie_err_set(err, "being session: self folder path too long");
             return false;
         }
         snprintf(ps->self_dir, sizeof ps->self_dir, "%s", self_dir);
@@ -349,7 +349,7 @@ bool pchie_pet_session_load_self(pchie_pet_session *ps, const char *self_dir, co
     }
     ps->pp = pchie_pillars_new();
     if (!ps->pp) {
-        if (err) pchie_err_set(err, "pet session: out of memory");
+        if (err) pchie_err_set(err, "being session: out of memory");
         return false;
     }
     pchie_metacognate_system_attach_pillars(&ps->sys, ps->pp);
@@ -363,14 +363,14 @@ bool pchie_pet_session_load_self(pchie_pet_session *ps, const char *self_dir, co
         if (present) {
             char jp[1100];
             if (!journal_path(ps, prev, jp, sizeof jp)) {
-                if (err) pchie_err_set(err, "pet session: self folder path too long");
+                if (err) pchie_err_set(err, "being session: self folder path too long");
                 return false;
             }
             errno = 0;
             FILE *probe = fopen(jp, "rb");
             if (!probe && errno != ENOENT) {
                 /* There but unreadable is not "missing": refuse rather than link unchecked. */
-                if (err) pchie_err_set(err, "pet session: cannot read %s, so the link to sitting %llu cannot be checked; refusing to link",
+                if (err) pchie_err_set(err, "being session: cannot read %s, so the link to sitting %llu cannot be checked; refusing to link",
                                        jp, (unsigned long long)prev);
                 return false;
             }
@@ -386,10 +386,10 @@ bool pchie_pet_session_load_self(pchie_pet_session *ps, const char *self_dir, co
                 fclose(probe);
                 uint8_t replay[32];
                 size_t n = 0;
-                if (!pchie_pet_journal_verify_file(jp, replay, &n, err)) return false;
+                if (!pchie_being_journal_verify_file(jp, replay, &n, err)) return false;
                 if (n != prev_records || memcmp(replay, head, 32) != 0) {
                     if (err)
-                        pchie_err_set(err, "pet session: %s replays to %zu records and a different head than %s names; refusing to link",
+                        pchie_err_set(err, "being session: %s replays to %zu records and a different head than %s names; refusing to link",
                                       jp, n, SITTING_FILE);
                     return false;
                 }
@@ -410,32 +410,32 @@ bool pchie_pet_session_load_self(pchie_pet_session *ps, const char *self_dir, co
             !pchie_pillars_accept(ps->pp, PCHIE_PILLAR_PERSONALITY, "voice", err))
             return false;
     }
-    /* Neutral and only PROPOSED, axis by axis: nothing has decided the pet's mood. */
+    /* Neutral and only PROPOSED, axis by axis: nothing has decided the being's mood. */
     int mv = 0;
     if (!pchie_pillars_mood_get(ps->pp, "valence", &mv) && !pchie_pillars_propose(ps->pp, PCHIE_PILLAR_MOOD, "valence", "0", err))
         return false;
     if (!pchie_pillars_mood_get(ps->pp, "arousal", &mv) && !pchie_pillars_propose(ps->pp, PCHIE_PILLAR_MOOD, "arousal", "0", err))
         return false;
     ps->self_home = true;
-    return pchie_pet_session_refresh(ps, err);
+    return pchie_being_session_refresh(ps, err);
 }
 
-bool pchie_pet_session_turn(pchie_pet_session *ps, int side, const char *line, pchie_buf *reply, pchie_err *err) {
+bool pchie_being_session_turn(pchie_being_session *ps, int side, const char *line, pchie_buf *reply, pchie_err *err) {
     if (!ps || !ps->open || !ps->self_home) {
-        if (err) pchie_err_set(err, "pet session: the self is not home");
+        if (err) pchie_err_set(err, "being session: the self is not home");
         return false;
     }
     const size_t n = line ? strlen(line) : 0;
-    if (n == 0 || n > PCHIE_PET_LINE_CAP) {
-        if (err) pchie_err_set(err, "pet session: say 1 to %d bytes in one line", PCHIE_PET_LINE_CAP);
+    if (n == 0 || n > PCHIE_BEING_LINE_CAP) {
+        if (err) pchie_err_set(err, "being session: say 1 to %d bytes in one line", PCHIE_BEING_LINE_CAP);
         return false;
     }
     for (size_t i = 0; i < n; ++i)
         if ((unsigned char)line[i] < 0x20 || line[i] == 0x7f) {
-            if (err) pchie_err_set(err, "pet session: a line may not hold line breaks or other control characters");
+            if (err) pchie_err_set(err, "being session: a line may not hold line breaks or other control characters");
             return false;
         }
-    char told[PCHIE_PET_LINE_CAP + 8];
+    char told[PCHIE_BEING_LINE_CAP + 8];
     snprintf(told, sizeof told, "user: %s", line);
     if (!pchie_pillars_remember(ps->pp, told, NULL, 0, err)) return false;
     pchie_rec_reading rd;
@@ -445,7 +445,7 @@ bool pchie_pet_session_turn(pchie_pet_session *ps, int side, const char *line, p
         pchie_rec_reading_free(&rd);
         pchie_err keep;
         pchie_err_clear(&keep);
-        (void)pchie_pet_session_refresh(ps, &keep);
+        (void)pchie_being_session_refresh(ps, &keep);
         return false;
     }
     const char *text = pchie_buf_cstr(&rd.text);
@@ -454,11 +454,11 @@ bool pchie_pet_session_turn(pchie_pet_session *ps, int side, const char *line, p
     char *said = malloc(tl + 6);
     bool ok = said != NULL;
     if (ok) {
-        memcpy(said, "pet: ", 5);
+        memcpy(said, "being: ", 5);
         memcpy(said + 5, text, tl + 1);
         ok = pchie_pillars_remember(ps->pp, said, NULL, 0, err);
     } else if (err) {
-        pchie_err_set(err, "pet session: out of memory");
+        pchie_err_set(err, "being session: out of memory");
     }
     free(said);
     if (ok && reply) ok = pchie_buf_append(reply, text, tl);
@@ -466,18 +466,18 @@ bool pchie_pet_session_turn(pchie_pet_session *ps, int side, const char *line, p
     if (!ok) return false;
     if (ps->self_dir[0] && !pchie_pillars_save(ps->pp, ps->self_dir, err)) return false;
     ++ps->turns;
-    return pchie_pet_session_refresh(ps, err);
+    return pchie_being_session_refresh(ps, err);
 }
 
-const pchie_pet_state *pchie_pet_session_shown(const pchie_pet_session *ps) { return ps ? &ps->shown : NULL; }
+const pchie_being_state *pchie_being_session_shown(const pchie_being_session *ps) { return ps ? &ps->shown : NULL; }
 
-bool pchie_pet_session_verify(const pchie_pet_session *ps) { return ps && ps->open && pchie_pet_rec_log_matches(&ps->log, &ps->sys); }
+bool pchie_being_session_verify(const pchie_being_session *ps) { return ps && ps->open && pchie_being_rec_log_matches(&ps->log, &ps->sys); }
 
-void pchie_pet_session_close(pchie_pet_session *ps) {
+void pchie_being_session_close(pchie_being_session *ps) {
     if (!ps || !ps->open) return;
     pchie_metacognate_system_destroy(&ps->sys);
     pchie_pillars_free(ps->pp);
-    pchie_pet_rec_log_free(&ps->log);
+    pchie_being_rec_log_free(&ps->log);
     ps->pp = NULL;
     ps->open = ps->seated = ps->self_home = false;
 }
@@ -485,11 +485,11 @@ void pchie_pet_session_close(pchie_pet_session *ps) {
 /* ---- showing the state ---- */
 static const char *entry_state(bool has, bool decided) { return !has ? "unset" : decided ? "DECIDED" : "PROPOSED"; }
 
-bool pchie_pet_state_canonical(const pchie_pet_state *st, pchie_buf *out) {
+bool pchie_being_state_canonical(const pchie_being_state *st, pchie_buf *out) {
     char hx[65], ph[65];
-    pchie_pet_hex(st->head, 32, hx);
-    pchie_pet_hex(st->prev_head, 32, ph);
-    bool ok = pchie_buf_printf(out, "PET-STATE 1\nsitting %llu\nlinked %s %s verified %s\n",
+    pchie_being_hex(st->head, 32, hx);
+    pchie_being_hex(st->prev_head, 32, ph);
+    bool ok = pchie_buf_printf(out, "BEING-STATE 1\nsitting %llu\nlinked %s %s verified %s\n",
                                (unsigned long long)st->sitting, st->linked ? "yes" : "no", st->linked ? ph : "-",
                                st->prev_verified ? "yes" : "no");
     if (st->has_valence) ok = ok && pchie_buf_printf(out, "mood valence %d %s\n", st->valence, entry_state(true, st->valence_decided));
@@ -503,14 +503,14 @@ bool pchie_pet_state_canonical(const pchie_pet_state *st, pchie_buf *out) {
             ok = ok && pchie_buf_printf(out, "emotion %s %u\n", pchie_pillars_emotion_name(i), (unsigned)st->emotion[i]);
         }
     if (!set) ok = ok && pchie_buf_append_str(out, "emotion none set\n");
-    ok = ok && pchie_buf_printf(out, "memory %zu\nneeds %s\njournal %zu %s\n", st->memory_entries, PCHIE_PET_NEEDS_TODO,
+    ok = ok && pchie_buf_printf(out, "memory %zu\nneeds %s\njournal %zu %s\n", st->memory_entries, PCHIE_BEING_NEEDS_TODO,
                                 st->records, hx);
     return ok;
 }
 
-void pchie_pet_state_print(const pchie_pet_state *st, FILE *f) {
+void pchie_being_state_print(const pchie_being_state *st, FILE *f) {
     char hx[65];
-    pchie_pet_hex(st->head, 32, hx);
+    pchie_being_hex(st->head, 32, hx);
     fprintf(f, "  ---- state, read from the seat's pillars (sitting %llu) ----\n", (unsigned long long)st->sitting);
     if (!st->has_valence && !st->has_arousal) fprintf(f, "  mood     unset\n");
     else if (st->valence == 0 && st->arousal == 0 && !st->valence_decided && !st->arousal_decided)
@@ -527,11 +527,11 @@ void pchie_pet_state_print(const pchie_pet_state *st, FILE *f) {
         }
     if (set) fprintf(f, "\n");
     else fprintf(f, "  emotion  all %d categories not set (nothing derives them yet)\n", PCHIE_EMOTION_COUNT);
-    fprintf(f, "  needs    %s\n", PCHIE_PET_NEEDS_TODO);
+    fprintf(f, "  needs    %s\n", PCHIE_BEING_NEEDS_TODO);
     fprintf(f, "  memory   %zu entries\n", st->memory_entries);
     if (st->linked) {
         char ph[65];
-        pchie_pet_hex(st->prev_head, 32, ph);
+        pchie_being_hex(st->prev_head, 32, ph);
         fprintf(f, "  linked   to sitting %llu, head %.16s... (%s)\n", (unsigned long long)(st->sitting - 1), ph,
                 st->prev_verified ? "its journal file recomputes to it" : "its journal file is missing, so the link is unchecked and sealed as unverified");
     }

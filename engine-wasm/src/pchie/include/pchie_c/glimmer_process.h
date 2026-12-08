@@ -7,8 +7,8 @@
  * engine reads its norms and tokenizer from.
  *
  * What it takes: a MEMORY pillar sample, the bytes the metacognate hands over through
- * pchie_metacognate_system_sample_pillar. Entries whose value starts with "pet: " are the
- * pet's own earlier turns; every other entry is something the pet was told. The last few
+ * pchie_metacognate_system_sample_pillar. Entries whose value starts with "being: " are the
+ * being's own earlier turns; every other entry is something the being was told. The last few
  * entries become one short chat (Glimmer's own chat format, see glimmer_process.c) and
  * the engine's greedy reply is the reading.
  *
@@ -43,7 +43,7 @@ typedef struct {
     char engine[PCHIE_GLIMMER_PATH_CAP]; /* path to nq2_glimmer_infer(.exe) */
     char ckpt[PCHIE_GLIMMER_PATH_CAP];   /* bf16 checkpoint folder (norms, tokenizer, config) */
     char pack[PCHIE_GLIMMER_PATH_CAP];   /* the bound .nq2 pack; empty until load_pack */
-    char persona[512];                   /* the system line the pet speaks under */
+    char persona[512];                   /* the system line the being speaks under */
     char label[64];                      /* interpreter name, e.g. "glimmer-u8-left" */
     int threads;                         /* engine worker threads */
     int max_new;                         /* reply length cap in tokens */
@@ -98,6 +98,6 @@ int pchie_glimmer_process_argv(const pchie_glimmer_process *g, const char **argv
 
 /* Run a program with an argument vector (no shell), capture its stdout into out, and
  * return its exit code (or -1 if it could not be started). The child runs at below
- * normal priority on Windows and nice 10 elsewhere. Exposed for the pet tool and tests. */
+ * normal priority on Windows and nice 10 elsewhere. Exposed for the being tool and tests. */
 int pchie_run_capture(const char *const *argv, pchie_buf *out, pchie_err *err);
 #endif

@@ -40,7 +40,7 @@ function resetCat(patch) {
 const xlog = (t) => app.xlogOf(t);
 const lastX = (t) => { const l = xlog(t); return l[l.length - 1]; };
 
-/* ---- registry: the cat's care is in the pet's Deliberate world ---- */
+/* ---- registry: the cat's care is in the being's Deliberate world ---- */
 resetCat();
 const regIds = ctx.ACTIVITY_REGISTRY.map((e) => e.id);
 check(regIds.includes('catfeed') && regIds.includes('catscoop') && regIds.includes('catplay'),
@@ -89,9 +89,9 @@ check(app.journalOf('cat').some((e) => e.text.includes('origin: a visitor, direc
   'journal: care acts are journaled with their origin named');
 resetCat({ hunger: 90 });
 ctx.state.emotions.Satisfaction = 100;
-ctx.catCare('feed', 'pet-deliberate');
+ctx.catCare('feed', 'being-deliberate');
 check(ctx.state.emotions.Satisfaction === 104,
-  'care: pet-performed care nudges the pet (Satisfaction +4, demo mechanics)');
+  'care: being-performed care nudges the being (Satisfaction +4, demo mechanics)');
 check(ctx.bodyPose === 'feed' || ctx.AvatarState.Posture === 'reach',
   'body (adaptation): a feed care act puts the modular body in its feeding pose');
 resetCat();
@@ -118,12 +118,12 @@ const delibEv = lastX('deliberate');
 check(delibEv && delibEv.data.ponderCat === true
   && delibEv.data.ponderSubject === 'whether to feed the cat now',
   'deliberate: the cycle\u2019s one directed ponder took the cat as its subject');
-check(lastX('cat_care') && lastX('cat_care').data.origin === 'pet-deliberate',
-  'deliberate: the feeding care act carries origin pet-deliberate');
+check(lastX('cat_care') && lastX('cat_care').data.origin === 'being-deliberate',
+  'deliberate: the feeding care act carries origin being-deliberate');
 
 /* ---- distraction: the controlled stimulus, measured ---- */
 resetCat();
-ctx.petPlace = 'computer';
+ctx.beingPlace = 'computer';
 app.pinEmotions();
 const anger0 = ctx.state.emotions.Anger, sat0 = ctx.state.emotions.Satisfaction,
   amu0 = ctx.state.emotions.Amusement;
@@ -138,13 +138,13 @@ check(dEv && Object.keys(dEv.data.emotionsBefore).length === 34
   && dEv.data.emotionsAfter.Amusement === amu0 + 9,
   'distract: both full 34-emotion vectors are recorded, and the deltas are computed from them');
 check(ctx.catDistractPending && ctx.catDistractPending.target === 'screen',
-  'distract: the interruption stands unanswered until the pet deliberates');
+  'distract: the interruption stands unanswered until the being deliberates');
 check(xlog('cat_distract_start').length >= 1, 'distract: the start of the interruption is its own event');
 
 await ctx.deliberate('smoke battery');
 check(ctx.catDistractPending === null, 'response: the next deliberate cycle answers the interruption (clears it)');
 check(lastX('distract_response') && typeof lastX('distract_response').data.choice === 'string',
-  'response: what the pet chose to do about her is recorded as data');
+  'response: what the being chose to do about her is recorded as data');
 check(ctx.lastPlan && ctx.lastPlan.scores.some((s) => s.id === 'catshoo'),
   'response: "shoo her gently" was scored into that cycle\u2019s table');
 
@@ -196,7 +196,7 @@ ctx.catFx.forEach((f) => { f.at = 0; });
 ctx.catTick();
 check(ctx.state.cat.scratch === 5 && xlog('cat_scratch_furniture').length >= 1,
   'scratch: the casualty is logged and the urge is spent (80 -> 5)');
-check(ctx.state.emotions.Satisfaction === 98, 'scratch: the pet feels the casualty (Satisfaction -2, demo mechanics)');
+check(ctx.state.emotions.Satisfaction === 98, 'scratch: the being feels the casualty (Satisfaction -2, demo mechanics)');
 
 /* ---- company, petting, visiting, shooing ---- */
 resetCat({ happiness: 50 });
@@ -204,20 +204,20 @@ ctx.petTheCat();
 check(ctx.state.cat.happiness === 55 && lastX('cat_care').data.kind === 'petting',
   'petting: a visitor\u2019s hand is +5 happiness, logged as petting');
 resetCat({ happiness: 50 });
-ctx.catVisit('pet-visitor');
+ctx.catVisit('being-visitor');
 check(ctx.state.cat.happiness === 53 && lastX('cat_care').data.kind === 'visit',
-  'visit: the pet visiting her corner is +3 happiness, logged as a visit');
+  'visit: the being visiting her corner is +3 happiness, logged as a visit');
 resetCat({ happiness: 50 });
 ctx.catShoo('visitor');
 check(ctx.state.cat.happiness === 46 && ctx.catBehavior === 'idle' && xlog('cat_shoo').length >= 1,
   'shoo: she is sent back to her corner, briefly miffed (-4), and it is logged');
 resetCat({ happiness: 60 });
-ctx.catVisit('pet-visitor');
+ctx.catVisit('being-visitor');
 ctx.catBusyUntil = Date.now() + 60000;
 const satBefore = ctx.state.emotions.Satisfaction;
 for (let i = 0; i < 4; i++) ctx.catThink();
 check(ctx.state.emotions.Satisfaction === satBefore + 1,
-  'purr: four ticks of purring beside the pet nudge Satisfaction +1 (demo mechanics)');
+  'purr: four ticks of purring beside the being nudge Satisfaction +1 (demo mechanics)');
 
 /* ---- the laser ---- */
 resetCat({ energy: 50, happiness: 50 });

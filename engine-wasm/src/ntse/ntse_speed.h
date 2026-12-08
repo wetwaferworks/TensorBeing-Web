@@ -3,7 +3,7 @@
  * JD's rule: a speed-up that is verified bit-identical (or hash-stable across thread counts) is ON by
  * default and has an off switch. This header is where those defaults and switches are written down, so
  * the Glimmer engine, the Nemotron engines (Little Nemo, SuperNemo) and anything that launches them
- * (Tensor Pets, Bolt PCHIE) read the same numbers instead of each keeping a copy.
+ * (Tensor Beings, Bolt PCHIE) read the same numbers instead of each keeping a copy.
  *
  * It holds no code that touches a model: the defaults as macros, the spelling of every switch, and one
  * function that prints the resolved settings as a single log line (so a run's log says what it ran with).

@@ -366,8 +366,8 @@ bool pchie_metacognate_system_switch_hemisphere_pack(pchie_metacognate_system *s
  * load_metacognate_pack and switch_hemisphere_pack call pchie_metacognate_system_check_seat_pack
  * first: it reads the pack header, and a pack of any other width is refused with a plain
  * message and one sealed PCHIE_META_EV_SEAT_REFUSED record, before anything is streamed or bound.
- * The Tensor Pets seat sets 8 (JD, Dec 6, 2026: a U4 pack lets one pack dominate the
- * weights from the first load, so the pet runs on U8 only). False on any other value. */
+ * The Tensor Beings seat sets 8 (JD, Dec 6, 2026: a U4 pack lets one pack dominate the
+ * weights from the first load, so the being runs on U8 only). False on any other value. */
 bool pchie_metacognate_system_require_pack_bits(pchie_metacognate_system *s, int bits, pchie_err *err);
 
 /* Verify once, seat many. With reuse on, the first seat streams and verifies the pack as

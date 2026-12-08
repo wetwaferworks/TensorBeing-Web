@@ -21,7 +21,7 @@
  *    (setRandom / queueRandom) so a battery can force a toy draw, a
  *    hide roll, a zoomies roll, on purpose.
  *  - fetch always rejects (no network in tests) and the wasm engine
- *    bridge (window.TensorPetsEngine) starts absent, which is the
+ *    bridge (window.TensorBeingsEngine) starts absent, which is the
  *    page's honest fail-soft state; a battery may install a mock.
  *
  * Usage: const app = await loadApp(); app.ctx.catCare('feed', 'visitor');
@@ -385,7 +385,7 @@ export async function loadApp(opts = {}) {
     flushJournal: async () => { await ctx.appendChain; },
     xlogOf: (type) => ctx.state.xlog.filter((e) => e.type === type),
     journalOf: (type) => ctx.journal.filter((e) => e.type === type),
-    /* Pin the pet's emotions to the EMOTIONS table defaults so score
+    /* Pin the being's emotions to the EMOTIONS table defaults so score
      * arithmetic is deterministic (freshEmotions jitters by design). */
     pinEmotions: () => {
       const e = {};

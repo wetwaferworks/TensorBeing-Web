@@ -3,8 +3,8 @@
  * bridge. Loads web/engine.js, the exact file the page loads, under Node
  * (engine.js has no DOM dependency at load time and exports its factory
  * via module.exports), instantiates the real engine-wasm module through
- * the bridge, opens a pet session, and drives the Stage C reflective API
- * the way the page's Pet / Reflect panels do:
+ * the bridge, opens a being session, and drives the Stage C reflective API
+ * the way the page's Being / Reflect panels do:
  *
  *   avatar state (none held) -> mirror fails closed with the engine's
  *   plain error -> propose the default record (PROPOSED; mirror still
@@ -56,7 +56,7 @@ const wasm = readFileSync(new URL('../engine-wasm/build/engine.wasm', import.met
 const bridge = E.create({});
 const load = await bridge.load(wasm);
 check(load.ok, 'engine.wasm instantiated through the bridge (' +
-  (load.ok ? load.exports + ' exports, ' + load.wasmBytes + ' bytes, pet session open' : load.error) + ')');
+  (load.ok ? load.exports + ' exports, ' + load.wasmBytes + ' bytes, being session open' : load.error) + ')');
 check(bridge.loaded(), 'bridge reports a live session');
 
 check(bridge.avatarState() === -1, 'avatar state: no record held (-1) before any proposal');
@@ -104,7 +104,7 @@ if (j2.ok) {
   for (const want of ['AVATAR_PROPOSE', 'AVATAR_DECIDE', 'MEDITATE', 'CONTEMPLATE']) {
     check(names.some(n => n.indexOf(want) === 0), 'engine journal contains the ' + want + ' seal');
   }
-  check(j2.verify.liveChain === 1, 'live chain recompute matches (tpw_pet_verify = 1)');
+  check(j2.verify.liveChain === 1, 'live chain recompute matches (tpw_being_verify = 1)');
   check(j2.verify.fileReplay.ok && j2.verify.fileReplay.records === j2.entries.length,
     'journal file replay-verifies: ' + (j2.verify.fileReplay.records || '?') + ' records');
   const last = j2.entries[j2.entries.length - 1];

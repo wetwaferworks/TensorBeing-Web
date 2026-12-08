@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Tensor Pets — Web Edition</title>
+<title>Tensor Beings — Web Edition</title>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -11,8 +11,8 @@
 
   <header class="top">
     <div>
-      <h1 class="display"><span class="cream">Tensor</span> <span class="violet">pets</span></h1>
-      <div class="sub">the web edition · a pet with real weights for hemispheres, and a journal that proves it</div>
+      <h1 class="display"><span class="cream">Tensor</span> <span class="violet">beings</span></h1>
+      <div class="sub">the web edition · a being with real weights for hemispheres, and a journal that proves it</div>
     </div>
     <div class="who">
       <div class="pname display" id="headName">Qweno</div>
@@ -22,33 +22,33 @@
 
   <section class="about">
     <h2 class="display">About this site, honestly</h2>
-    <p><b>What this is:</b> the browser edition of Tensor Pets, now arranged as the pet's
-    room: a top-down Stardew-style room with named places in it. The pet's
+    <p><b>What this is:</b> the browser edition of Tensor Beings, now arranged as the being's
+    room: a top-down Stardew-style room with named places in it. The being's
     <b>Status</b> rail stands on the room's left and its <b>State</b> rail on the
     right, each scrolling on its own (on narrow screens they stack below the room,
-    behind their tabs). Click the furniture to send the pet there: the
+    behind their tabs). Click the furniture to send the being there: the
     <b>closet</b>, the <b>mirror</b>, the <b>meditation cushion</b>, the
-    <b>contemplation desk</b>, the <b>computer desk</b>, the pet's <b>own bed</b>,
+    <b>contemplation desk</b>, the <b>computer desk</b>, the being's <b>own bed</b>,
     and the <b>cat's corner</b>: her bed, her feeding bowl and her litter box. Below the room sit the chat,
     the Reflect panel, the Engine Room, the computer desk's working surface, the pack
     converter and the journals, all still reachable.</p>
     <p><b>What is wired now:</b> the NTSE/PCHIE engine compiled to WebAssembly
     (<span class="mono">engine-wasm/build/engine.wasm</span>) loads in this page through
-    <span class="mono">window.TensorPetsEngine</span> and opens a real pet session. The
+    <span class="mono">window.TensorBeingsEngine</span> and opens a real being session. The
     PCHIE reflective functions run through it, genuinely: the avatar self-image record
     (propose / decide / mirror), meditate and contemplate, with their act seals landing
     in the engine session's own hash-chain journal, shown separately in the Journal
     panel. The room's mirror, cushion and contemplation desk call those same engine
     functions; the panels below show their full results. Those parts carry the
     <span class="badge real">real</span> treatment.</p>
-    <p><b>The wandering is presentation:</b> with Wander on, the pet ambles between the
+    <p><b>The wandering is presentation:</b> with Wander on, the being ambles between the
     room's places on its own when you are not interacting, and when it arrives at a
     function station it really performs that function through the engine (a mirror read,
     a meditation with its act seal, a contemplation that lands a proposal). The amble
     itself is theatre and is labelled <span class="badge demo">ambient</span>; the calls
     and seals it names are real, and contemplation still cannot decide anything. It
     pauses while the tab is hidden and keeps a gentle pace.</p>
-    <p><b>Deliberate, as a scheduler prototype:</b> the pet now runs deliberate cycles
+    <p><b>Deliberate, as a scheduler prototype:</b> the being now runs deliberate cycles
     in the room. It surveys the activities registered in the room itself (the five
     stations, plus wandering and resting), scores each one by a defined rule (a mood
     pull from its current feelings, a recency term, and a seeded tie-break whose seed
@@ -64,15 +64,15 @@
     or faked here. When the real cycle lands it will follow JD's ruling: excite,
     generate, one feedback round through both hemispheres, evaluate, then the ledger.
     The <b>Watch mode</b> button by the room turns the page into a clean stage with a
-    caption bar, for observing or streaming the pet's afternoon.</p>
-    <p><b>Rest, sleep, and dreams:</b> the pet has a bed of its own, and rest and
+    caption bar, for observing or streaming the being's afternoon.</p>
+    <p><b>Rest, sleep, and dreams:</b> the being has a bed of its own, and rest and
     sleep stand in its Deliberate registry beside everything else it might do, their
     pull rising the longer it has been since it last rested. Sleeping is a bounded
     state of its own, distinct from resting: ordinary activity selection suspends,
     the cat lives her life around the sleeper, and a knock at the door does not wake
     it. During a sleep, one bounded dream cycle may run, built on the room slice of
     Gizmo's Rest and Dream architecture. The dream takes a read-only snapshot of the
-    experiment log, draws fragments of the pet's recent experiences (its activities,
+    experiment log, draws fragments of the being's recent experiences (its activities,
     JD's visits, the cat's interruptions, its reading, its ponders, its recorded
     emotional transitions) by a seeded and reproducible selection, and recombines
     them into a sequence that is recorded as its own class of entry. The page keeps
@@ -80,7 +80,7 @@
     actually happened, a <b>Ponder</b> is generated material from the waking state,
     and a <b>Dream</b> is generated material from sleep. Dream material is never
     represented as factual history, is never written into memory, and can never
-    become an action. On waking, by JD's ruling, if a dream has occurred the pet's
+    become an action. On waking, by JD's ruling, if a dream has occurred the being's
     first act is a directed ponder with the dream as its input, and the ponder cites
     the dream's id, so the chain keeps its provenance at every link. What is real
     here is the recombination: seeded, recorded, and replayable from its record.
@@ -91,40 +91,40 @@
     from a dream.</p>
     <p><b>Stepping into the room:</b> JD does not have to be the voice in the sky.
     The room has a front door, and to visit he knocks on it. The knock is an event
-    the pet can perceive, and what happens next is the pet's choice: "Answer the
+    the being can perceive, and what happens next is the being's choice: "Answer the
     door" joins its Deliberate registry while the knock is pending, scored by the
-    same rule as everything else it might do, and the pet may well choose something
+    same rule as everything else it might do, and the being may well choose something
     else instead. A closed door is a legitimate outcome here, recorded as data,
-    never an error; if the pet is asleep, the knock does not wake it. If the pet
+    never an error; if the being is asleep, the knock does not wake it. If the being
     answers, JD steps inside as a small figure in the room: the only avatar in it
     driven live by a person, badged as the human himself. He walks around, and what
     he says appears over his head, lands in the chat as his, and is journaled with
     its own origin, <span class="mono">jd-in-room</span>, kept distinct from sky
-    actions (origin <span class="mono">visitor</span>) and from the pet's own
+    actions (origin <span class="mono">visitor</span>) and from the being's own
     deliberate acts, because the ledger distinguishes who did what. He is a guest
-    in the pet's home, not its deity. The panels and buttons (the sky view) remain
+    in the being's home, not its deity. The panels and buttons (the sky view) remain
     available at all times: those are the lab instruments, and the experiment
-    needs them. The knock is for visiting. The pet's replies to him are the same
+    needs them. The knock is for visiting. The being's replies to him are the same
     scripted chat layer, labelled as such, until generation lands. The spawn
     mechanism is built generically, with room in its registry for a second
     embodied visitor (Elfie) to be added by configuration later; she has not been
     given a body in the room yet, and this page does not pretend otherwise.</p>
-    <p><b>The Chief Purring Officer:</b> every Tensor Pet gets a cat. Ours is Miso,
+    <p><b>The Chief Purring Officer:</b> every Tensor Being gets a cat. Ours is Miso,
     and she is a <span class="badge demo">scripted companion</span>: an environmental
     NPC, not a model, with basic cat behaviors (she wanders and scampers the room,
     plays, grooms, kneads, and naps in her own bed corner) and a small set of needs
     (hunger, happiness, energy, and a litter box that does not scoop itself) that
     drift in real time and show on her, at her bowl and at her box. Nothing about
-    her claims model inference. What she gives the pet is something to care for:
-    her state feeds the pet's Deliberate scores in plain words ("the cat's bowl is
+    her claims model inference. What she gives the being is something to care for:
+    her state feeds the being's Deliberate scores in plain words ("the cat's bowl is
     empty and she is asking"), a pressing need can become the subject of its
-    directed ponder, and every act of care, by the pet or by a visitor, is
+    directed ponder, and every act of care, by the being or by a visitor, is
     journaled in the page journal with its origin. A contented cat purrs beside
-    the pet and lifts its Satisfaction and Calmness a little; a neglected one is
-    visibly less happy, and the pet's Deliberate rationales say why. All of that
+    the being and lifts its Satisfaction and Calmness a little; a neglected one is
+    visibly less happy, and the being's Deliberate rationales say why. All of that
     payback is demo mechanics, and it is labelled that way where it happens.
-    And the pet may rename her, by its own recorded choice: renaming her sits in
-    the pet's Deliberate registry, the name is picked by the demo layer's seeded
+    And the being may rename her, by its own recorded choice: renaming her sits in
+    the being's Deliberate registry, the name is picked by the demo layer's seeded
     draw from a name pool written in the code (Miso is in the pool, so keeping
     the name she arrived with is a possible, recorded outcome), every rename and
     every keeping is journaled with its seed and its origin, and a visitor can
@@ -139,19 +139,19 @@
     and because it is data. She grooms, kneads, gets the zoomies, hides in the
     closet when she is miffed, and her tail and ears telegraph her state before
     she acts. She can also <b>distract</b>: jump onto the computer desk, sit on
-    the keyboard, and pause the pet's work in progress. An interruption is a
-    real event at this layer: it is journaled with its moment, the pet's full
+    the keyboard, and pause the being's work in progress. An interruption is a
+    real event at this layer: it is journaled with its moment, the being's full
     emotion vector is snapshotted before and after, and the irritation family
-    (Anger, Contempt, Anxiety) is measured, not assumed. The pet may then
+    (Anger, Contempt, Anxiety) is measured, not assumed. The being may then
     deliberate about her: shoo her gently back to her corner, play with her
     instead, or carry on. Underneath all of it sits the <b>experiment event
-    log</b> in the Deliberate panel: Tensor Pets is a research experiment on
+    log</b> in the Deliberate panel: Tensor Beings is a research experiment on
     whether the PCHIE harness produces something close to self-identity in a
     seated system; the scripted cat is a controlled stimulus, and every
     response is data, including the null results.</p>
-    <p><b>The computer desk:</b> one desk where the pet gets information from the
+    <p><b>The computer desk:</b> one desk where the being gets information from the
     internet, because that is what is actually happening. Book lookups there query the
-    <b>Google Books API</b> for real and show what it returns. Articles you hand the pet
+    <b>Google Books API</b> for real and show what it returns. Articles you hand the being
     and books you shelve are recorded in <b>this page's journal</b> as reading events;
     the engine bridge exposes no general seal call, so reading is <i>not</i> sealed into
     the engine journal, and nothing pretends otherwise. Reading today means shelved and
@@ -191,10 +191,10 @@
     with: without the people who came before us, none of this is possible.</p>
   </section>
 
-  <!-- ================= The Pet's Room ================= -->
+  <!-- ================= The Being's Room ================= -->
   <section class="roomwrap" aria-labelledby="h-room">
     <div class="roomhead">
-      <h2 class="display" id="h-room">The Pet's Room</h2>
+      <h2 class="display" id="h-room">The Being's Room</h2>
       <div class="roomctl">
         <label class="wanderctl" for="wanderToggle">
           <input type="checkbox" id="wanderToggle" checked>
@@ -207,26 +207,26 @@
     <p class="dim small roomhint">The <b>Status</b> rail stands on the left and the
     <b>State</b> rail on the right, each scrolling on its own; on narrow screens they
     stack below the room, behind their tabs. Click the closet, the mirror, the
-    cushion, the contemplation desk or the computer desk to send the pet over. Click
-    the cat's bowl, litter box, bed or toy box to send the pet to help <span class="catNameText">Miso</span>, the
+    cushion, the contemplation desk or the computer desk to send the being over. Click
+    the cat's bowl, litter box, bed or toy box to send the being to help <span class="catNameText">Miso</span>, the
     Chief Purring Officer (a scripted companion); click her scratching post,
     cardboard box or the sunbeam to invite her over, and click <span class="catNameText">Miso</span> herself to
     say hello. With
     Wander on, it visits the places on its own while you watch. The Watch mode button
     turns the room into a clean stage with a caption bar, for watching or streaming. The <b>Knock on
-    the door</b> button is how JD visits in person: the pet chooses whether to answer it.</p>
+    the door</b> button is how JD visits in person: the being chooses whether to answer it.</p>
 
     <div class="roomshell">
 
       <!-- Status rail (left of the room) -->
       <div class="popzone left" id="popStatus">
         <button class="poptab" type="button" id="statusTab" aria-expanded="false" aria-controls="statusPanel">Status</button>
-        <div class="popout" id="statusPanel" role="region" aria-labelledby="h-pet">
-          <h2 class="display" id="h-pet">Your Tensor Pet</h2>
-          <div class="petname-display display" id="petNameDisplay">Qweno</div>
-          <div class="feeling-line" id="petFeeling">feeling calm most of all</div>
+        <div class="popout" id="statusPanel" role="region" aria-labelledby="h-being">
+          <h2 class="display" id="h-being">Your Tensor Being</h2>
+          <div class="beingname-display display" id="beingNameDisplay">Qweno</div>
+          <div class="feeling-line" id="beingFeeling">feeling calm most of all</div>
 
-          <label class="flabel" for="nameInput">Pet name</label>
+          <label class="flabel" for="nameInput">Being name</label>
           <input type="text" id="nameInput" maxlength="24" value="Qweno">
 
           <label class="flabel">Body color</label>
@@ -278,10 +278,10 @@
             <div>
               <label class="flabel" for="shirtSel">Shirt / outfit top</label>
               <select id="shirtSel">
-                <option value="tee">Tee (pet's color)</option>
-                <option value="hoodie">Hoodie (pet's color)</option>
+                <option value="tee">Tee (being's color)</option>
+                <option value="hoodie">Hoodie (being's color)</option>
                 <option value="sweater">Cream sweater</option>
-                <option value="dress">Dress (pet's color)</option>
+                <option value="dress">Dress (being's color)</option>
                 <option value="overalls">Overalls</option>
               </select>
             </div>
@@ -312,14 +312,14 @@
           engine (Propose, then Decide, below), the character wears the neutral bootstrap
           clothing set, however the wardrobe selections above are staged. The bootstrap body
           is a labeled starting state, not an engine-confirmed self-image.</p>
-          <p class="dim small" style="margin-top:14px">The pet has a body now: a small modular
+          <p class="dim small" style="margin-top:14px">The being has a body now: a small modular
           pixel-art character (head, torso, two arms, two legs, layered clothes and face),
           drawn on a canvas representing the body state (AvatarState, in the State rail's
           company below). The room's activities drive its poses and walking; the emotion
           state drives its face; the renderer invents neither. The body itself is held by
           the wasm engine session live in this page (the native body schema: bootstrap
           sealed at session open, the room's steps and transitions reported to it in the
-          harness's own verbs), and the engine also holds the pet's self-image record,
+          harness's own verbs), and the engine also holds the being's self-image record,
           which the body reads its appearance from. Its
           <span class="mono">interpret</span> op still refuses (no transformer forward in wasm
           yet).</p>
@@ -332,7 +332,7 @@
           </div>
           <p class="dim small" style="margin-top:10px">Honest labels: <b>Propose</b> asks the
           engine to hold the anthropomorphic default record as PROPOSED only (event 25);
-          nothing is the pet's self-image until <b>Decide</b> runs, which validates the
+          nothing is the being's self-image until <b>Decide</b> runs, which validates the
           record and seals the decision into the engine journal (event 26). Until a record
           is decided, the engine fails closed: no placeholder face, no invented default.
           The record lives in the engine session only; reloading the page starts a new
@@ -382,7 +382,7 @@
           <line x1="340" y1="26" x2="340" y2="88" stroke="#5B3FA0" stroke-width="4"/>
           <line x1="289" y1="57" x2="391" y2="57" stroke="#5B3FA0" stroke-width="4"/>
         </g>
-        <!-- front door: the only way in for a visit. JD knocks; the pet chooses. -->
+        <!-- front door: the only way in for a visit. JD knocks; the being chooses. -->
         <g class="door" id="doorGroup" tabindex="0" role="button" aria-label="The front door. Activate to knock and ask to be let in.">
           <rect class="door-glow" x="218" y="6" width="66" height="120" rx="10" fill="#FFD93C" opacity="0"/>
           <g id="doorClosedG">
@@ -449,7 +449,7 @@
 
         <!-- STATION: closet -->
         <g class="station" data-station="closet" tabindex="0" role="button"
-           aria-label="The closet: send the pet to browse outfits and manage its self-image record">
+           aria-label="The closet: send the being to browse outfits and manage its self-image record">
           <rect class="station-glow" x="10" y="8" width="118" height="152" rx="10"/>
           <rect x="18" y="14" width="102" height="138" rx="6" fill="#5A3A22"/>
           <rect x="24" y="20" width="42" height="126" rx="3" fill="#6E452A"/>
@@ -463,7 +463,7 @@
 
         <!-- STATION: mirror -->
         <g class="station" data-station="mirror" tabindex="0" role="button"
-           aria-label="The mirror: send the pet to look in the mirror (engine mirror read)">
+           aria-label="The mirror: send the being to look in the mirror (engine mirror read)">
           <rect class="station-glow" x="142" y="16" width="76" height="140" rx="10"/>
           <rect x="152" y="24" width="56" height="104" rx="24" fill="#5B3FA0"/>
           <rect x="158" y="30" width="44" height="92" rx="20" fill="#D9BFFF"/>
@@ -475,7 +475,7 @@
 
         <!-- STATION: computer desk -->
         <g class="station" data-station="computer" tabindex="0" role="button"
-           aria-label="The computer desk: send the pet to its books, articles and games">
+           aria-label="The computer desk: send the being to its books, articles and games">
           <rect class="station-glow" x="444" y="10" width="150" height="128" rx="10"/>
           <rect x="452" y="96" width="134" height="10" rx="3" fill="#5A3A22"/>
           <rect x="460" y="106" width="8" height="22" fill="#4A2C15"/>
@@ -498,7 +498,7 @@
 
         <!-- STATION: meditation cushion -->
         <g class="station" data-station="cushion" tabindex="0" role="button"
-           aria-label="The meditation cushion: send the pet to meditate (engine meditate)">
+           aria-label="The meditation cushion: send the being to meditate (engine meditate)">
           <rect class="station-glow" x="22" y="318" width="122" height="106" rx="10"/>
           <ellipse cx="83" cy="392" rx="46" ry="13" fill="#000" opacity="0.2"/>
           <ellipse cx="83" cy="382" rx="48" ry="17" fill="#B03A5B"/>
@@ -516,7 +516,7 @@
 
         <!-- STATION: contemplation desk -->
         <g class="station" data-station="contemplate" tabindex="0" role="button"
-           aria-label="The contemplation desk: send the pet to contemplate over its journal (engine contemplate, proposal only)">
+           aria-label="The contemplation desk: send the being to contemplate over its journal (engine contemplate, proposal only)">
           <rect class="station-glow" x="444" y="286" width="150" height="122" rx="10"/>
           <rect x="452" y="330" width="134" height="10" rx="3" fill="#5A3A22"/>
           <rect x="460" y="340" width="8" height="24" fill="#4A2C15"/>
@@ -539,9 +539,9 @@
           <text class="stationlabel" x="519" y="388">Contemplate</text>
         </g>
 
-        <!-- STATION: the pet's own bed (rest, sleep, and perhaps a dream) -->
-        <g class="station" data-station="petbed" tabindex="0" role="button"
-           aria-label="The pet's own bed: send the pet to its bed, where it may sleep and dream">
+        <!-- STATION: the being's own bed (rest, sleep, and perhaps a dream) -->
+        <g class="station" data-station="beingbed" tabindex="0" role="button"
+           aria-label="The being's own bed: send the being to its bed, where it may sleep and dream">
           <rect class="station-glow" x="486" y="188" width="128" height="96" rx="10"/>
           <ellipse cx="550" cy="262" rx="56" ry="9" fill="#000" opacity="0.2"/>
           <rect x="494" y="196" width="14" height="58" rx="5" fill="#5A3A22"/>
@@ -549,12 +549,12 @@
           <rect x="500" y="220" width="34" height="20" rx="7" fill="#FFF4E0"/>
           <path d="M538 222 h66 a6 6 0 0 1 6 6 v14 a10 10 0 0 1 -10 10 h-62 z" fill="#7A4FD0"/>
           <path d="M538 222 h66 a6 6 0 0 1 6 6 v6 h-72 z" fill="#8F63E0" opacity="0.8"/>
-          <text class="stationlabel" x="550" y="278">Pet's bed</text>
+          <text class="stationlabel" x="550" y="278">Being's bed</text>
         </g>
 
         <!-- STATION: the cat's bed corner (her home base) -->
         <g class="station" data-station="catbed" tabindex="0" role="button"
-           aria-label="The cat's bed corner: send the pet to play with the cat">
+           aria-label="The cat's bed corner: send the being to play with the cat">
           <rect class="station-glow" x="216" y="404" width="148" height="70" rx="10"/>
           <text class="catplate" id="catPlate" x="290" y="420">Miso · Chief Purring Officer</text>
           <ellipse cx="290" cy="452" rx="64" ry="16" fill="#000" opacity="0.2"/>
@@ -566,7 +566,7 @@
 
         <!-- STATION: the cat's feeding bowl -->
         <g class="station" data-station="catbowl" tabindex="0" role="button"
-           aria-label="The cat's feeding bowl: send the pet to feed the cat">
+           aria-label="The cat's feeding bowl: send the being to feed the cat">
           <rect class="station-glow" x="450" y="408" width="112" height="68" rx="10"/>
           <ellipse cx="506" cy="453" rx="30" ry="7" fill="#000" opacity="0.2"/>
           <path d="M478 439 a28 11 0 0 0 56 0 z" fill="#4CC9F0"/>
@@ -579,7 +579,7 @@
 
         <!-- STATION: the toy box -->
         <g class="station" data-station="cattoys" tabindex="0" role="button"
-           aria-label="The toy box: send the pet to play with the cat (laser pointer, feather wand, yarn, toy mouse)">
+           aria-label="The toy box: send the being to play with the cat (laser pointer, feather wand, yarn, toy mouse)">
           <rect class="station-glow" x="368" y="408" width="82" height="68" rx="10"/>
           <ellipse cx="409" cy="458" rx="34" ry="7" fill="#000" opacity="0.2"/>
           <rect x="378" y="428" width="62" height="28" rx="4" fill="#5A3A22"/>
@@ -597,7 +597,7 @@
 
         <!-- STATION: the litter box -->
         <g class="station" data-station="catlitter" tabindex="0" role="button"
-           aria-label="The litter box: send the pet to scoop the cat's litter box">
+           aria-label="The litter box: send the being to scoop the cat's litter box">
           <rect class="station-glow" x="12" y="410" width="116" height="66" rx="10"/>
           <rect x="22" y="439" width="94" height="24" rx="5" fill="#6B5B8F"/>
           <rect x="27" y="434" width="84" height="10" rx="4" fill="#D9C9A8"/>
@@ -610,11 +610,11 @@
         </g>
       </svg>
 
-      <div class="petinroom" id="petInRoom">
-        <div class="petcaption" id="petCaption" hidden></div>
+      <div class="beinginroom" id="beingInRoom">
+        <div class="beingcaption" id="beingCaption" hidden></div>
         <div class="sleepz" id="sleepZ" hidden>Z z z</div>
         <div class="dreamfrag" id="dreamFrag" hidden></div>
-        <div class="stage" id="petStage" title="Click to bounce"><canvas id="petCanvas" width="32" height="48" role="img" aria-label="Your tensor pet: a small modular pixel-art character (head, torso, arms, legs, layered clothes), drawn from the page's body state"></canvas></div>
+        <div class="stage" id="beingStage" title="Click to bounce"><canvas id="beingCanvas" width="32" height="48" role="img" aria-label="Your tensor being: a small modular pixel-art character (head, torso, arms, legs, layered clothes), drawn from the page's body state"></canvas></div>
       </div>
 
       <div class="catinroom" id="catInRoom" title="Miso, Chief Purring Officer (scripted companion). Click to say hello.">
@@ -630,7 +630,7 @@
            He exists here only while a visit is on: knocked, answered, in. -->
       <div class="jdinroom" id="jdInRoom" hidden>
         <div class="jdcaption" id="jdCaption" hidden></div>
-        <div class="jdstage" id="jdStage" title="JD, in the room: a guest in the pet's home, controlled live by JD himself"></div>
+        <div class="jdstage" id="jdStage" title="JD, in the room: a guest in the being's home, controlled live by JD himself"></div>
       </div>
      </div>
     </div>
@@ -649,7 +649,7 @@
         <div class="statusbar" id="chatStatus">STATUS: warming up</div>
       </div>
       <form class="chatform" id="chatForm">
-        <label class="sr-only" for="chatInput">Message your pet</label>
+        <label class="sr-only" for="chatInput">Message your being</label>
         <input type="text" id="chatInput" maxlength="240" placeholder="Message Qweno..." autocomplete="off">
         <button class="btn" type="submit">Send</button>
       </form>
@@ -700,11 +700,11 @@
           and are what Meditate and Contemplate in the Reflect panel actually read.</p>
 
           <h3 class="display">The Cat <span class="badge demo">scripted companion</span></h3>
-          <p class="dim small" style="margin-top:0">Every Tensor Pet gets a cat:
+          <p class="dim small" style="margin-top:0">Every Tensor Being gets a cat:
           <b id="catCardName">Miso</b>, Chief Purring Officer. She is a scripted environmental
           companion, <b>not a model</b>: her needs below are this page's scripted
-          state, drifting in real time, and the pet's Deliberate scores read them
-          for real. Care acts, by the pet or by you, are journaled in the page
+          state, drifting in real time, and the being's Deliberate scores read them
+          for real. Care acts, by the being or by you, are journaled in the page
           journal with their origin.</p>
           <div class="moodcard">
             <div class="mrow"><span class="mlabel">CHIEF PURRING OFFICER</span><span class="mword display" id="catMoodWord" style="font-size:19px">Settling in</span></div>
@@ -720,16 +720,16 @@
             <button class="btn ghost" type="button" id="laserBtn" aria-pressed="false">Laser pointer: off</button>
           </div>
           <div class="dlrow">
-            <button class="btn ghost" type="button" id="catRenameBtn">Let the pet rename her</button>
+            <button class="btn ghost" type="button" id="catRenameBtn">Let the being rename her</button>
           </div>
           <p class="dim xs" style="margin-top:10px">These buttons are you helping
           directly. Clicking her bowl, her litter box or her bed in the room sends
-          the pet to do the job; Deliberate may choose the same acts on its own,
+          the being to do the job; Deliberate may choose the same acts on its own,
           and a pressing need can become the subject of its directed ponder. The
           laser pointer is yours to wiggle: switch it on and move your mouse over
           the room, and <span class="catNameText">Miso</span> will chase the dot. Her toy box, scratching post,
           cardboard box and sunbeam are hers: click them to invite her over. The
-          rename button is different: it grants the occasion only. The pet picks
+          rename button is different: it grants the occasion only. The being picks
           the name itself, by its own recorded seeded draw from a name pool in
           the code, and it may keep the name she has; no visitor ever names her.</p>
         </div>
@@ -756,7 +756,7 @@
       <span id="reflectStatus">Engine: loading…</span></p>
 
       <h3 class="display">Mirror</h3>
-      <p class="dim small">A pure read: the pet's DECIDED self-image record, or the
+      <p class="dim small">A pure read: the being's DECIDED self-image record, or the
       engine's plain fail-closed error when none is decided. Seals nothing, writes nothing.</p>
       <button class="btn ghost" type="button" id="mirrorBtn" disabled>Look in the mirror (engine)</button>
       <div id="mirrorBox" class="engresult">not run yet</div>
@@ -805,20 +805,20 @@
       <h2 class="display" id="h-engine">Engine Room</h2>
       <p class="dim small">Where the other three workstreams plug into this page. Each row
       names its integration point in the code, so the crews can wire in without touching
-      the pet's face.</p>
+      the being's face.</p>
 
       <div class="engrow">
         <div>
           <div class="etitle">NTSE engine, WebAssembly</div>
-          <div class="edesc">Workstream 1. The pure-C live engine and PCHIE pet layer,
+          <div class="edesc">Workstream 1. The pure-C live engine and PCHIE being layer,
           compiled with stock clang for wasm32 (no Emscripten). <b>Wired in this page
-          (Stage D):</b> the module loads through the bridge, a pet session opens, and
+          (Stage D):</b> the module loads through the bridge, a being session opens, and
           the reflective functions (avatar, mirror, meditate, contemplate) plus the
           engine session journal run through it; see the Reflect panel and the Journal
           panel. <b>Not wired here:</b> pack seating and generation
           (<span class="mono">interpret</span> still refuses upstream: no transformer
           forward in wasm yet). Mount point: <span class="mono">#wasmMount</span> ·
-          JS bridge: <span class="mono">window.TensorPetsEngine</span>.</div>
+          JS bridge: <span class="mono">window.TensorBeingsEngine</span>.</div>
           <div class="probe" id="probeWasm">probe: not run yet</div>
         </div>
         <div class="ebadge"><span class="badge real">real</span></div>
@@ -830,7 +830,7 @@
           <div class="etitle">WebGPU compute</div>
           <div class="edesc">Workstream 2. WGSL kernels for the DTC lanes and the converter's
           quantize pass; weights held in GPU buffers, outside wasm linear memory.
-          Bridge: <span class="mono">window.TensorPetsGPU</span>.</div>
+          Bridge: <span class="mono">window.TensorBeingsGPU</span>.</div>
           <div class="probe" id="probeGpu">probe: not run yet</div>
         </div>
         <div class="ebadge"><span class="badge scaffold">scaffold</span></div>
@@ -842,7 +842,7 @@
           <div class="edesc">Workstream 3. Streams <span class="mono">.nq2</span> shards from
           your local storage (Cache API / OPFS), verifying each shard's SHA-256 against the
           manifest before a single byte reaches the engine.
-          Bridge: <span class="mono">window.TensorPetsShards</span>.</div>
+          Bridge: <span class="mono">window.TensorBeingsShards</span>.</div>
           <div class="probe" id="probeStorage">probe: not run yet</div>
         </div>
         <div class="ebadge"><span class="badge scaffold">scaffold</span></div>
@@ -852,7 +852,7 @@
         <div>
           <div class="etitle">Hosted weights</div>
           <div class="edesc">A small hosted pack so a first-time visitor with nothing on
-          disk could meet a pet immediately. Not built, not offered: the option is
+          disk could meet a being immediately. Not built, not offered: the option is
           reserved for a later ruling.</div>
         </div>
         <div class="ebadge"><span class="badge reserved">reserved</span></div>
@@ -865,7 +865,7 @@
       <h2 class="display" id="h-delib">Deliberate &amp; Ponder <span class="badge demo">scheduler prototype</span> <span class="badge scaffold">ponder: presentation</span></h2>
       <p class="dim small">This panel is the room-facing prototype of PCHIE's
       <b>deliberate()</b> (Gizmo's Deliberate addendum, Dec 8 2026). On a gentle cadence,
-      and whenever you press the button, the pet surveys the activities registered in
+      and whenever you press the button, the being surveys the activities registered in
       its room (the stations above, the cat's corner among them, plus wandering,
       resting, and sleeping in its own bed; while a knock is pending at the front door, "Answer the door" joins
       the list, and while JD is in the room, so does "Spend a moment with JD"; the
@@ -879,10 +879,10 @@
       so an empty bowl pulls in plain words, and a pressing need can become the
       directed ponder's subject ("whether to feed the cat now").</p>
       <p class="dim small"><b>The scoring rule, in plain words:</b> each activity starts
-      at 50. A <b>mood pull</b> moves it up or down from the pet's current feelings
+      at 50. A <b>mood pull</b> moves it up or down from the being's current feelings
       (low Calmness pulls toward rest and the meditation cushion; high Interest pulls
       toward the computer desk; unread books on the shelf pull too). A <b>recency</b>
-      term scores down whatever the pet did most recently, fading over about ten
+      term scores down whatever the being did most recently, fading over about ten
       minutes, with a small bonus for anything not yet done this visit. A <b>seeded
       tie-break</b> adds at most 6 points from a recorded seed, so close calls break
       reproducibly and any cycle can be replayed from its seed. What this is
@@ -910,7 +910,7 @@
       what comes. That needs the engine's generation path, which is not in this page
       yet, so <b>nothing here excites anything and no text is generated or
       invented</b>. What the room shows is the state itself, honestly badged: a
-      <b>directed</b> ponder (the pet pauses over the activity a Deliberate cycle just
+      <b>directed</b> ponder (the being pauses over the activity a Deliberate cycle just
       chose; at most one per cycle, per the design's cap) and an <b>unconditioned</b>
       ponder (mid-wander, no subject at all). The card below records the most recent
       beat and its seed.</p>
@@ -918,9 +918,9 @@
 
       <h3 class="display">Rest, Sleep &amp; Dream <span class="badge scaffold">dream: scaffold</span></h3>
       <p class="dim small">From Gizmo's Native Rest &amp; Dream Architecture (addendum v0.3,
-      Dec 8 2026), the room slice. The pet has a <b>bed of its own</b> in the room, and
+      Dec 8 2026), the room slice. The being has a <b>bed of its own</b> in the room, and
       <b>rest</b> and <b>sleep</b> stand in its Deliberate registry as scored activities:
-      their pull rises the longer it has been since the pet last rested, and the pet can
+      their pull rises the longer it has been since the being last rested, and the being can
       choose them on its own. Resting is a short spell on the rug; sleeping is one bounded
       interval in the bed, during which ordinary activity selection suspends, the cat lives
       her life around the sleeper (her visits are recorded as events that did not wake it),
@@ -937,7 +937,7 @@
       state; a <b>Dream</b> is generated material from sleep. A dream is never written into
       factual memory and can never become an action: no path runs from a dream record to
       any activity. And by JD's ruling, the one bridge stands on the waking side:
-      <b>immediately upon waking, if a dream has occurred, the pet's first act is a directed
+      <b>immediately upon waking, if a dream has occurred, the being's first act is a directed
       ponder with the dream as its input</b>, citing the dream's id, before ordinary
       deliberation resumes. What that ponder then informs follows Ponder's own rules. If no
       dream occurred, waking proceeds exactly as before.</p>
@@ -951,8 +951,8 @@
       await the engine's generation milestone: the badge says scaffold because the
       recombination here is real and seeded, and the generation is not claimed.</p>
       <div class="dlrow" style="align-items:center">
-        <span class="small" id="sleepStateLine">Pet state: Awake</span>
-        <button class="btn ghost" type="button" id="wakePetBtn" disabled>Wake the pet</button>
+        <span class="small" id="sleepStateLine">Being state: Awake</span>
+        <button class="btn ghost" type="button" id="wakeBeingBtn" disabled>Wake the being</button>
       </div>
       <h3 class="display">Body (AvatarState) <span class="badge real">real · engine-held body</span></h3>
       <p class="dim small">The structured body state: the native body schema's AvatarState,
@@ -983,15 +983,15 @@
       <div id="dreamRecord" class="engresult">No dream recorded yet.</div>
 
       <h3 class="display">Experiment event log <span class="badge demo">research data</span></h3>
-      <p class="dim small">Tensor Pets is a research experiment: whether the PCHIE
+      <p class="dim small">Tensor Beings is a research experiment: whether the PCHIE
       harness produces something close to self-identity in a seated system. The
       scripted cat is a <b>controlled stimulus</b> in that experiment, and this log
       is its lab notebook: typed, timestamped events for the whole room (cat
-      behaviors, care acts, interruptions with the pet's full emotion vector
+      behaviors, care acts, interruptions with the being's full emotion vector
       before and after, deliberate cycles, ponder beats, station visits),
       recorded as exactly what they are at this demo / scheduler layer. Every
       response is data, including the null results: if an interruption does not
-      move the pet's anger, the log says that too. The log is kept in this page's
+      move the being's anger, the log says that too. The log is kept in this page's
       state (most recent 2,000 events) and exports as JSON.</p>
       <div class="dlrow" style="align-items:center">
         <button class="btn ghost" type="button" id="xlogExportBtn">Export the log (JSON)</button>
@@ -1002,8 +1002,8 @@
     <!-- Panel: Computer Desk (books + articles + games, one station) -->
     <section class="panel" id="deskPanel" aria-labelledby="h-desk" style="grid-column:1/-1">
       <h2 class="display" id="h-desk">Computer Desk</h2>
-      <p class="dim small">The pet's one desk for information from the internet and for
-      play, because the computer does a little bit of everything. Send the pet here from
+      <p class="dim small">The being's one desk for information from the internet and for
+      play, because the computer does a little bit of everything. Send the being here from
       the room above, or just use the desk yourself.</p>
 
       <h3 class="display">Look up a book <span class="badge real">real · Google Books API</span></h3>
@@ -1019,21 +1019,21 @@
       <div class="probe" id="bookStatus">no search yet</div>
       <div class="bookresults" id="bookResults"></div>
 
-      <h3 class="display">Hand the pet an article <span class="badge real">real · page journal</span></h3>
+      <h3 class="display">Hand the being an article <span class="badge real">real · page journal</span></h3>
       <p class="dim small">Paste an article (or the text of a page you read) and hand it
-      over. It lands on the reading shelf below and the hand-off is journaled. The pet
+      over. It lands on the reading shelf below and the hand-off is journaled. The being
       cannot summarise it yet: comprehension waits on live generation.</p>
       <label class="flabel" for="articleTitle">Article title</label>
       <input type="text" id="articleTitle" maxlength="120" placeholder="What is it called?">
       <label class="flabel" for="articleText">Article text</label>
       <textarea id="articleText" rows="5" maxlength="20000" placeholder="Paste the article text here..."></textarea>
       <div class="dlrow">
-        <button class="btn ghost" type="button" id="articleAddBtn">Hand it to the pet</button>
+        <button class="btn ghost" type="button" id="articleAddBtn">Hand it to the being</button>
       </div>
 
       <h3 class="display">The reading shelf <span class="badge real">real · page journal</span></h3>
-      <p class="dim small">What the pet has been given to read, kept on this machine.
-      "Read together" sends the pet to the computer desk in the room, marks the item
+      <p class="dim small">What the being has been given to read, kept on this machine.
+      "Read together" sends the being to the computer desk in the room, marks the item
       read, and journals the reading in this page's journal. The engine journal does not
       carry reading events (the bridge has no seal call for them), and the shelf says so
       rather than dressing it up.</p>
@@ -1068,7 +1068,7 @@
       <h2 class="display" id="h-conv">Pack Converter <span class="badge demo">demo</span></h2>
       <p class="dim small">The flow JD asked for, clickable end to end: pick a model on
       <b>your</b> machine, convert it to an NTSE <span class="mono">.nq2</span> pack, seat it
-      as the pet's left or right hemisphere, breed the two hemispheres into a recombinant
+      as the being's left or right hemisphere, breed the two hemispheres into a recombinant
       child pack, and download the weights back. Nothing is uploaded; there is no server.</p>
       <p class="dim small"><b>Honesty label:</b> real conversion of arbitrary checkpoints in
       the browser is designed (see <span class="mono">CONVERTER-DESIGN.md</span>) but not yet
@@ -1189,8 +1189,8 @@
 
       <h3 class="display">Engine session journal <span class="badge real">real · wasm engine</span></h3>
       <p class="dim small">A <b>different chain</b> from the page journal above: this is
-      the PCHIE hash chain sealed inside the wasm engine's pet session, exported from
-      the module (<span class="mono">tpw_pet_journal_write</span>) and verified by the
+      the PCHIE hash chain sealed inside the wasm engine's being session, exported from
+      the module (<span class="mono">tpw_being_journal_write</span>) and verified by the
       engine itself. The avatar decision (event 26) and the meditate / contemplate act
       seals (events 23 / 24) land here, never in the page journal; page events (chat,
       conversions, reading, maze runs) never land here. Neither chain is the other, and
@@ -1206,7 +1206,7 @@
 
   <footer>
     Tensorpets-Web · Wet Wafer Works · MIT<br>
-    Engine: NTSE (.nq2 packs) · Harness: Bolt PCHIE · The pet's journal is SHA-256 chained; verify it above.
+    Engine: NTSE (.nq2 packs) · Harness: Bolt PCHIE · The being's journal is SHA-256 chained; verify it above.
   </footer>
 </div>
 <script src="converter.js"></script>

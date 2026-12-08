@@ -1,9 +1,22 @@
 # TensorPets-Web, engine-wasm: Port Inventory
 
-Workstream 1 of 4: the NTSE engine + PCHIE pet layer, ported to wasm32 with
+Workstream 1 of 4: the NTSE engine + PCHIE being layer, ported to wasm32 with
 stock clang. No Emscripten anywhere (no emcc, no EM_ASM/EM_JS, no vendor
 headers or macros); the libc surface is an in-house shim (LithoRoot
 doctrine). Runtime code is pure C. No model weights live in this repo.
+
+> **Rename note (2026-12-08, JD's ruling: they are Tensor Beings, not pets).**
+> The vendored pet-layer files and API were renamed in place in this repo:
+> `pet_seat.c` -> `being_seat.c`, `pet_session.c` -> `being_session.c`,
+> `pet_engine_setup.c` -> `being_engine_setup.c` (and the matching
+> `pchie_c/` headers), `pchie_pet_*` -> `pchie_being_*`, and every
+> `tpw_pet_*` export -> `tpw_being_*`. Entries below keep the names as they
+> stood when each piece was vendored and wired, as the provenance record;
+> read pet names below as their being- successors. The vendored contents
+> therefore differ from upstream by exactly this rename (plus the flag-32
+> divergence recorded in place); error strings, the `pet: ` memory speaker
+> tag and the `PET-STATE` canonical header were renamed with everything
+> else (`being: `, `BEING-STATE`).
 
 - Date: 2026-12-08
 - Sources (fresh clones; unmodified except the one marked divergence in
@@ -175,7 +188,7 @@ What WAS ported from NTSE, and how:
 | `tools/glimmer_tok.h` | KEEP (vendored, not yet wired) | Tokenizer; its one `fopen` (table load) works on memfs once the JS loader feeds the table. Wiring waits for the forward |
 | `ntse_speed.h`, `ntse_prefix.h` | KEEP (vendored) | Speed/prefix helpers the live engine and tools share |
 
-## PCHIE pet layer inventory
+## PCHIE being layer inventory
 
 Vendored byte-identical from bolt-pch-ie (pet files are byte-identical in
 Tensorpets, so there is one canonical source):

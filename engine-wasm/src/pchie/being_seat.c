@@ -1,24 +1,24 @@
-/* Bolt PCHIE (C port) - Tensor Pets seating helpers. See pchie_c/pet_seat.h.
- * Extracted from tools/pchie_pet.c (Cortana's pet tool) without changing what it journals.
+/* Bolt PCHIE (C port) - Tensor Beings seating helpers. See pchie_c/being_seat.h.
+ * Extracted from tools/pchie_pet.c (Cortana's being tool) without changing what it journals.
  * MIT License, (c) 2026 Jaydee Wetwork / Wet Wafer Works. */
 #define _FILE_OFFSET_BITS 64
-#include "pchie_c/pet_seat.h"
+#include "pchie_c/being_seat.h"
 #include "pchie_c/sha256.h"
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
 
-static double pet_now_s(void) {
+static double being_now_s(void) {
     struct timespec ts;
     timespec_get(&ts, TIME_UTC);
     return (double)ts.tv_sec + (double)ts.tv_nsec * 1e-9;
 }
-void pchie_pet_rec_log_observe(void *ctx, const pchie_hash_chain *c, const pchie_chain_record *r) {
-    pchie_pet_rec_log *log = ctx;
+void pchie_being_rec_log_observe(void *ctx, const pchie_hash_chain *c, const pchie_chain_record *r) {
+    pchie_being_rec_log *log = ctx;
     if (!r) return;
     if (log->n == log->cap) {
         const size_t nc = log->cap ? log->cap * 2 : 64;
-        pchie_pet_rec *p = realloc(log->v, nc * sizeof *p);
+        pchie_being_rec *p = realloc(log->v, nc * sizeof *p);
         if (!p) {
             log->oom = true;
             return;
@@ -26,7 +26,7 @@ void pchie_pet_rec_log_observe(void *ctx, const pchie_hash_chain *c, const pchie
         log->v = p;
         log->cap = nc;
     }
-    pchie_pet_rec *e = &log->v[log->n++];
+    pchie_being_rec *e = &log->v[log->n++];
     e->kind = r->kind;
     e->len = r->payload_len;
     e->payload = malloc(r->payload_len ? r->payload_len : 1);
@@ -38,7 +38,7 @@ void pchie_pet_rec_log_observe(void *ctx, const pchie_hash_chain *c, const pchie
     pchie_chain_head(c, e->head);
 }
 
-const char *pchie_pet_event_name(const pchie_pet_rec *e) {
+const char *pchie_being_event_name(const pchie_being_rec *e) {
     if (!e->len) return "empty";
     switch (e->payload[0]) {
     case 1: return "QUERY";
@@ -73,7 +73,7 @@ const char *pchie_pet_event_name(const pchie_pet_rec *e) {
     }
 }
 
-void pchie_pet_hex(const uint8_t *b, size_t n, char *out) {
+void pchie_being_hex(const uint8_t *b, size_t n, char *out) {
     static const char d[] = "0123456789abcdef";
     for (size_t i = 0; i < n; ++i) {
         out[2 * i] = d[b[i] >> 4];
@@ -83,7 +83,7 @@ void pchie_pet_hex(const uint8_t *b, size_t n, char *out) {
 }
 
 /* A short human line for each record: the readable parts of its payload. */
-void pchie_pet_describe(const pchie_pet_rec *e, char *out, size_t cap) {
+void pchie_being_describe(const pchie_being_rec *e, char *out, size_t cap) {
     const uint8_t *p = e->payload;
     const size_t n = e->len;
     out[0] = '\0';
@@ -98,7 +98,7 @@ void pchie_pet_describe(const pchie_pet_rec *e, char *out, size_t cap) {
         const char *src = (const char *)p + i;
         i += l;
         if (i + 32 + 8 + 8 + 4 + 4 > n) return;
-        pchie_pet_hex(p + i, 32, h);
+        pchie_being_hex(p + i, 32, h);
         i += 32;
         uint64_t gen = 0, bytes = 0;
         uint32_t tensors = 0, bits = 0;
@@ -119,7 +119,7 @@ void pchie_pet_describe(const pchie_pet_rec *e, char *out, size_t cap) {
         const char *src = (const char *)p + i;
         i += l;
         if (i + 32 + 8 > n) return;
-        pchie_pet_hex(p + i, 32, h);
+        pchie_being_hex(p + i, 32, h);
         i += 32;
         uint64_t cnt = 0;
         for (int k = 0; k < 8; ++k) cnt = cnt << 8 | p[i++];
@@ -152,8 +152,8 @@ void pchie_pet_describe(const pchie_pet_rec *e, char *out, size_t cap) {
         uint64_t swaps = 0;
         for (int k = 0; k < 8; ++k) swaps = swaps << 8 | p[3 + k];
         char h2[65];
-        pchie_pet_hex(p + 11, 32, h);
-        pchie_pet_hex(p + 43, 32, h2);
+        pchie_being_hex(p + 11, 32, h);
+        pchie_being_hex(p + 43, 32, h2);
         snprintf(out, cap, "side=%s pillar=%d swaps=%llu sample_digest=%s reading_digest=%s", side ? "right" : "left",
                  kind, (unsigned long long)swaps, h, h2);
     } else if (tag >= 0x70 && tag <= 0x73 && n >= 6) {
@@ -176,7 +176,7 @@ void pchie_pet_describe(const pchie_pet_rec *e, char *out, size_t cap) {
         uint64_t cnt = 0;
         for (int k = 0; k < 8; ++k) cnt = cnt << 8 | p[2 + k];
         if (tag == 0x74 && n >= 42) {
-            pchie_pet_hex(p + 10, 32, h);
+            pchie_being_hex(p + 10, 32, h);
             snprintf(out, cap, "pillar=%d entries=%llu prev_sitting_head=%s", p[1], (unsigned long long)cnt, h);
         } else {
             snprintf(out, cap, "pillar=%d entries=%llu", p[1], (unsigned long long)cnt);
@@ -184,7 +184,7 @@ void pchie_pet_describe(const pchie_pet_rec *e, char *out, size_t cap) {
     }
 }
 
-void pchie_pet_json_str(FILE *f, const char *s, size_t n) {
+void pchie_being_json_str(FILE *f, const char *s, size_t n) {
     fputc('"', f);
     for (size_t i = 0; i < n; ++i) {
         const unsigned char c = (unsigned char)s[i];
@@ -198,7 +198,7 @@ void pchie_pet_json_str(FILE *f, const char *s, size_t n) {
     fputc('"', f);
 }
 
-bool pchie_pet_file_sha256(const char *path, uint8_t out[32], unsigned long long *bytes) {
+bool pchie_being_file_sha256(const char *path, uint8_t out[32], unsigned long long *bytes) {
     FILE *f = fopen(path, "rb");
     if (!f) return false;
     pchie_sha256_ctx s;
@@ -222,7 +222,7 @@ bool pchie_pet_file_sha256(const char *path, uint8_t out[32], unsigned long long
     return ok;
 }
 
-void pchie_pet_rec_log_free(pchie_pet_rec_log *log) {
+void pchie_being_rec_log_free(pchie_being_rec_log *log) {
     if (!log) return;
     for (size_t i = 0; i < log->n; ++i) free(log->v[i].payload);
     free(log->v);
@@ -231,7 +231,7 @@ void pchie_pet_rec_log_free(pchie_pet_rec_log *log) {
     log->oom = false;
 }
 
-void pchie_pet_rec_log_recompute(const pchie_pet_rec_log *log, size_t from, const uint8_t start[32], uint8_t out[32]) {
+void pchie_being_rec_log_recompute(const pchie_being_rec_log *log, size_t from, const uint8_t start[32], uint8_t out[32]) {
     uint8_t h[32];
     memcpy(h, start, 32);
     for (size_t i = from; i < log->n; ++i) {
@@ -248,27 +248,27 @@ void pchie_pet_rec_log_recompute(const pchie_pet_rec_log *log, size_t from, cons
     memcpy(out, h, 32);
 }
 
-bool pchie_pet_rec_log_matches(const pchie_pet_rec_log *log, const pchie_metacognate_system *sys) {
+bool pchie_being_rec_log_matches(const pchie_being_rec_log *log, const pchie_metacognate_system *sys) {
     static const uint8_t zero[32] = {0};
     uint8_t h[32], head[32];
     if (log->oom) return false;
-    pchie_pet_rec_log_recompute(log, 0, zero, h);
+    pchie_being_rec_log_recompute(log, 0, zero, h);
     pchie_metacognate_system_journal_head(sys, head);
     return memcmp(h, head, 32) == 0 && log->n == pchie_metacognate_system_journal_length(sys);
 }
 
-bool pchie_pet_write_jsonl(FILE *f, const pchie_pet_rec_log *log) {
+bool pchie_being_write_jsonl(FILE *f, const pchie_being_rec_log *log) {
     char desc[2048];
     for (size_t i = 0; i < log->n; ++i) {
         char rh[65];
-        pchie_pet_hex(log->v[i].head, 32, rh);
+        pchie_being_hex(log->v[i].head, 32, rh);
         char *ph = malloc(log->v[i].len * 2 + 1);
         if (!ph) return false;
-        pchie_pet_hex(log->v[i].payload, log->v[i].len, ph);
-        pchie_pet_describe(&log->v[i], desc, sizeof desc);
+        pchie_being_hex(log->v[i].payload, log->v[i].len, ph);
+        pchie_being_describe(&log->v[i], desc, sizeof desc);
         fprintf(f, "{\"seq\":%zu,\"kind\":%u,\"event\":\"%s\",\"head\":\"%s\",\"what\":", i + 1, log->v[i].kind,
-                pchie_pet_event_name(&log->v[i]), rh);
-        pchie_pet_json_str(f, desc, strlen(desc));
+                pchie_being_event_name(&log->v[i]), rh);
+        pchie_being_json_str(f, desc, strlen(desc));
         fprintf(f, ",\"payload_hex\":\"%s\"}\n", ph);
         free(ph);
     }
@@ -293,15 +293,15 @@ static bool step_failed(pchie_err *err, const char *step, const pchie_err *inner
     return false;
 }
 
-bool pchie_pet_seat_all(pchie_metacognate_system *sys, const char *pack, FILE *progress, pchie_pet_seating *out,
+bool pchie_being_seat_all(pchie_metacognate_system *sys, const char *pack, FILE *progress, pchie_being_seating *out,
                         pchie_err *err) {
-    return pchie_pet_seat_all_ex(sys, pack, progress, NULL, out, err);
+    return pchie_being_seat_all_ex(sys, pack, progress, NULL, out, err);
 }
 
-bool pchie_pet_seat_all_ex(pchie_metacognate_system *sys, const char *pack, FILE *progress,
-                           const pchie_pet_seat_opts *opts, pchie_pet_seating *out, pchie_err *err) {
+bool pchie_being_seat_all_ex(pchie_metacognate_system *sys, const char *pack, FILE *progress,
+                           const pchie_being_seat_opts *opts, pchie_being_seating *out, pchie_err *err) {
     if (!sys || !pack || !out) {
-        if (err) pchie_err_set(err, "pet seat: a system, a pack and an output are required");
+        if (err) pchie_err_set(err, "being seat: a system, a pack and an output are required");
         return false;
     }
     memset(out, 0, sizeof *out);
@@ -317,10 +317,10 @@ bool pchie_pet_seat_all_ex(pchie_metacognate_system *sys, const char *pack, FILE
             fprintf(progress, "seating %s in the %s (harness stream + verify)...\n", pack, side_names[k]);
             fflush(progress);
         }
-        const double t = pet_now_s();
+        const double t = being_now_s();
         if (!pchie_metacognate_system_load_hemisphere_pack(sys, sides[k], pack, &e))
             return step_failed(err, "load_hemisphere_pack", &e);
-        out->seconds_seat[k] = pet_now_s() - t;
+        out->seconds_seat[k] = being_now_s() - t;
         seat_id[k] = pchie_metacognate_system_hemisphere_pack(sys, sides[k]);
         print_seat(progress, seat_id[k], out->seconds_seat[k]);
     }
@@ -328,9 +328,9 @@ bool pchie_pet_seat_all_ex(pchie_metacognate_system *sys, const char *pack, FILE
         fprintf(progress, "seating %s in the metacognate seat (harness stream + verify)...\n", pack);
         fflush(progress);
     }
-    double t = pet_now_s();
+    double t = being_now_s();
     if (!pchie_metacognate_system_load_metacognate_pack(sys, pack, &e)) return step_failed(err, "load_metacognate_pack", &e);
-    out->seconds_seat[2] = pet_now_s() - t;
+    out->seconds_seat[2] = being_now_s() - t;
     const pchie_metacognate_pack_identity *meta_id = pchie_metacognate_system_metacognate_pack(sys);
     print_seat(progress, meta_id, out->seconds_seat[2]);
     out->left = seat_id[0];
@@ -338,16 +338,16 @@ bool pchie_pet_seat_all_ex(pchie_metacognate_system *sys, const char *pack, FILE
     out->meta = meta_id;
 
     /* 2. the file's SHA-256, sealed through the existing tensor-feed seam */
-    t = pet_now_s();
+    t = being_now_s();
     if (opts && opts->cached_sha) {
         memcpy(out->file_sha256, opts->cached_sha, 32);
         out->file_bytes = seat_id[0]->file_bytes;
         out->sha_from_cache = true;
-    } else if (!pchie_pet_file_sha256(pack, out->file_sha256, &out->file_bytes)) {
+    } else if (!pchie_being_file_sha256(pack, out->file_sha256, &out->file_bytes)) {
         if (err) pchie_err_set(err, "could not hash %s", pack);
         return false;
     }
-    out->seconds_sha = pet_now_s() - t;
+    out->seconds_sha = being_now_s() - t;
     if (out->file_bytes != seat_id[0]->file_bytes || out->file_bytes != seat_id[1]->file_bytes ||
         out->file_bytes != meta_id->file_bytes) {
         if (err)
@@ -356,7 +356,7 @@ bool pchie_pet_seat_all_ex(pchie_metacognate_system *sys, const char *pack, FILE
                           (unsigned long long)seat_id[1]->file_bytes, (unsigned long long)meta_id->file_bytes);
         return false;
     }
-    pchie_pet_hex(out->file_sha256, 32, out->file_hex);
+    pchie_being_hex(out->file_sha256, 32, out->file_hex);
     char source[1400];
     if (out->sha_from_cache)
         snprintf(source, sizeof source,

@@ -1,6 +1,6 @@
 // quantize_udec.wgsl — in-browser pack conversion to the UDEC family.
 //
-// This is the conversion half of the Tensor Pets web pipeline: a visitor
+// This is the conversion half of the Tensor Beings web pipeline: a visitor
 // picks a local model, its fp32 (or dequantized) weights land in a GPU
 // buffer, and this kernel writes a .nq2 UDEC payload — codes + binary16
 // scales — without the weights ever leaving the machine. The recombinant

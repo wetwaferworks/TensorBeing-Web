@@ -2,7 +2,7 @@
 
 Workstream 4 of Tensorpets-Web. This document designs the converter that lives in the
 visitor's browser: pick a model locally, convert it to an NTSE `.nq2` pack, seat it as the
-pet's left and/or right hemisphere, breed the two hemispheres into a recombinant child
+being's left and/or right hemisphere, breed the two hemispheres into a recombinant child
 pack, and download the weights back. Everything is client-side. Nothing is uploaded
 anywhere; the site has no server side.
 
@@ -267,7 +267,7 @@ its buffer and dispatch plumbing, not the DTC lanes.
   respects by construction). The wasm module conducts: orchestration, sampling, the
   PCHIE journal.
 - **The UI never blocks.** Conversion, seating and breeding run in a Web Worker; the
-  page stays at 60 fps for the pet, which is, after all, the point of the site.
+  page stays at 60 fps for the being, which is, after all, the point of the site.
 - **Progress is honest:** progress is reported per tensor from bytes actually written,
   never from a timer pretending to be a measurement.
 
@@ -371,7 +371,7 @@ from `include/pchie_c/pet_seat.h` and `pet_session.h`:
 ### 7.3 Download-back
 
 - Packs and seat files download as Blobs with generation-bearing names
-  (`tensorpet-<format>-<generation>.nq2`, `tensorpet-child-<format>-<generation>.nq2`),
+  (`tensorbeing-<format>-<generation>.nq2`, `tensorbeing-child-<format>-<generation>.nq2`),
   so two downloads can never silently collide on a visitor's disk, the lesson the house
   learned with APK names.
 - With the visitor's consent, converted and bred packs also persist in OPFS, where the
@@ -489,7 +489,7 @@ is the reliable route for the storage and WebGPU probes, and for OPFS when it la
 
 Click-through checklist for the current build:
 
-1. The pet renders, bounces on click, and can be renamed and recolored; the emotion
+1. The being renders, bounces on click, and can be renamed and recolored; the emotion
    panel drifts; the pillars show.
 2. Chat answers, labelled scripted; "Feed a tensor snack" nudges the emotions and
    writes a journal entry.

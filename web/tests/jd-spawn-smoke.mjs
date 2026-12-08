@@ -6,7 +6,7 @@
  *
  * The design under test (JD's direction): he does not teleport in
  * and he is not the voice in the sky when he visits. He knocks; the
- * knock is a first-class event with origin jd-at-door; the pet's
+ * knock is a first-class event with origin jd-at-door; the being's
  * Deliberate machinery decides whether to answer; a closed door is
  * a legitimate, recorded outcome; and everything he does inside
  * carries origin jd-in-room, distinct from sky actions.
@@ -40,8 +40,8 @@ check(ctx.visitorSVG('jd').includes('>JD<') && ctx.visitorSVG('jd').includes('#6
   'avatar: JD\u2019s figure carries his nameplate and his grey hoodie');
 check(ctx.visitorSVG('elfie') === '', 'reserved: Elfie has no avatar; the door was built for her, she has not walked through it');
 
-/* ---- a knock does not wake a sleeping pet ---- */
-ctx.resting = true; /* the knock code treats a resting pet as asleep */
+/* ---- a knock does not wake a sleeping being ---- */
+ctx.resting = true; /* the knock code treats a resting being as asleep */
 ctx.jdKnock();
 check(lastX('knock') && lastX('knock').data.outcome === 'unanswered-asleep',
   'asleep: the knock is logged as unanswered-asleep');
@@ -49,7 +49,7 @@ check(ctx.VISITORS.jd.state === 'away' && !ctx.knockPending,
   'asleep: no pending knock is created and nobody is let in');
 await app.flushJournal();
 check(app.journalOf('knock').some((e) => e.text.includes('did not wake it')),
-  'asleep: the journal records that the knock did not wake the pet');
+  'asleep: the journal records that the knock did not wake the being');
 ctx.resting = false;
 ctx.knockCooldownUntil = 0;
 
@@ -69,7 +69,7 @@ check(ctx.knockPending && ctx.knockPending.at === pendingAt
   && xlog('knock').filter((e) => e.data.outcome === 'pending').length === 1,
   'knock: a second knock while waiting is a no-op');
 
-/* ---- the pet chooses to answer ---- */
+/* ---- the being chooses to answer ---- */
 await ctx.deliberate('smoke battery');
 check(ctx.VISITORS.jd.state === 'inroom' && ctx.jdInRoom(),
   'answer: the deliberate cycle let him in; he is in the room');
@@ -88,9 +88,9 @@ check(app.el('doorOpenG').style.display === '' && app.el('doorClosedG').style.di
   'answer: the door stands open');
 check(roomLogHas('answered the door'), 'answer: the greeting is in the room log');
 check(ctx.bodyPose === 'door' || ctx.AvatarState.Posture === 'reach',
-  'answer (bonus, post-body): the pet\u2019s body takes the door pose as it opens the door');
+  'answer (bonus, post-body): the being\u2019s body takes the door pose as it opens the door');
 
-/* ---- presence in the pet's deliberation ---- */
+/* ---- presence in the being's deliberation ---- */
 check(regIds().includes('jdvisit'), 'presence: "Spend a moment with JD" joins the registry while he is in');
 const jdScore = ctx.scoreOne({ id: 'jdvisit', place: 'jd' }, ctx.rngFromSeed(5), Date.now());
 check(jdScore.why.includes('JD is in the room'), 'presence: its rationale says why, in plain words');
@@ -107,11 +107,11 @@ check(ctx.VISITORS.jd.pos.x === 4 && ctx.VISITORS.jd.pos.y === 95,
   'movement: the clamp holds at the other corners too (x >= 4, y <= 95)');
 
 /* ---- speech in the room ---- */
-ctx.moveVisitor('jd', 85, 88); /* far corner: speaking makes the pet come over */
+ctx.moveVisitor('jd', 85, 88); /* far corner: speaking makes the being come over */
 const sayBefore = xlog('jd_say').length;
 ctx.visitorSay('jd', 'Hello from inside the room');
-/* The pet's reply is asynchronous by design (petSay lands it after
- * 450 ms, a typing pause), and the pet needs its 60 ms walk; give
+/* The being's reply is asynchronous by design (beingSay lands it after
+ * 450 ms, a typing pause), and the being needs its 60 ms walk; give
  * both room before asserting on them. */
 await sleep(700);
 check(app.el('jdCaption').textContent === 'Hello from inside the room' && app.el('jdCaption').hidden === false,
@@ -123,10 +123,10 @@ await app.flushJournal();
 check(app.journalOf('jd').some((e) => e.text.includes('origin: jd-in-room')),
   'speech: the page journal keeps the jd-in-room origin distinct from sky actions');
 const jdMsg = ctx.state.messages.filter((m) => m.from === 'jd');
-const petAfter = ctx.state.messages[ctx.state.messages.indexOf(jdMsg[jdMsg.length - 1]) + 1];
-check(jdMsg.length >= 1 && petAfter && petAfter.from === 'pet',
-  'speech: the chat shows his line as JD (in the room), and the pet\u2019s scripted reply follows');
-check(ctx.petPlace === 'jd', 'speech: the pet comes over to where he is standing');
+const beingAfter = ctx.state.messages[ctx.state.messages.indexOf(jdMsg[jdMsg.length - 1]) + 1];
+check(jdMsg.length >= 1 && beingAfter && beingAfter.from === 'being',
+  'speech: the chat shows his line as JD (in the room), and the being\u2019s scripted reply follows');
+check(ctx.beingPlace === 'jd', 'speech: the being comes over to where he is standing');
 
 /* ---- stepping out ---- */
 ctx.jdStepOut();

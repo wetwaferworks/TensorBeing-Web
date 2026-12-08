@@ -1,6 +1,6 @@
 // udec8_gemv.wgsl — THE HOT PATH: packed GEMV for UDEC8, full-table DTC.
 //
-// UDEC8 is the default Tensor Pets format (JD ruling, 2026-12-08): both
+// UDEC8 is the default Tensor Beings format (JD ruling, 2026-12-08): both
 // hemispheres seat as UDEC8 converts and the recombinant output defaults
 // to UDEC8. A UDEC8 code is a byte, c in 0..198, value (c - 99) / 10 * sd
 // per 128-weight group with one binary16 scale sd (u_dec.h).

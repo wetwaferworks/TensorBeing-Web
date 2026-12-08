@@ -1,15 +1,15 @@
-/* Bolt PCHIE (C port) - see pchie_c/pet_engine_setup.h.
+/* Bolt PCHIE (C port) - see pchie_c/being_engine_setup.h.
  * MIT License, (c) 2026 Jaydee Wetwork / Wet Wafer Works. */
-#include "pchie_c/pet_engine_setup.h"
+#include "pchie_c/being_engine_setup.h"
 #include <stdlib.h>
 #include <string.h>
 
-void pchie_pet_engine_opts_init(pchie_pet_engine_opts *o) {
+void pchie_being_engine_opts_init(pchie_being_engine_opts *o) {
     memset(o, 0, sizeof *o);
     o->resident = o->gpu = o->spec = o->twin = o->stream = o->prefix_kv = -1;
 }
 
-bool pchie_pet_engine_opts_parse(pchie_pet_engine_opts *o, int argc, char **argv, int *i) {
+bool pchie_being_engine_opts_parse(pchie_being_engine_opts *o, int argc, char **argv, int *i) {
     const char *a = argv[*i];
     const char *v = *i + 1 < argc ? argv[*i + 1] : NULL;
     if (!strcmp(a, "--mirror") && v) o->mirror = argv[++*i];
@@ -28,8 +28,8 @@ bool pchie_pet_engine_opts_parse(pchie_pet_engine_opts *o, int argc, char **argv
     return true;
 }
 
-void pchie_pet_engine_opts_resolve(pchie_pet_engine_opts *o, const char *engine) {
-    /* The pet's current defaults (mirrors tools/pchie_pet.c). */
+void pchie_being_engine_opts_resolve(pchie_being_engine_opts *o, const char *engine) {
+    /* The being's current defaults (mirrors tools/pchie_pet.c). */
     if (o->resident < 0) o->resident = 1;
     if (o->gpu < 0) o->gpu = 1;
     if (o->spec < 0) o->spec = 4;
@@ -46,7 +46,7 @@ void pchie_pet_engine_opts_resolve(pchie_pet_engine_opts *o, const char *engine)
     }
 }
 
-void pchie_pet_engine_apply(const pchie_pet_engine_opts *o, pchie_glimmer_process *left, pchie_glimmer_process *right,
+void pchie_being_engine_apply(const pchie_being_engine_opts *o, pchie_glimmer_process *left, pchie_glimmer_process *right,
                             const char *self_dir) {
     if (o->bare) return;
     const bool original = o->legacy != 0; /* the original engine is left with exactly its old arguments */
@@ -65,7 +65,7 @@ void pchie_pet_engine_apply(const pchie_pet_engine_opts *o, pchie_glimmer_proces
     if (o->twin) right->twin = left;
 }
 
-void pchie_pet_engine_describe(const pchie_pet_engine_opts *o, FILE *f) {
+void pchie_being_engine_describe(const pchie_being_engine_opts *o, FILE *f) {
     if (o->bare) {
         fprintf(f, "engine setup: bare (nothing passed beyond the adapter's own defaults)\n");
         return;

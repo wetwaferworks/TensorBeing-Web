@@ -1,4 +1,4 @@
-# Hosted .nq2 weights for Tensor Pets Web
+# Hosted .nq2 weights for Tensor Beings Web
 
 Converted model weights live as **GitHub Release assets** on
 `wetwaferworks/TensorPets-Web` (never in git... the shard size policy keeps

@@ -1,7 +1,7 @@
 # Tensorpets-Web — WebGPU Compute Layer: Design
 
 Workstream 2 of 4. This document is the design for the GPU compute layer
-of the browser Tensor Pets: buffer layout, upload path, decode-step flow,
+of the browser Tensor Beings: buffer layout, upload path, decode-step flow,
 precision, feature fallbacks, and the staged performance campaign. The
 prototype kernels live in `kernels/`, and the CPU reference model that
 pins their math to the NTSE C semantics lives in `ref/`.

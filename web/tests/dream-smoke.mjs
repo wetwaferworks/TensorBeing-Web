@@ -82,9 +82,9 @@ const dWin = ctx.selectDreamFragments(snap, cfgFor('DREAM-01', { window: 5 }), 4
 check(dWin.windowUsed === 5 && dWin.eligibleCount === 5,
   'selection: the lookback window bounds what a dream may draw from');
 
-/* ---- the bed is in the pet's Deliberate world ---- */
-check(ctx.ACTIVITY_REGISTRY.some((e) => e.id === 'sleep' && e.place === 'petbed'),
-  'registry: Sleep in its bed is a Deliberate activity at the pet\u2019s own bed');
+/* ---- the bed is in the being's Deliberate world ---- */
+check(ctx.ACTIVITY_REGISTRY.some((e) => e.id === 'sleep' && e.place === 'beingbed'),
+  'registry: Sleep in its bed is a Deliberate activity at the being\u2019s own bed');
 
 /* Shrink the sleep machinery (the original battery's lever). The
  * ponder (4.2 s) and rest (6 s) beats keep their real lengths. */
@@ -106,7 +106,7 @@ await ctx.deliberate('smoke battery');
 check(ctx.lastPlan && ctx.lastPlan.selected === 'rest',
   'rest: a real deliberate cycle selects Rest when rest is due and its rivals are fresh');
 check(ctx.sleepState === 'awake' && Date.now() - ctx.lastRestEndAt < 60000,
-  'rest: the rest beat ran and ended; the pet is awake and its rest clock restarted');
+  'rest: the rest beat ran and ended; the being is awake and its rest clock restarted');
 
 /* ---- sleep, chosen by a real deliberate cycle, with a dream ---- */
 engineerWin('sleep');
@@ -132,12 +132,12 @@ const sessId = ctx.sleepSession.id, sessSeed = ctx.sleepSession.seed;
 const planBefore = ctx.lastPlan;
 await ctx.deliberate('smoke battery');
 check(ctx.lastPlan === planBefore && app.el('delibStatus').textContent.includes('mid-'),
-  'suspension: deliberation waits while the pet sleeps (the cycle is refused, politely)');
+  'suspension: deliberation waits while the being sleeps (the cycle is refused, politely)');
 check((await ctx.startSleep('smoke battery', 999)) === 'already asleep in its bed',
   'guard: a second sleep cannot start inside a sleep');
 ctx.jdKnock();
 check(lastX('knock') && lastX('knock').data.outcome === 'unanswered-asleep' && !!ctx.sleepSession,
-  'knock: a knock during sleep does not wake the pet (and the sleeper sleeps on)');
+  'knock: a knock during sleep does not wake the being (and the sleeper sleeps on)');
 ctx.knockCooldownUntil = 0;
 ctx.state.cat = Object.assign(ctx.defaultCat(), { hunger: 20, litter: 10, happiness: 76, energy: 82 });
 ctx.catBehavior = 'idle';
@@ -147,7 +147,7 @@ ctx.catThink();
 app.setRandom(Math.random);
 const disturb = lastX('cat_sleep_disturbance');
 check(!!disturb && disturb.data.didNotWake === true && !!ctx.sleepSession,
-  'cat: she naps beside the sleeping pet\u2019s bed; the event records that it did not wake it');
+  'cat: she naps beside the sleeping being\u2019s bed; the event records that it did not wake it');
 const outcome = await sleepPromise;
 check(outcome.includes('slept in its bed') && outcome.includes('the bounded interval elapsed'),
   'sleep: the interval completes on its own bound');
@@ -182,7 +182,7 @@ const wakeEv = xlog('wake').filter((e) => e.data.sleepId === sessId).pop();
 check(!!wakeEv && dreamPonders[0].seq > wakeEv.seq,
   'amendment: the dream-ponder is sequenced after the wake');
 check(!xlog('deliberate').some((e) => e.seq > dreamsOfSession[0].seq && e.seq < wakeEv.seq),
-  'amendment: the dream itself produced no action while the pet slept (no deliberation between dream and wake)');
+  'amendment: the dream itself produced no action while the being slept (no deliberation between dream and wake)');
 check(lastX('dream_pondered') && lastX('dream_pondered').data.dreamId === dream2.dreamId
   && ctx.lastDream.ponderedOnWaking === true,
   'amendment: the dream record gains its pondered-on-waking back-reference');
@@ -212,11 +212,11 @@ ctx.SLEEP_DURATION_MS = 30000;
 ctx.SLEEP_DREAM_AT_MS = 60000;
 const longSleep = ctx.startSleep('smoke battery', 31337);
 for (let i = 0; i < 60 && ctx.sleepState !== 'sleeping'; i++) await sleep(50);
-ctx.wakePetVisitor();
+ctx.wakeBeingVisitor();
 const outcomeW = await longSleep;
 check(outcomeW.includes('woken early') && lastX('wake_request') && lastX('wake_request').data.origin === 'visitor',
   'wake control: the visitor\u2019s instrument ends a sleep early, journaled with origin visitor');
-check(ctx.sleepState === 'awake' && !ctx.sleepSession, 'wake control: the pet is awake and ordinary life resumes');
+check(ctx.sleepState === 'awake' && !ctx.sleepSession, 'wake control: the being is awake and ordinary life resumes');
 ctx.SLEEP_DURATION_MS = 3000;
 ctx.SLEEP_DREAM_AT_MS = 800;
 
@@ -235,7 +235,7 @@ function mockEngine() {
   };
 }
 const mock = mockEngine();
-ctx.window.TensorPetsEngine = mock;
+ctx.window.TensorBeingsEngine = mock;
 ctx.engineReady = true;
 await ctx.startSleep('smoke battery', 2024);
 const eSleep = lastX('engine_sleep'), eDream = lastX('engine_dream'), eWake = lastX('engine_wake');

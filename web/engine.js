@@ -1,11 +1,11 @@
 /* Tensorpets-Web engine.js — the JS bridge to the real wasm engine
    (workstream 1, engine-wasm/build/engine.wasm, Stage C API).
  *
- * This file is the page's window.TensorPetsEngine bridge: it instantiates
+ * This file is the page's window.TensorBeingsEngine bridge: it instantiates
  * engine.wasm with exactly the two host imports the module declares
- * (env.tpw_host_log, env.tpw_host_now_ms), opens one pet session the way
+ * (env.tpw_host_log, env.tpw_host_now_ms), opens one being session the way
  * engine-wasm/test/smoke.mjs and the module self-test do
- * (tpw_pet_open(self_dir, persona), which loads the self's pillars from
+ * (tpw_being_open(self_dir, persona), which loads the self's pillars from
  * the module's memory file system), and drives the Stage C reflective
  * API: avatar propose/decide/state, mirror (+ its getters), meditate
  * (+ its getters), contemplate and the contemplate_decide bypass. It
@@ -25,12 +25,12 @@
  * buffer is not cleared by successful calls). Nothing here invents a
  * value the engine did not return: no default face, no placeholder
  * emotion, no local journal. The engine session journal is exported
- * through tpw_pet_journal_write + the tpw_memfs read surface, exactly
+ * through tpw_being_journal_write + the tpw_memfs read surface, exactly
  * like the smoke harness reads it.
  *
  * The file has no DOM dependency at load time: under Node it exports the
  * factory via module.exports (the headless verifier drives it that way);
- * in the browser it also creates the window.TensorPetsEngine singleton
+ * in the browser it also creates the window.TensorBeingsEngine singleton
  * (unloaded until .load() is called). */
 'use strict';
 
@@ -43,11 +43,11 @@ var EMOTION_NAMES = [
 ]; /* the PCHIE emotion vocabulary, in the engine's own order (pillars.c) */
 
 var PILLAR_KINDS = ['Personality','Preferences','Memory','Mood','Emotion'];
-/* tpw_pet_contemplate targets: PCHIE_PILLAR_PERSONALITY=0 .. EMOTION=4. */
+/* tpw_being_contemplate targets: PCHIE_PILLAR_PERSONALITY=0 .. EMOTION=4. */
 
 var JOURNAL_PATH = 'tensorpets-web-journal.jsonl';
 var SELF_DIR = 'tensorpets-web-self';
-var PERSONA = 'You are a small, friendly Tensor Pet. Reply in one short sentence.';
+var PERSONA = 'You are a small, friendly Tensor Being. Reply in one short sentence.';
 
 /* The reflective and dream act seals are PCHIE_REC_CUSTOM (kind 255)
  * records whose payload byte 0 is the event code (reflect.h: 23 MEDITATE,
@@ -122,7 +122,7 @@ function createEngineBridge(opts) {
   function fail(who) { return { ok: false, error: lastError() || (who + ' failed in the engine') }; }
   function needSession(who) {
     if (!ex) return { ok: false, error: 'the wasm engine is not loaded' };
-    if (!sessionOpen) return { ok: false, error: who + ': no pet session is open in the engine' };
+    if (!sessionOpen) return { ok: false, error: who + ': no being session is open in the engine' };
     return null;
   }
   /* Run fn with a scratch C string, always freed. */
@@ -159,9 +159,9 @@ function createEngineBridge(opts) {
       ex = out.instance.exports;
       var exportsCount = Object.keys(ex).length;
       var rc = withStr(SELF_DIR, function (dp) {
-        return withStr(PERSONA, function (pp) { return ex.tpw_pet_open(dp, pp); });
+        return withStr(PERSONA, function (pp) { return ex.tpw_being_open(dp, pp); });
       });
-      if (rc !== 0) { var e = fail('tpw_pet_open'); ex = null; return e; }
+      if (rc !== 0) { var e = fail('tpw_being_open'); ex = null; return e; }
       sessionOpen = true;
       return { ok: true, exports: exportsCount, wasmBytes: buf.byteLength || buf.length || 0 };
     },
@@ -171,39 +171,39 @@ function createEngineBridge(opts) {
     /* ---- avatar + mirror ---- */
     avatarState: function () {
       if (!ex || !sessionOpen) return -1;
-      return ex.tpw_pet_avatar_state(); /* -1 none held, 0 PROPOSED, 1 DECIDED */
+      return ex.tpw_being_avatar_state(); /* -1 none held, 0 PROPOSED, 1 DECIDED */
     },
     avatarProposeDefault: function () {
-      var bad = needSession('tpw_pet_avatar_propose_default'); if (bad) return bad;
-      if (ex.tpw_pet_avatar_propose_default() !== 0) return fail('tpw_pet_avatar_propose_default');
-      return { ok: true, state: ex.tpw_pet_avatar_state() };
+      var bad = needSession('tpw_being_avatar_propose_default'); if (bad) return bad;
+      if (ex.tpw_being_avatar_propose_default() !== 0) return fail('tpw_being_avatar_propose_default');
+      return { ok: true, state: ex.tpw_being_avatar_state() };
     },
     avatarDecide: function () {
-      var bad = needSession('tpw_pet_avatar_decide'); if (bad) return bad;
-      if (ex.tpw_pet_avatar_decide() !== 0) return fail('tpw_pet_avatar_decide');
-      return { ok: true, state: ex.tpw_pet_avatar_state() };
+      var bad = needSession('tpw_being_avatar_decide'); if (bad) return bad;
+      if (ex.tpw_being_avatar_decide() !== 0) return fail('tpw_being_avatar_decide');
+      return { ok: true, state: ex.tpw_being_avatar_state() };
     },
     avatarDecideDefault: function () {
-      var bad = needSession('tpw_pet_avatar_decide_default'); if (bad) return bad;
-      if (ex.tpw_pet_avatar_decide_default() !== 0) return fail('tpw_pet_avatar_decide_default');
-      return { ok: true, state: ex.tpw_pet_avatar_state() };
+      var bad = needSession('tpw_being_avatar_decide_default'); if (bad) return bad;
+      if (ex.tpw_being_avatar_decide_default() !== 0) return fail('tpw_being_avatar_decide_default');
+      return { ok: true, state: ex.tpw_being_avatar_state() };
     },
     /* Mirror is the engine's pure read: on success the decided record's
      * fields come from its getters; on failure the engine's plain
      * fail-closed error is returned untouched. */
     mirror: function () {
-      var bad = needSession('tpw_pet_mirror'); if (bad) return bad;
-      if (ex.tpw_pet_mirror() !== 0) return fail('tpw_pet_mirror');
+      var bad = needSession('tpw_being_mirror'); if (bad) return bad;
+      if (ex.tpw_being_mirror() !== 0) return fail('tpw_being_mirror');
       var formPtr = ex.tpw_alloc(64);
       var digPtr = ex.tpw_alloc(32);
       try {
-        if (ex.tpw_pet_mirror_form(formPtr, 64) !== 0) return fail('tpw_pet_mirror_form');
-        if (ex.tpw_pet_mirror_digest(digPtr) !== 0) return fail('tpw_pet_mirror_digest');
+        if (ex.tpw_being_mirror_form(formPtr, 64) !== 0) return fail('tpw_being_mirror_form');
+        if (ex.tpw_being_mirror_digest(digPtr) !== 0) return fail('tpw_being_mirror_digest');
         return {
           ok: true,
           form: readStr(formPtr),
-          parts: ex.tpw_pet_mirror_parts(),
-          garments: ex.tpw_pet_mirror_garments(),
+          parts: ex.tpw_being_mirror_parts(),
+          garments: ex.tpw_being_mirror_garments(),
           digest: hex(readBytes(digPtr, 32))
         };
       } finally { ex.tpw_free(formPtr); ex.tpw_free(digPtr); }
@@ -214,17 +214,17 @@ function createEngineBridge(opts) {
      * summary lists only categories the engine reports as set; a value
      * of -1 from the getter means unset and is never displayed as data. */
     meditate: function (window) {
-      var bad = needSession('tpw_pet_meditate'); if (bad) return bad;
-      if (ex.tpw_pet_meditate(window | 0) !== 0) return fail('tpw_pet_meditate');
+      var bad = needSession('tpw_being_meditate'); if (bad) return bad;
+      if (ex.tpw_being_meditate(window | 0) !== 0) return fail('tpw_being_meditate');
       var emotions = [];
       for (var i = 0; i < EMOTION_NAMES.length; i++) {
-        var v = ex.tpw_pet_meditate_emotion(i);
+        var v = ex.tpw_being_meditate_emotion(i);
         if (v >= 0) emotions.push({ name: EMOTION_NAMES[i], value: v });
       }
       return {
         ok: true,
-        journalLength: ex.tpw_pet_meditate_journal_length(),
-        journalWindow: ex.tpw_pet_meditate_journal_window(),
+        journalLength: ex.tpw_being_meditate_journal_length(),
+        journalWindow: ex.tpw_being_meditate_journal_window(),
         emotions: emotions
       };
     },
@@ -234,20 +234,20 @@ function createEngineBridge(opts) {
      * There is deliberately no decide here; contemplateDecide below is
      * the engine's named bypass, which always refuses. */
     contemplate: function (target, key, value, reasoning) {
-      var bad = needSession('tpw_pet_contemplate'); if (bad) return bad;
+      var bad = needSession('tpw_being_contemplate'); if (bad) return bad;
       var rc = withStr(key, function (kp) {
         return withStr(value, function (vp) {
           return withStr(reasoning, function (rp) {
-            return ex.tpw_pet_contemplate(target | 0, kp, vp, rp);
+            return ex.tpw_being_contemplate(target | 0, kp, vp, rp);
           });
         });
       });
-      if (rc !== 0) return fail('tpw_pet_contemplate');
+      if (rc !== 0) return fail('tpw_being_contemplate');
       return { ok: true, target: PILLAR_KINDS[target | 0] || String(target), key: key, value: value };
     },
     contemplateDecide: function () {
-      var bad = needSession('tpw_pet_contemplate_decide'); if (bad) return bad;
-      if (ex.tpw_pet_contemplate_decide() !== 0) return fail('tpw_pet_contemplate_decide');
+      var bad = needSession('tpw_being_contemplate_decide'); if (bad) return bad;
+      if (ex.tpw_being_contemplate_decide() !== 0) return fail('tpw_being_contemplate_decide');
       return { ok: true }; /* unreachable while upstream fails closed */
     },
 
@@ -258,24 +258,24 @@ function createEngineBridge(opts) {
      * this layer. */
     dreamState: function () {
       if (!ex || !sessionOpen) return -1;
-      return ex.tpw_pet_dream_state(); /* 0 AWAKE, 1 RESTING, 2 SLEEPING, -1 no session */
+      return ex.tpw_being_dream_state(); /* 0 AWAKE, 1 RESTING, 2 SLEEPING, -1 no session */
     },
     /* maxMs: the rest's recorded bound; omit or 0 for caller-managed. */
     rest: function (maxMs) {
-      var bad = needSession('tpw_pet_rest'); if (bad) return bad;
-      if (ex.tpw_pet_rest(maxMs | 0) !== 0) return fail('tpw_pet_rest');
-      return { ok: true, state: ex.tpw_pet_dream_state() };
+      var bad = needSession('tpw_being_rest'); if (bad) return bad;
+      if (ex.tpw_being_rest(maxMs | 0) !== 0) return fail('tpw_being_rest');
+      return { ok: true, state: ex.tpw_being_dream_state() };
     },
     /* maxMs: the sleep's bound; the engine refuses an unbounded sleep. */
     sleep: function (maxMs) {
-      var bad = needSession('tpw_pet_sleep'); if (bad) return bad;
-      if (ex.tpw_pet_sleep(maxMs | 0) !== 0) return fail('tpw_pet_sleep');
-      return { ok: true, sleepId: ex.tpw_pet_sleep_id(), state: ex.tpw_pet_dream_state() };
+      var bad = needSession('tpw_being_sleep'); if (bad) return bad;
+      if (ex.tpw_being_sleep(maxMs | 0) !== 0) return fail('tpw_being_sleep');
+      return { ok: true, sleepId: ex.tpw_being_sleep_id(), state: ex.tpw_being_dream_state() };
     },
     /* Register a seated model's identity for future dream records.
      * digestHex: 64 hex characters (the model's 32 identity bytes). */
     dreamSetModel: function (slot, name, digestHex) {
-      var bad = needSession('tpw_pet_dream_set_model'); if (bad) return bad;
+      var bad = needSession('tpw_being_dream_set_model'); if (bad) return bad;
       if (typeof digestHex !== 'string' || !/^[0-9a-fA-F]{64}$/.test(digestHex)) {
         return { ok: false, error: 'dreamSetModel: the digest must be 64 hex characters' };
       }
@@ -283,8 +283,8 @@ function createEngineBridge(opts) {
       for (var i = 0; i < 32; i++) bytes[i] = parseInt(digestHex.slice(i * 2, i * 2 + 2), 16);
       var dp = writeBytes(bytes);
       try {
-        var rc = withStr(name, function (np) { return ex.tpw_pet_dream_set_model(slot | 0, np, dp); });
-        if (rc !== 0) return fail('tpw_pet_dream_set_model');
+        var rc = withStr(name, function (np) { return ex.tpw_being_dream_set_model(slot | 0, np, dp); });
+        if (rc !== 0) return fail('tpw_being_dream_set_model');
         return { ok: true, slot: slot | 0, name: name };
       } finally { ex.tpw_free(dp); }
     },
@@ -297,42 +297,42 @@ function createEngineBridge(opts) {
      * fragment list is the sealed selection itself, read back through
      * the engine's getters: journal indices, in dream order. */
     dream: function (cfg) {
-      var bad = needSession('tpw_pet_dream'); if (bad) return bad;
+      var bad = needSession('tpw_being_dream'); if (bad) return bad;
       cfg = cfg || {};
       var seed = cfg.seed || 0;
       var lo = seed >>> 0;
       var hi = Math.floor(seed / 4294967296) >>> 0;
       var alphaMilli = Math.round((cfg.alpha || 0) * 1000);
-      if (ex.tpw_pet_dream(cfg.mode | 0, cfg.window | 0, cfg.count | 0, cfg.maxFragmentLen | 0,
-                           alphaMilli, lo, hi) !== 0) return fail('tpw_pet_dream');
+      if (ex.tpw_being_dream(cfg.mode | 0, cfg.window | 0, cfg.count | 0, cfg.maxFragmentLen | 0,
+                           alphaMilli, lo, hi) !== 0) return fail('tpw_being_dream');
       var fragments = [];
-      var n = ex.tpw_pet_dream_fragments();
-      for (var i = 0; i < n; i++) fragments.push(ex.tpw_pet_dream_fragment(i));
+      var n = ex.tpw_being_dream_fragments();
+      for (var i = 0; i < n; i++) fragments.push(ex.tpw_being_dream_fragment(i));
       return {
         ok: true,
-        dreamId: ex.tpw_pet_dream_id(),
-        sleepId: ex.tpw_pet_dream_sleep_id(),
+        dreamId: ex.tpw_being_dream_id(),
+        sleepId: ex.tpw_being_dream_sleep_id(),
         mode: cfg.mode | 0,
         seed: seed,
-        eligible: ex.tpw_pet_dream_eligible(),
+        eligible: ex.tpw_being_dream_eligible(),
         fragments: fragments,
-        generatedTokens: ex.tpw_pet_dream_generated(),
-        termination: ex.tpw_pet_dream_termination()
+        generatedTokens: ex.tpw_being_dream_generated(),
+        termination: ex.tpw_being_dream_termination()
       };
     },
     /* Wake: after a dreamt sleep the result carries ponderOwed: true
      * and the dream's id. The citation is a debt the engine sealed at
      * the wake; no ponder is executed by this call or claimed by it. */
     wake: function () {
-      var bad = needSession('tpw_pet_wake'); if (bad) return bad;
-      if (ex.tpw_pet_wake() !== 0) return fail('tpw_pet_wake');
+      var bad = needSession('tpw_being_wake'); if (bad) return bad;
+      if (ex.tpw_being_wake() !== 0) return fail('tpw_being_wake');
       return {
         ok: true,
-        sleepId: ex.tpw_pet_wake_sleep_id(),
-        dreamt: ex.tpw_pet_wake_dreamt() === 1,
-        ponderOwed: ex.tpw_pet_wake_ponder_owed() === 1,
-        dreamId: ex.tpw_pet_wake_dream_id(),
-        state: ex.tpw_pet_dream_state()
+        sleepId: ex.tpw_being_wake_sleep_id(),
+        dreamt: ex.tpw_being_wake_dreamt() === 1,
+        ponderOwed: ex.tpw_being_wake_ponder_owed() === 1,
+        dreamId: ex.tpw_being_wake_dream_id(),
+        state: ex.tpw_being_dream_state()
       };
     },
 
@@ -347,8 +347,8 @@ function createEngineBridge(opts) {
      * zeros and both garment lists are empty: the snapshot says so
      * plainly, exactly as the engine reports it. */
     bodySnapshot: function () {
-      var bad = needSession('tpw_pet_body_snapshot'); if (bad) return bad;
-      if (ex.tpw_pet_body_snapshot() !== 0) return fail('tpw_pet_body_snapshot');
+      var bad = needSession('tpw_being_body_snapshot'); if (bad) return bad;
+      if (ex.tpw_being_body_snapshot() !== 0) return fail('tpw_being_body_snapshot');
       function nameOf(fn, v) {
         var p = ex.tpw_alloc(64);
         try { return ex[fn](v, p, 64) === 0 ? readStr(p) : null; }
@@ -362,63 +362,63 @@ function createEngineBridge(opts) {
       var formPtr = ex.tpw_alloc(64);
       var digPtr = ex.tpw_alloc(32);
       try {
-        if (ex.tpw_pet_body_form(formPtr, 64) !== 0) return fail('tpw_pet_body_form');
-        if (ex.tpw_pet_body_digest(digPtr) !== 0) return fail('tpw_pet_body_digest');
+        if (ex.tpw_being_body_form(formPtr, 64) !== 0) return fail('tpw_being_body_form');
+        if (ex.tpw_being_body_digest(digPtr) !== 0) return fail('tpw_being_body_digest');
         var outfit = [], accessories = [], components = [];
-        var i, n = ex.tpw_pet_body_outfit_count();
-        for (i = 0; i < n; i++) outfit.push(strOf('tpw_pet_body_outfit_name', i));
-        n = ex.tpw_pet_body_accessory_count();
-        for (i = 0; i < n; i++) accessories.push(strOf('tpw_pet_body_accessory_name', i));
-        n = ex.tpw_pet_body_component_count();
+        var i, n = ex.tpw_being_body_outfit_count();
+        for (i = 0; i < n; i++) outfit.push(strOf('tpw_being_body_outfit_name', i));
+        n = ex.tpw_being_body_accessory_count();
+        for (i = 0; i < n; i++) accessories.push(strOf('tpw_being_body_accessory_name', i));
+        n = ex.tpw_being_body_component_count();
         for (i = 0; i < n; i++) {
           components.push({
-            present: ex.tpw_pet_body_comp_present(i) === 1,
-            anchorX: ex.tpw_pet_body_comp_anchor_x(i),
-            anchorY: ex.tpw_pet_body_comp_anchor_y(i),
-            part: strOf('tpw_pet_body_comp_part', i)
+            present: ex.tpw_being_body_comp_present(i) === 1,
+            anchorX: ex.tpw_being_body_comp_anchor_x(i),
+            anchorY: ex.tpw_being_body_comp_anchor_y(i),
+            part: strOf('tpw_being_body_comp_part', i)
           });
         }
-        var facing = ex.tpw_pet_body_facing();
-        var posture = ex.tpw_pet_body_posture();
-        var activity = ex.tpw_pet_body_activity();
-        var clip = ex.tpw_pet_body_animation();
-        var topEmotion = ex.tpw_pet_body_expr_top();
-        var eye = ex.tpw_pet_body_expr_eye();
-        var mouth = ex.tpw_pet_body_expr_mouth();
-        var head = ex.tpw_pet_body_expr_head();
-        var postureMod = ex.tpw_pet_body_expr_posture_mod();
-        var arms = ex.tpw_pet_body_expr_arms();
-        var indicator = ex.tpw_pet_body_expr_indicator();
-        var appearanceState = ex.tpw_pet_body_appearance_state();
+        var facing = ex.tpw_being_body_facing();
+        var posture = ex.tpw_being_body_posture();
+        var activity = ex.tpw_being_body_activity();
+        var clip = ex.tpw_being_body_animation();
+        var topEmotion = ex.tpw_being_body_expr_top();
+        var eye = ex.tpw_being_body_expr_eye();
+        var mouth = ex.tpw_being_body_expr_mouth();
+        var head = ex.tpw_being_body_expr_head();
+        var postureMod = ex.tpw_being_body_expr_posture_mod();
+        var arms = ex.tpw_being_body_expr_arms();
+        var indicator = ex.tpw_being_body_expr_indicator();
+        var appearanceState = ex.tpw_being_body_appearance_state();
         return {
           ok: true,
-          isOpen: ex.tpw_pet_body_is_open() === 1,
+          isOpen: ex.tpw_being_body_is_open() === 1,
           appearanceState: appearanceState, /* 0 UNDECIDED, 1 DECIDED */
           appearance: appearanceState === 1 ? 'DECIDED' : 'UNDECIDED',
           form: readStr(formPtr),
           digest: hex(readBytes(digPtr, 32)),
           outfit: outfit,
           accessories: accessories,
-          position: { x: ex.tpw_pet_body_pos_x(), y: ex.tpw_pet_body_pos_y() },
-          facing: facing, facingName: nameOf('tpw_pet_body_facing_name', facing),
-          posture: posture, postureName: nameOf('tpw_pet_body_posture_name', posture),
-          activity: activity, activityName: nameOf('tpw_pet_body_activity_name', activity),
-          animation: clip, clipName: nameOf('tpw_pet_body_clip_name', clip),
-          frame: ex.tpw_pet_body_frame(),
-          tick: ex.tpw_pet_body_tick_lo() + ex.tpw_pet_body_tick_hi() * 4294967296,
-          clipTick: ex.tpw_pet_body_clip_tick_lo() + ex.tpw_pet_body_clip_tick_hi() * 4294967296,
+          position: { x: ex.tpw_being_body_pos_x(), y: ex.tpw_being_body_pos_y() },
+          facing: facing, facingName: nameOf('tpw_being_body_facing_name', facing),
+          posture: posture, postureName: nameOf('tpw_being_body_posture_name', posture),
+          activity: activity, activityName: nameOf('tpw_being_body_activity_name', activity),
+          animation: clip, clipName: nameOf('tpw_being_body_clip_name', clip),
+          frame: ex.tpw_being_body_frame(),
+          tick: ex.tpw_being_body_tick_lo() + ex.tpw_being_body_tick_hi() * 4294967296,
+          clipTick: ex.tpw_being_body_clip_tick_lo() + ex.tpw_being_body_clip_tick_hi() * 4294967296,
           components: components,
           expression: {
             topEmotion: topEmotion, /* vocabulary index, -1 when none set */
             topEmotionName: topEmotion >= 0 ? EMOTION_NAMES[topEmotion] : null,
-            topValue: ex.tpw_pet_body_expr_top_value(),
-            eye: eye, eyeName: nameOf('tpw_pet_body_eye_name', eye),
-            mouth: mouth, mouthName: nameOf('tpw_pet_body_mouth_name', mouth),
-            head: head, headName: nameOf('tpw_pet_body_head_name', head),
+            topValue: ex.tpw_being_body_expr_top_value(),
+            eye: eye, eyeName: nameOf('tpw_being_body_eye_name', eye),
+            mouth: mouth, mouthName: nameOf('tpw_being_body_mouth_name', mouth),
+            head: head, headName: nameOf('tpw_being_body_head_name', head),
             postureModifier: postureMod,
-            postureModifierName: nameOf('tpw_pet_body_posture_mod_name', postureMod),
-            armPosition: arms, armPositionName: nameOf('tpw_pet_body_arm_name', arms),
-            indicator: indicator, indicatorName: nameOf('tpw_pet_body_indicator_name', indicator)
+            postureModifierName: nameOf('tpw_being_body_posture_mod_name', postureMod),
+            armPosition: arms, armPositionName: nameOf('tpw_being_body_arm_name', arms),
+            indicator: indicator, indicatorName: nameOf('tpw_being_body_indicator_name', indicator)
           }
         };
       } finally { ex.tpw_free(formPtr); ex.tpw_free(digPtr); }
@@ -426,8 +426,8 @@ function createEngineBridge(opts) {
     /* Advance the body's deterministic tick by one environment tick.
      * Seals nothing in the engine (frame phase is derived). */
     bodyTick: function () {
-      var bad = needSession('tpw_pet_body_tick'); if (bad) return bad;
-      if (ex.tpw_pet_body_tick() !== 0) return fail('tpw_pet_body_tick');
+      var bad = needSession('tpw_being_body_tick'); if (bad) return bad;
+      if (ex.tpw_being_body_tick() !== 0) return fail('tpw_being_body_tick');
       return { ok: true };
     },
     /* One walking step in the native verb's own terms: one tick, a
@@ -435,15 +435,15 @@ function createEngineBridge(opts) {
      * axis, one BODY_STATE seal (event 32). A (0, 0) step is refused
      * by the engine. */
     bodyStep: function (dx, dy) {
-      var bad = needSession('tpw_pet_body_step'); if (bad) return bad;
-      if (ex.tpw_pet_body_step(dx | 0, dy | 0) !== 0) return fail('tpw_pet_body_step');
+      var bad = needSession('tpw_being_body_step'); if (bad) return bad;
+      if (ex.tpw_being_body_step(dx | 0, dy | 0) !== 0) return fail('tpw_being_body_step');
       return { ok: true };
     },
     /* A field-masked transition: pass any of {x, y} (position),
      * facing, posture, activity, animation (the BODY_* indices);
      * only the fields present change. Seals one BODY_STATE (32). */
     bodyApply: function (chg) {
-      var bad = needSession('tpw_pet_body_apply'); if (bad) return bad;
+      var bad = needSession('tpw_being_body_apply'); if (bad) return bad;
       chg = chg || {};
       var fields = 0;
       if (chg.x !== undefined || chg.y !== undefined) fields |= BODY_FIELDS.POSITION;
@@ -451,9 +451,9 @@ function createEngineBridge(opts) {
       if (chg.posture !== undefined) fields |= BODY_FIELDS.POSTURE;
       if (chg.activity !== undefined) fields |= BODY_FIELDS.ACTIVITY;
       if (chg.animation !== undefined) fields |= BODY_FIELDS.ANIMATION;
-      if (ex.tpw_pet_body_apply(fields, chg.x | 0, chg.y | 0, chg.facing | 0,
+      if (ex.tpw_being_body_apply(fields, chg.x | 0, chg.y | 0, chg.facing | 0,
                                 chg.posture | 0, chg.activity | 0, chg.animation | 0) !== 0) {
-        return fail('tpw_pet_body_apply');
+        return fail('tpw_being_body_apply');
       }
       return { ok: true };
     },
@@ -463,7 +463,7 @@ function createEngineBridge(opts) {
      * the composer cannot write back into any emotion state. Read
      * the result through bodySnapshot().expression. */
     bodyUpdateExpression: function (emotions) {
-      var bad = needSession('tpw_pet_body_update_expression'); if (bad) return bad;
+      var bad = needSession('tpw_being_body_update_expression'); if (bad) return bad;
       var values = new Uint8Array(EMOTION_NAMES.length);
       var setflags = new Uint8Array(EMOTION_NAMES.length);
       emotions = emotions || {};
@@ -477,7 +477,7 @@ function createEngineBridge(opts) {
       var vp = writeBytes(values);
       var sp = writeBytes(setflags);
       try {
-        if (ex.tpw_pet_body_update_expression(vp, sp) !== 0) return fail('tpw_pet_body_update_expression');
+        if (ex.tpw_being_body_update_expression(vp, sp) !== 0) return fail('tpw_being_body_update_expression');
         return { ok: true };
       } finally { ex.tpw_free(vp); ex.tpw_free(sp); }
     },
@@ -486,12 +486,12 @@ function createEngineBridge(opts) {
     /* Writes the session journal JSONL inside the module's memory file
      * system and reads it back through tpw_memfs_size/tpw_memfs_read,
      * then verifies it two ways the engine itself offers: the live
-     * chain recompute (tpw_pet_verify) and the file replay-verify
-     * (tpw_pet_journal_verify). */
+     * chain recompute (tpw_being_verify) and the file replay-verify
+     * (tpw_being_journal_verify). */
     journalExport: function () {
-      var bad = needSession('tpw_pet_journal_write'); if (bad) return bad;
-      var rc = withStr(JOURNAL_PATH, function (pp) { return ex.tpw_pet_journal_write(pp); });
-      if (rc !== 0) return fail('tpw_pet_journal_write');
+      var bad = needSession('tpw_being_journal_write'); if (bad) return bad;
+      var rc = withStr(JOURNAL_PATH, function (pp) { return ex.tpw_being_journal_write(pp); });
+      if (rc !== 0) return fail('tpw_being_journal_write');
       var out = withStr(JOURNAL_PATH, function (pp) {
         var n = ex.tpw_memfs_size(pp);
         if (n < 0) return null;
@@ -518,11 +518,11 @@ function createEngineBridge(opts) {
                          payloadHex: typeof e.payload_hex === 'string' ? e.payload_hex : '' });
         } catch (err) { /* an unparseable line is dropped, never invented */ }
       });
-      var verify = { liveChain: ex.tpw_pet_verify() }; /* 1 match, 0 mismatch, -1 no session */
+      var verify = { liveChain: ex.tpw_being_verify() }; /* 1 match, 0 mismatch, -1 no session */
       var headPtr = ex.tpw_alloc(32);
       var nPtr = ex.tpw_alloc(8);
       try {
-        var vrc = withStr(JOURNAL_PATH, function (pp) { return ex.tpw_pet_journal_verify(pp, headPtr, nPtr); });
+        var vrc = withStr(JOURNAL_PATH, function (pp) { return ex.tpw_being_journal_verify(pp, headPtr, nPtr); });
         if (vrc === 0) {
           verify.fileReplay = {
             ok: true,
@@ -553,8 +553,8 @@ var api = {
 
 if (typeof module !== 'undefined' && module.exports) module.exports = api;
 if (typeof window !== 'undefined') {
-  window.TensorPetsEngineLib = api;
+  window.TensorBeingsEngineLib = api;
   /* The Engine Room mount point's bridge: one singleton for the page.
    * Nothing is loaded until app.js calls .load(). */
-  window.TensorPetsEngine = createEngineBridge({});
+  window.TensorBeingsEngine = createEngineBridge({});
 }
