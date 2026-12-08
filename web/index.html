@@ -306,19 +306,23 @@
             </div>
             <div></div>
           </div>
-          <p class="dim small" id="bodyNote" style="margin-top:10px">Bootstrap body: until a
-          self-image is DECIDED through the engine (Propose, then Decide, below), the character
-          wears the neutral bootstrap clothing set, however the wardrobe selections above are
-          staged. The bootstrap body is a labeled starting state, not an engine-confirmed
-          self-image.</p>
+          <p class="dim small" id="bodyNote" style="margin-top:10px">Bootstrap body: the engine
+          seals this body's bootstrap when its session opens (BODY_BOOTSTRAP, event 33), a
+          neutral body with appearance UNDECIDED. Until a self-image is DECIDED through the
+          engine (Propose, then Decide, below), the character wears the neutral bootstrap
+          clothing set, however the wardrobe selections above are staged. The bootstrap body
+          is a labeled starting state, not an engine-confirmed self-image.</p>
           <p class="dim small" style="margin-top:14px">The pet has a body now: a small modular
           pixel-art character (head, torso, two arms, two legs, layered clothes and face),
-          drawn on a canvas from this page's body state (AvatarState, in the State rail's
+          drawn on a canvas representing the body state (AvatarState, in the State rail's
           company below). The room's activities drive its poses and walking; the emotion
-          state drives its face; the renderer invents neither. The wasm engine session live
-          in this page does not drive the body, and its
+          state drives its face; the renderer invents neither. The body itself is held by
+          the wasm engine session live in this page (the native body schema: bootstrap
+          sealed at session open, the room's steps and transitions reported to it in the
+          harness's own verbs), and the engine also holds the pet's self-image record,
+          which the body reads its appearance from. Its
           <span class="mono">interpret</span> op still refuses (no transformer forward in wasm
-          yet). What the engine does hold is the pet's self-image record:</p>
+          yet).</p>
 
           <h3 class="display">Self-image (avatar record) <span class="badge real">real · wasm engine</span></h3>
           <div id="avatarBox" class="engresult">engine: not loaded yet</div>
@@ -950,11 +954,15 @@
         <span class="small" id="sleepStateLine">Pet state: Awake</span>
         <button class="btn ghost" type="button" id="wakePetBtn" disabled>Wake the pet</button>
       </div>
-      <h3 class="display">Body (AvatarState) <span class="badge demo">page layer</span></h3>
-      <p class="dim small">The structured body state, mirroring the harness's AnimState
-      fields (clip, frame, tick, position, facing, posture). Read-only here: the room's
-      activity machinery writes it, this panel only reports it. Pose and facing changes
-      are recorded in the experiment log as <span class="mono">body_pose</span> events.</p>
+      <h3 class="display">Body (AvatarState) <span class="badge real">real · engine-held body</span></h3>
+      <p class="dim small">The structured body state: the native body schema's AvatarState,
+      held by the wasm engine (its bootstrap sealed at session open as event 33; the room's
+      steps and transitions sealed as event 32) and mirrored here alongside the page's own
+      animation state (clip, frame, tick, position, facing, posture). The room's activity
+      machinery drives both; this panel only reports them. Pose and facing changes are
+      recorded in the experiment log as <span class="mono">body_pose</span> events, and the
+      reports to the engine as <span class="mono">engine_body</span> events. When the engine
+      is not loaded, the panel falls back to the page-layer body and labels it as such.</p>
       <div id="bodyStateBox" class="engresult">Body: not drawn yet.</div>
       <div class="dlrow" style="align-items:center">
         <label class="small" for="dreamModeSel">Dream mode

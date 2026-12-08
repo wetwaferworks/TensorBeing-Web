@@ -279,15 +279,24 @@ function exportXlog(){
    animation state live inside the harness; when the engine session
    opens and no DECIDED body state exists, the harness bootstraps a
    standing idle at the home position with appearance UNDECIDED, and
-   the renderer represents THAT state. The native AnimState port has
-   not landed in this page's engine build yet, so the bootstrap
-   record here is the interim PAGE-LAYER bootstrap, labeled as such
-   wherever it is shown. While UNDECIDED, the character wears the
-   fixed neutral bootstrap clothing set; the wardrobe selections in
-   the Status panel are staged, and become the worn layers only when
-   a Propose/Decide through the real engine bridge seals a decided
-   self-image for this session. The mirror fails closed exactly as
-   before: no decided record, no invented self-image. */
+   the renderer represents THAT state. The native body port HAS
+   landed in this page's engine build (the body module of the C
+   harness, vendored into engine.wasm): opening the engine session
+   seals the harness's own BODY_BOOTSTRAP (event 33), the page reads
+   the body back through the bridge (refreshEngineBody), and the
+   room's activity execution is reported to the engine body in the
+   native verbs' own terms (engineBodySync: one step per journey,
+   an apply per pose, a tick per page tick), so the engine journal
+   and this page describe the same body. While UNDECIDED, the
+   character wears the fixed neutral bootstrap clothing set; the
+   wardrobe selections in the Status panel are staged, and the worn
+   layers become the DECIDED record's own garments (read through
+   the engine body) only when a Propose/Decide through the real
+   engine bridge seals a decided self-image for this session. Only
+   when the engine is not loaded does the page fall back to its own
+   labeled page-layer bootstrap, and the labels say which is which.
+   The mirror fails closed exactly as before: no decided record, no
+   invented self-image. */
 
 /* ---- tunables ---- */
 var BODY_TICK_MS = 180;         /* one deterministic animation tick */
@@ -327,10 +336,59 @@ var BOOTSTRAP_OUTFIT = { hair:'tuft', shirt:'bootstrap', pants:'bootstrap', shoe
 /* The decided appearance snapshot for this engine session, or null.
  * The engine record lives in the session only (a page reload starts
  * a new session with no record held), so this is a page variable,
- * never persisted. */
+ * never persisted. It is now only the FALLBACK cache, used while
+ * the engine is not loaded: with the engine live, the worn layers
+ * and the appearance state are read from the engine's body record
+ * (engineBody, refreshed by refreshEngineBody), which reads the
+ * decided avatar record through the native body schema. */
 var bodyDecided = null;
-function bodyConfirmed(){ return !!bodyDecided; }
+var engineBody = null;
+function bodyConfirmed(){
+  if (engineBody) return engineBody.appearance === 'DECIDED';
+  return !!bodyDecided;
+}
+/* The engine record's garment words, rendered in the page's sprite
+ * vocabulary. A presentation map, named as such: the record's words
+ * are authoritative (and printed verbatim in the body panel); the
+ * sprites only know the page's styles, so a word with no sprite of
+ * its own wears the nearest style the page can draw. */
+var ENGINE_GARMENT_RENDER = {
+  shirt:    { slot:'shirt', style:'tee' },
+  tunic:    { slot:'shirt', style:'tee' },
+  robe:     { slot:'shirt', style:'tee' },
+  apron:    { slot:'shirt', style:'tee' },
+  hoodie:   { slot:'shirt', style:'hoodie' },
+  dress:    { slot:'shirt', style:'dress' },
+  skirt:    { slot:'shirt', style:'dress' },
+  overalls: { slot:'shirt', style:'overalls' },
+  trousers: { slot:'pants', style:'jeans' },
+  shoes:    { slot:'shoes', style:'canvas' },
+  boots:    { slot:'shoes', style:'boots' },
+  sandals:  { slot:'shoes', style:'bare' },
+  hat:      { slot:'hat', style:'cap' },
+  cap:      { slot:'hat', style:'cap' }
+};
+function engineWornOutfit(){
+  /* The worn layers as the ENGINE's body record gives them: its
+   * outfit words through the render map above. Slots the record
+   * does not speak to keep the page's staged selection: the record
+   * carries no hair word, so the hair stays the staged style, and
+   * the body panel's engine line prints the record's own words. */
+  var w = state.wardrobe || defaultWardrobe();
+  var out = { hair: w.hair, shirt: 'tee', pants: 'jeans', shoes: 'canvas', hat: 'none' };
+  (engineBody.outfit || []).forEach(function(g){
+    var m = ENGINE_GARMENT_RENDER[g];
+    if (m) out[m.slot] = m.style;
+  });
+  return out;
+}
 function wornOutfit(){
+  if (engineBody) {
+    /* The engine's body record governs: DECIDED wears the record's
+     * garments; UNDECIDED wears the neutral set that represents the
+     * engine's own sealed bootstrap body. */
+    return engineBody.appearance === 'DECIDED' ? engineWornOutfit() : BOOTSTRAP_OUTFIT;
+  }
   if (!bodyDecided) return BOOTSTRAP_OUTFIT;
   var w = state.wardrobe || defaultWardrobe();
   return { hair:w.hair, shirt:w.shirt, pants:w.pants, shoes:w.shoes, hat:w.hat };
@@ -807,7 +865,7 @@ var AvatarState = {
   LeftLeg: 'leg-left', RightLeg: 'leg-right',
   Appearance: {
     status: 'UNDECIDED',
-    source: 'page-layer bootstrap (interim, pending the native AnimState port)',
+    source: 'page-layer bootstrap (the engine is not loaded yet; the engine\u2019s sealed bootstrap governs once it is)',
     bodyColor: '#A970FF', headShape: 'round'
   },
   Outfit: { hair:'tuft', shirt:'bootstrap', pants:'bootstrap', shoes:'canvas', hat:'none' },
@@ -866,11 +924,21 @@ function bodySync(){
   var a = (typeof ANCHORS !== 'undefined' && ANCHORS[petPlace]) || { x: 50, y: 66 };
   AvatarState.Outfit = { hair: outfit.hair, shirt: outfit.shirt, pants: outfit.pants,
                          shoes: outfit.shoes, hat: outfit.hat };
-  AvatarState.Accessories = state.accessory && state.accessory !== 'none' ? [state.accessory] : [];
-  AvatarState.Appearance.status = bodyDecided ? 'DECIDED' : 'UNDECIDED';
-  AvatarState.Appearance.source = bodyDecided
-    ? 'engine self-image record, decided this session (event 26); the wardrobe snapshot stands in this page state'
-    : 'page-layer bootstrap (interim, pending the native AnimState port)';
+  /* Accessories: with the engine live and a record DECIDED, these
+   * are the engine record's own accessory words, read through its
+   * body; otherwise the page's staged accessory, as before. */
+  AvatarState.Accessories = (engineBody && engineBody.appearance === 'DECIDED')
+    ? engineBody.accessories.slice()
+    : (state.accessory && state.accessory !== 'none' ? [state.accessory] : []);
+  AvatarState.Appearance.status = bodyConfirmed() ? 'DECIDED' : 'UNDECIDED';
+  AvatarState.Appearance.source = engineBody
+    ? (engineBody.appearance === 'DECIDED'
+      ? 'engine body record: appearance DECIDED, read through the native body schema (the decided avatar record, event 26; digest '
+        + engineBody.digest.slice(0, 10) + '…)'
+      : 'engine body record: appearance UNDECIDED — the harness bootstrap (BODY_BOOTSTRAP, event 33, sealed when the engine session opened); no self-image decided')
+    : (bodyDecided
+      ? 'page-layer record of an engine decision made this session (the engine has since unloaded)'
+      : 'page-layer bootstrap (the engine is not loaded in this page; the engine\u2019s sealed bootstrap governs when it is)');
   AvatarState.Appearance.bodyColor = state.color;
   AvatarState.Appearance.headShape = state.shape === 'imp' ? 'pointed' : state.shape === 'blob' ? 'round-wide' : 'round';
   AvatarState.Position = { x: a.x, y: a.y, place: petPlace };
@@ -896,6 +964,11 @@ function bodySync(){
       xlog('body_pose', { pose: bodyPose, posture: def.posture, clip: AvatarState.Animation.clip,
                           facing: bodyFacing, place: petPlace,
                           appearance: AvatarState.Appearance.status });
+    /* The same transitions are reported to the engine's body, in
+     * the native verbs' terms, so the engine journal carries them
+     * too (engineBodySync fails soft and logs its own refusals;
+     * with no engine loaded it does nothing at all). */
+    if (!first && typeof engineBodySync === 'function') engineBodySync();
   }
   renderBodyPanel();
 }
@@ -903,7 +976,7 @@ function renderBodyPanel(){
   var box = document.getElementById('bodyStateBox');
   if (box) {
     var A = AvatarState;
-    box.textContent = 'Body (AvatarState, page layer): posture ' + A.Posture
+    box.textContent = 'Body (AvatarState, ' + (engineBody ? 'engine body record' : 'page layer') + '): posture ' + A.Posture
       + ' · clip ' + A.Animation.clip + ' frame ' + A.Animation.frame + ' tick ' + A.Animation.tick
       + ' · facing ' + A.FacingDirection + ' · at ' + (PLACE_LABELS[A.Position.place] || A.Position.place)
       + '\nOutfit worn: hair ' + A.Outfit.hair + ' · shirt ' + A.Outfit.shirt + ' · pants ' + A.Outfit.pants
@@ -911,13 +984,32 @@ function renderBodyPanel(){
       + (A.Accessories.length ? ' · accessory ' + A.Accessories.join(', ') : '')
       + '\nExpression (read from the emotion state, never written to it): eyes ' + A.EmotionalExpression.eyes
       + ' · mouth ' + A.EmotionalExpression.mouth + ' · top feeling ' + A.EmotionalExpression.basedOn
-      + '\nAppearance: ' + A.Appearance.status + ' — ' + A.Appearance.source;
+      + '\nAppearance: ' + A.Appearance.status + ' — ' + A.Appearance.source
+      + (engineBody
+        ? '\nEngine body (the native AnimState, sealed as events 32/33 in the engine journal): at ('
+          + engineBody.position.x + ', ' + engineBody.position.y + ') · facing ' + engineBody.facingName
+          + ' · posture ' + engineBody.postureName + ' · activity ' + engineBody.activityName
+          + ' · clip ' + engineBody.clipName + ' frame ' + engineBody.frame + ' · tick ' + engineBody.tick
+          + (engineBody.appearance === 'DECIDED'
+            ? '\nEngine record outfit: ' + engineBody.outfit.join(', ')
+              + (engineBody.accessories.length ? ' · accessories: ' + engineBody.accessories.join(', ') : '')
+              + ' (the record\u2019s own words; the worn layers above render them in this page\u2019s sprite vocabulary)'
+            : '')
+          + '\nEngine-composed expression: top feeling '
+          + (engineBody.expression.topEmotionName || 'none set')
+          + ' · eyes ' + engineBody.expression.eyeName + ' · mouth ' + engineBody.expression.mouthName
+          + ' · indicator ' + engineBody.expression.indicatorName
+        : '');
   }
   var note = document.getElementById('bodyNote');
   if (note) {
-    note.textContent = bodyDecided
-      ? 'The engine holds a DECIDED self-image for this session, so the character wears the wardrobe selected below. Changing a selection re-dresses the demo body in this page; the engine record itself changes only through Propose / Decide.'
-      : 'Bootstrap body: until a self-image is DECIDED through the engine (Propose, then Decide, below), the character wears the neutral bootstrap clothing set, however the wardrobe selections below are staged. The bootstrap body is a labeled starting state, not an engine-confirmed self-image.';
+    note.textContent = engineBody
+      ? (engineBody.appearance === 'DECIDED'
+        ? 'The engine holds a DECIDED self-image for this session, and its body record reads it: the character wears the record\u2019s garments, rendered in this page\u2019s sprite vocabulary (the record\u2019s own words are in the State panel\u2019s body record). Changing a selection below re-stages the page\u2019s wardrobe; the engine record itself changes only through Propose / Decide.'
+        : 'Bootstrap body: the engine sealed this body\u2019s bootstrap when its session opened (BODY_BOOTSTRAP, event 33) — a neutral body with appearance UNDECIDED, held by the harness, not invented by this page. Until a self-image is DECIDED through the engine (Propose, then Decide, below), the character wears the neutral bootstrap clothing set, however the wardrobe selections below are staged.')
+      : (bodyDecided
+        ? 'The engine held a DECIDED self-image for this session, so the character wears the wardrobe selected below. (The engine is not loaded right now; this page is showing its own record of that decision.)'
+        : 'Bootstrap body (page layer): the wasm engine is not loaded in this page, so for now the character wears the page\u2019s neutral bootstrap clothing set. When the engine loads, its own sealed bootstrap (event 33) governs the body instead.');
   }
 }
 
@@ -1153,11 +1245,19 @@ function bodyDraw(){
  * this; tests call it directly. Frames are a function of the tick,
  * never of wall-clock jitter. */
 function bodyAdvance(n){
-  for (var i = 0; i < (n || 1); i++) bodyTick++;
+  var steps = n || 1;
+  for (var i = 0; i < steps; i++) bodyTick++;
   AvatarState.Animation.tick = bodyTick;
   AvatarState.Animation.frame = bodyFrameFor(bodyClip(), bodyTick);
   AvatarState.tick = bodyTick;
   AvatarState.frame = AvatarState.Animation.frame;
+  /* The same environment ticks are reported to the engine body
+   * (its tick verb seals nothing; frame phase is derived there,
+   * as here), so the engine's tick counts the same environment
+   * this page counts. Inert while the engine is not loaded. */
+  if (typeof engineBodyReady === 'function' && engineBodyReady() && engineBodyAligned) {
+    for (var j = 0; j < steps; j++) window.TensorPetsEngine.bodyTick();
+  }
   bodyDraw();
 }
 
@@ -1610,16 +1710,22 @@ function onAvatarPropose(){
 function onAvatarDecide(){
   var r = window.TensorPetsEngine.avatarDecide();
   if (!r.ok) engineBox('avatarBox', 'Engine error: ' + r.error);
-  if (r.ok && !bodyDecided) {
-    /* The decision is sealed in the engine (event 26). From here the
-     * body wears its staged wardrobe instead of the bootstrap set:
-     * the snapshot records what was decided, in this page's state,
-     * alongside the engine's own record. */
-    bodyDecided = { color: state.color, shape: state.shape, accessory: state.accessory,
-                    wardrobe: JSON.parse(JSON.stringify(state.wardrobe || defaultWardrobe())) };
-    xlog('body_worn', { source: 'engine-decide', outfit: wornOutfit(),
-                        note: 'the decided self-image is sealed in the engine; the bootstrap clothing set is retired for this session' });
-    roomLog('the self-image decision is sealed; the pet now wears its chosen wardrobe (the bootstrap set is retired for this session)');
+  if (r.ok) {
+    /* The decision is sealed in the engine (event 26). The engine's
+     * body reads the decided record through its binding, so refresh
+     * it first: from here the worn layers are the record's own
+     * garments, read through the body, and the bootstrap clothing
+     * set is retired for this session. The page variable keeps its
+     * own snapshot as the fallback cache for an engine-less page. */
+    refreshEngineBody();
+    if (!bodyDecided) {
+      bodyDecided = { color: state.color, shape: state.shape, accessory: state.accessory,
+                      wardrobe: JSON.parse(JSON.stringify(state.wardrobe || defaultWardrobe())) };
+      xlog('body_worn', { source: 'engine-decide', outfit: wornOutfit(),
+                          engineOutfit: engineBody ? engineBody.outfit : null,
+                          note: 'the decided self-image is sealed in the engine; its body record reads it, and the pet wears the record\u2019s garments (the bootstrap clothing set is retired for this session)' });
+      roomLog('the self-image decision is sealed; the pet now wears its chosen wardrobe (the bootstrap set is retired for this session)');
+    }
     bodySync();
     bodyDraw();
   }
@@ -1698,6 +1804,10 @@ async function initEngine(){
     if (probe) probe.textContent = 'landed and live in this page (session open; reflective API wired)';
     refreshAvatar();
     renderEngineJournal();
+    /* The session's open sealed the body's bootstrap in the engine;
+     * align the engine body with the room and read it back, so the
+     * body the page shows is the engine's from here on. */
+    engineBodyAlign();
   } catch (e) {
     var failMsg = 'Engine failed to load: ' + (e && e.message ? e.message : e)
       + ' The reflective controls stay disabled; nothing here is simulated in their place.';
@@ -1784,6 +1894,132 @@ function engineWakeCall(){
   return r.ok ? r : null;
 }
 
+/* ---- the engine's body record, kept in step with the room ----
+ * The body is held by the engine (the native body module, ported
+ * into engine.wasm): its session open sealed the BODY_BOOTSTRAP
+ * (event 33) at the harness home position, and its appearance is
+ * the decided avatar record read through the body, never a page
+ * copy. The room's activity execution is reported to it in the
+ * native verbs' own terms, at the same seams where the page logs
+ * its own body_pose events:
+ *   - alignment, once, when the engine becomes ready: the ticks
+ *     the page already counted are replayed into the engine body
+ *     (its tick verb seals nothing), and the body is placed on the
+ *     room's grid at the pet's current anchor with one apply — a
+ *     placement seal, not a fictitious walk;
+ *   - each completed journey: ONE native step with the full
+ *     anchor-to-anchor delta, taken from the engine's own current
+ *     position so the two positions cannot drift apart (the page
+ *     animates travel as a CSS transition and tracks no per-tick
+ *     positions, so the engine journal records journeys, not
+ *     footsteps — the port report names this);
+ *   - each pose change: one apply with the pose's native posture /
+ *     activity / clip triple and the page's facing;
+ *   - each page animation tick: one engine tick (in bodyAdvance).
+ * The page's pose vocabulary maps to the native triples below.
+ * Two page poses have no native counterpart and are never
+ * reported: 'walk' (the step verb IS the walking report) and
+ * 'bounce' (a click's presentation gesture, not an activity the
+ * harness supplied). The page's 'bend' posture (the litter scoop)
+ * has no native posture either: the scoop reports as standing
+ * with the cleaning activity/clip — the body stands; the arms do
+ * the bending in the sprite.
+ * Everything here fails soft, exactly like the dream wiring: no
+ * engine, no reports, and a refusal is logged, never blocking. */
+var engineBodyAligned = false;
+var engineBodyPlace = null; /* the last place the engine was told about */
+var BODY_POSE_NATIVE = {
+  idle:     ['standing', 'idle', 'idle'],
+  ponder:   ['standing', 'pondering', 'ponder'],
+  wardrobe: ['standing', 'changing', 'change'],
+  mirror:   ['standing', 'inspecting', 'mirror'],
+  door:     ['standing', 'answering_door', 'door'],
+  feed:     ['standing', 'feeding_cat', 'feed_cat'],
+  scoop:    ['standing', 'cleaning', 'clean'],
+  petcat:   ['kneeling', 'petting_cat', 'pet_cat'],
+  sit:      ['sitting', 'sitting', 'sit'],
+  study:    ['sitting', 'studying', 'study'],
+  read:     ['sitting', 'reading', 'read'],
+  game:     ['sitting', 'gaming', 'game'],
+  meditate: ['seated_meditation', 'meditating', 'meditate'],
+  rest:     ['lying', 'resting', 'rest'],
+  sleep:    ['lying', 'sleeping', 'sleep'],
+  dream:    ['lying', 'dreaming', 'dream'],
+  wake:     ['sitting', 'waking', 'wake']
+};
+function engineBodyReady(){
+  return !!(engineReady && window.TensorPetsEngine && window.TensorPetsEngineLib
+    && typeof window.TensorPetsEngine.bodySnapshot === 'function');
+}
+function refreshEngineBody(){
+  if (!engineBodyReady()) return null;
+  var r = window.TensorPetsEngine.bodySnapshot();
+  if (r.ok) { engineBody = r; return r; }
+  xlog('engine_body', { ok: false, error: r.error });
+  return null;
+}
+function engineBodyApplyPose(){
+  var m = BODY_POSE_NATIVE[bodyPose];
+  if (!m) return;
+  var BL = window.TensorPetsEngineLib;
+  var r = window.TensorPetsEngine.bodyApply({
+    facing: BL.BODY_FACING[bodyFacing], posture: BL.BODY_POSTURE[m[0]],
+    activity: BL.BODY_ACTIVITY[m[1]], animation: BL.BODY_CLIP[m[2]] });
+  xlog('engine_body', { ok: !!r.ok, applied: bodyPose, native: m,
+    error: r.ok ? null : r.error });
+}
+function engineBodyAlign(){
+  if (!engineBodyReady() || engineBodyAligned) return;
+  var E = window.TensorPetsEngine;
+  var snap = refreshEngineBody();
+  if (!snap) return;
+  var a = ANCHORS[petPlace] || ANCHORS.home;
+  var tx = Math.round(a.x), ty = Math.round(a.y);
+  /* Replay the environment ticks the page counted before the
+   * engine finished loading, so both ticks count the same
+   * environment from page load. */
+  var missed = Math.max(0, bodyTick - snap.tick);
+  for (var i = 0; i < missed; i++) E.bodyTick();
+  var BL = window.TensorPetsEngineLib;
+  var m = BODY_POSE_NATIVE[bodyPose] || BODY_POSE_NATIVE.idle;
+  var r = E.bodyApply({ x: tx, y: ty, facing: BL.BODY_FACING[bodyFacing],
+    posture: BL.BODY_POSTURE[m[0]], activity: BL.BODY_ACTIVITY[m[1]],
+    animation: BL.BODY_CLIP[m[2]] });
+  xlog('engine_body', { aligned: true, ok: !!r.ok,
+    from: { x: snap.position.x, y: snap.position.y }, to: { x: tx, y: ty },
+    ticksReplayed: missed, error: r.ok ? null : r.error,
+    note: 'the harness bootstrap stands at the harness home (50, 55); the room anchor is the rounded page anchor. Alignment is one BODY_STATE placement seal, not a walk.' });
+  engineBodyAligned = true;
+  engineBodyPlace = petPlace;
+  E.bodyUpdateExpression(state.emotions);
+  refreshEngineBody();
+  bodySync();
+}
+function engineBodySync(){
+  if (!engineBodyReady() || !engineBodyAligned) return;
+  if (bodyPose === 'bounce') return; /* presentation only, never reported */
+  var E = window.TensorPetsEngine;
+  if (petPlace !== engineBodyPlace) {
+    var snap = refreshEngineBody();
+    if (!snap) return;
+    var a = ANCHORS[petPlace] || ANCHORS.home;
+    var dx = Math.round(a.x) - snap.position.x;
+    var dy = Math.round(a.y) - snap.position.y;
+    if (dx || dy) {
+      var r = E.bodyStep(dx, dy);
+      xlog('engine_body', { ok: !!r.ok, stepped: { dx: dx, dy: dy }, to: petPlace,
+        error: r.ok ? null : r.error });
+      if (!r.ok) return;
+    }
+    engineBodyPlace = petPlace;
+  }
+  if (bodyPose !== 'walk') engineBodyApplyPose();
+  /* The body's stored expression follows the page's emotion state
+   * (composed natively from the same vector; seals nothing). */
+  E.bodyUpdateExpression(state.emotions);
+  refreshEngineBody();
+}
+
 /* ================= The closet rail (demo outfits) =================
    Named outfits for browsing, applied to this page's demo face through
    the same state the customize controls use. DEMO by the house rule:
@@ -1832,7 +2068,7 @@ function buildOutfitRail(){
       btn.setAttribute('aria-pressed', 'true');
       renderPet(); scheduleSave();
       roomLog('tried on the "' + o.name + '" outfit at the closet (demo rail: the demo face changed; the engine record did not'
-        + (o.wardrobe ? (bodyDecided ? '; the wardrobe layers are worn' : '; the wardrobe layers are staged, worn once a self-image is decided') : '') + ')');
+        + (o.wardrobe ? (bodyConfirmed() ? '; the wardrobe layers are worn' : '; the wardrobe layers are staged, worn once a self-image is decided') : '') + ')');
     });
     rail.appendChild(btn);
   });

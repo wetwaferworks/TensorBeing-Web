@@ -33,22 +33,34 @@ A verified partial port, working end to end for everything it claims:
   a dream seals exactly one metadata record (event 29) over a snapshot
   built from the session's captured record log; waking from a dreamt
   sleep seals the event-31 wake-ponder citation, reported as owed.
+- The body schema (2026-12-08): the modular body's AnimState from the
+  native body module (Gizmo Modular Body System Brief v0.1 section 7;
+  native work @ 502b72d), vendored byte-identical and exposed over the
+  same session. Opening the session seals the BODY_BOOTSTRAP (event 33)
+  exactly once; transitions seal BODY_STATE (event 32); the appearance
+  is the decided avatar record read through the body. The page's
+  interim page-layer bootstrap is retired: the room reads the body
+  from the engine, wears the DECIDED record's own garments, and
+  reports its activity execution back through the body's verbs (the
+  agreement discipline and its named gaps are under the self-test
+  battery, below).
 - The transformer forward is NOT ported; `interpret` refuses honestly. The
   metacognate composer is a labelled placeholder.
 
 Smoke result: **self-test ALL PASS, 0 failures** under node. The count,
-stated plainly: the battery holds 106 `check()` calls in `src/tpw_api.c`;
-100 of them print individual PASS lines in the smoke output, and the
-other 6 are the libm spot checks, which count into the
+stated plainly: the battery holds 123 `check()` calls in `src/tpw_api.c`;
+the printing ones print individual PASS lines in the smoke output, and
+6 of them are the libm spot checks, which count into the
 module's failure counter like every other check (any failure among them
 breaks the ALL PASS verdict) but whose lines do not appear in the
 harness output. Libm worst deviation vs host `Math.*` ~1.8e-15 over
-samples, journal export visible to the host (4,430 bytes). Module:
-`build/engine.wasm`, 198,170 bytes, 74 exports, only 2 undefined symbols
+samples, journal export visible to the host (4,595 bytes). Module:
+`build/engine.wasm`, 221,750 bytes, 121 exports, only 2 undefined symbols
 (the two intended host imports). Count note: the original report's "32/32"
 understated the original battery, which counts 35 assertions; the flag-32
 battery adds 23, for 58 check() calls, the Stage C reflective battery
-adds 25, for 83, and the rest & dream battery adds 23, for 106. The module's own failure counter
+adds 25, for 83, the rest & dream battery adds 23, for 106, and the body
+battery adds 17, for 123. The module's own failure counter
 is the verdict either way: 0.
 
 ## Exact build commands
@@ -71,7 +83,7 @@ clang -target wasm32 -O2 -std=gnu11 -ffreestanding -nostdlib \
       -ffp-contract=off -msimd128 -fno-builtin \
       -Ishim/include -Ishim -Isrc -Isrc/ntse -Isrc/pchie/include -c <file>
 wasm-ld --no-entry --export-memory --allow-undefined -z stack-size=1048576 \
-      --export=<56 names in build.sh> <objects> -o build/engine.wasm
+      --export=<112 names in build.sh> <objects> -o build/engine.wasm
 ```
 
 (`shim/tpw_libm.c` is the one TU compiled without `-fno-builtin`: it needs
@@ -91,7 +103,13 @@ wasm-ld --no-entry --export-memory --allow-undefined -z stack-size=1048576 \
   vendored file. The rest & dream port adds PCHIE `dream.c` + `dream.h`
   (@ ecab57e), also byte-identical, and one more header (74 in all); its
   dependencies (`chain`, `common`, `sha256`) were already vendored, and
-  the native work changed no other vendored file.
+  the native work changed no other vendored file. The body port adds
+  PCHIE `body.c` + `body.h` (@ 502b72d), also byte-identical, and one
+  more header (75 in all); its dependencies (`chain`, `common`,
+  `reflect`, `sha256`) were already vendored, and the native work's one
+  cross-module touch (the garment vocabulary widening in the native
+  `reflect.c`) is not carried, because the body module never reads the
+  vocabulary (PORT-INVENTORY.md's sources note).
 - Vendored with ONE marked divergence: PCHIE `nq2_stream.c`, the flag-32
   extension (three sites marked `[TPW-DIVERGENCE]`, note at the top of the
   file; the change is enclosed as `nq2-stream-flag32.diff` and verified to
@@ -101,7 +119,7 @@ wasm-ld --no-entry --export-memory --allow-undefined -z stack-size=1048576 \
   into `src/ntse/udec_dtc_lane.h` (single-threaded; the harness's own
   summation order).
 - The port's own: `src/tpw_adapter.c` (in-process engine adapter),
-  `src/tpw_api.c` (74 exports, synthetic-pack writers, the self-test).
+  `src/tpw_api.c` (121 exports, synthetic-pack writers, the self-test).
 
 ## What is shimmed
 
@@ -160,8 +178,73 @@ generated tokens), a second dream in the same sleep refuses and seals
 nothing; the wake reports the ponder debt as owed and the journal's last
 two records are WAKE (30) then PONDER OWED (31); a dreamless sleep's
 wake seals 30 only; DREAM-00 refuses; a DREAM-01 dream's fragments are
-chronological; the journal verifies at the end. Full output is
+chronological; the journal verifies at the end. Then the body battery
+(17 checks, sixth session): the session's open sealed exactly one
+BODY_BOOTSTRAP (event 33) whose 13-byte payload parses to the native
+layout (home (50, 55), facing down, standing, idle, idle clip); the
+snapshot reports the bootstrapped AnimState UNDECIDED with the six
+components present and anchored; a (3, 0) step seals exactly one
+BODY_STATE (event 32) whose 25-byte payload parses to the native
+layout (full field mask, position (53, 55), facing right, standing,
+walking, walk clip, tick 1) and the snapshot agrees with the seal; a
+(0, 0) step refuses; a tick seals nothing and advances the tick to 2;
+an apply sits the body and an out-of-range posture refuses; the
+expression update composes the native Joy descriptor and seals
+nothing; a propose alone leaves the body's appearance UNDECIDED,
+and after the decide the body reads the record DECIDED (form, the
+mirror's own digest, outfit shirt/trousers/shoes, no accessories);
+the journal verifies at the end. Full output is
 reproducible with the commands above.
+
+## How the page and the engine body agree (and where they do not)
+
+The page (web/app.js) reports the room's activity execution to the
+engine body at the same seams where it logs its own `body_pose`
+events, and reads the body back through the bridge after every
+report: one alignment apply when the engine becomes ready (the
+harness home (50, 55) placed onto the room's grid at the pet's
+current anchor, with the page ticks counted before the engine
+loaded replayed into the engine body, so both ticks count the same
+environment); one native step per completed journey, its delta
+taken from the engine's own current position to the destination's
+rounded anchor, so the positions cannot drift apart; one apply per
+pose change with the pose's native posture/activity/clip triple;
+one engine tick per page animation tick; the page's emotion vector
+pushed through the expression update at the same seams. The worn
+outfit is read from the body's appearance getters: DECIDED wears
+the record's garments through a named presentation map into the
+page's sprite vocabulary (the record's own words are printed in
+the State panel); UNDECIDED wears the neutral set that represents
+the engine's sealed bootstrap.
+
+Named gaps, not papered over:
+
+- Journeys, not footsteps: the page animates travel as a CSS
+  transition and tracks no per-tick positions, so the engine
+  journal records one step per journey with the full anchor delta,
+  never a per-tick step stream. Intra-journey positions exist only
+  in the page's rendering.
+- Facing tie-break: the page picks travel facing with |dx|>|dy|
+  (ties go vertical); the native step uses adx>=ady (ties go
+  horizontal). On a perfect diagonal journey the step seal's facing
+  can differ from the page's travel facing; the arrival apply
+  overwrites it with the station's facing either way.
+- Frame phase is the page's presentation cadence, not claimed to
+  agree: the page's frame divisors (idle /6, sleep /8, dream 2
+  frames) differ from the native clip table (idle 8 ticks/frame,
+  sleep 16, dream 4 frames); only walk matches (/2 against the
+  native 2 ticks/frame). The tick counts agree; the phases are
+  derived independently at each layer, as the native design
+  intends (the frame is derived representation, never sealed).
+- Two page poses have no native counterpart and are never
+  reported: 'walk' (the step verb is the walking report) and
+  'bounce' (a click's presentation gesture). The page's 'bend'
+  posture (the litter scoop) has no native posture: the scoop
+  reports as standing with the cleaning activity/clip.
+- Engine positions are the room's percentage anchors rounded to
+  int32 (the native positions are integers; the page's anchors
+  include .5 values). The body panel prints both grids' numbers
+  side by side.
 
 ## Repo hygiene
 

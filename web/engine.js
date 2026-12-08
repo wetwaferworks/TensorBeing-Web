@@ -12,7 +12,12 @@
  * also drives the rest & dream API (native dream module, ported after
  * the reflective one): rest, sleep, dream and wake (+ their getters),
  * with the same conventions; the wake result reports JD's wake-ponder
- * citation as OWED, never as an executed ponder.
+ * citation as OWED, never as an executed ponder. And it drives the
+ * body schema API (native body module, ported after the dream one):
+ * the session body's snapshot (its AnimState, its six components, its
+ * composed expression, and its appearance read through the decided
+ * avatar record), the deterministic tick, the native step and apply
+ * verbs, and the expression update, with the same conventions.
  *
  * Conventions, matching the C boundary exactly: every call returns a
  * plain result object; on failure the engine returns -1 and the plain
@@ -47,9 +52,10 @@ var PERSONA = 'You are a small, friendly Tensor Pet. Reply in one short sentence
 /* The reflective and dream act seals are PCHIE_REC_CUSTOM (kind 255)
  * records whose payload byte 0 is the event code (reflect.h: 23 MEDITATE,
  * 24 CONTEMPLATE, 25 AVATAR_PROPOSE, 26 AVATAR_DECIDE; dream.h: 27 REST,
- * 28 SLEEP, 29 DREAM, 30 WAKE, 31 PONDER_OWED). The engine's JSONL
- * exporter labels them "other" (its name table predates both modules),
- * so the display name is decoded here from the payload itself. */
+ * 28 SLEEP, 29 DREAM, 30 WAKE, 31 PONDER_OWED; body.h: 32 BODY_STATE,
+ * 33 BODY_BOOTSTRAP). The engine's JSONL exporter labels them "other"
+ * (its name table predates these modules), so the display name is
+ * decoded here from the payload itself. */
 var REFLECT_EVENT_NAMES = {
   23: 'MEDITATE (reflect act, event 23)',
   24: 'CONTEMPLATE (reflect act, event 24)',
@@ -59,7 +65,26 @@ var REFLECT_EVENT_NAMES = {
   28: 'SLEEP (dream act, event 28)',
   29: 'DREAM (dream metadata, event 29)',
   30: 'WAKE (dream act, event 30)',
-  31: 'PONDER_OWED (wake-ponder citation, event 31)'
+  31: 'PONDER_OWED (wake-ponder citation, event 31)',
+  32: 'BODY_STATE (body transition, event 32)',
+  33: 'BODY_BOOTSTRAP (body bootstrap, event 33)'
+};
+
+/* The body schema's numeric vocabularies (body.h), for callers that
+ * drive the step/apply verbs. The NAMES always come back from the
+ * engine's own getters in a snapshot; these are only the indices. */
+var BODY_FIELDS = { POSITION: 1, FACING: 2, POSTURE: 4, ACTIVITY: 8, ANIMATION: 16 };
+var BODY_FACING = { down: 0, left: 1, right: 2, up: 3 };
+var BODY_POSTURE = { standing: 0, sitting: 1, kneeling: 2, lying: 3, seated_meditation: 4 };
+var BODY_ACTIVITY = {
+  idle: 0, walking: 1, sitting: 2, reading: 3, studying: 4, gaming: 5, pondering: 6,
+  meditating: 7, changing: 8, inspecting: 9, feeding_cat: 10, petting_cat: 11,
+  cleaning: 12, answering_door: 13, resting: 14, sleeping: 15, dreaming: 16, waking: 17
+};
+var BODY_CLIP = {
+  idle: 0, walk: 1, sit: 2, read: 3, study: 4, game: 5, ponder: 6, meditate: 7,
+  change: 8, mirror: 9, feed_cat: 10, pet_cat: 11, clean: 12, door: 13, rest: 14,
+  sleep: 15, dream: 16, wake: 17
 };
 
 function createEngineBridge(opts) {
@@ -311,6 +336,152 @@ function createEngineBridge(opts) {
       };
     },
 
+    /* ---- body schema ---- */
+    /* The session's body, held by the native body module: opened
+     * (and bootstrapped, event 33) when the session opened, bound to
+     * the session's avatar, whose DECIDED record is the body's only
+     * appearance authority. bodySnapshot takes the native pure read
+     * and assembles it from the engine's own getters, names included:
+     * nothing here is a local copy of the schema's tables. While the
+     * appearance is UNDECIDED the form is empty, the digest is all
+     * zeros and both garment lists are empty: the snapshot says so
+     * plainly, exactly as the engine reports it. */
+    bodySnapshot: function () {
+      var bad = needSession('tpw_pet_body_snapshot'); if (bad) return bad;
+      if (ex.tpw_pet_body_snapshot() !== 0) return fail('tpw_pet_body_snapshot');
+      function nameOf(fn, v) {
+        var p = ex.tpw_alloc(64);
+        try { return ex[fn](v, p, 64) === 0 ? readStr(p) : null; }
+        finally { ex.tpw_free(p); }
+      }
+      function strOf(fn, i) {
+        var p = ex.tpw_alloc(64);
+        try { return ex[fn](i, p, 64) === 0 ? readStr(p) : null; }
+        finally { ex.tpw_free(p); }
+      }
+      var formPtr = ex.tpw_alloc(64);
+      var digPtr = ex.tpw_alloc(32);
+      try {
+        if (ex.tpw_pet_body_form(formPtr, 64) !== 0) return fail('tpw_pet_body_form');
+        if (ex.tpw_pet_body_digest(digPtr) !== 0) return fail('tpw_pet_body_digest');
+        var outfit = [], accessories = [], components = [];
+        var i, n = ex.tpw_pet_body_outfit_count();
+        for (i = 0; i < n; i++) outfit.push(strOf('tpw_pet_body_outfit_name', i));
+        n = ex.tpw_pet_body_accessory_count();
+        for (i = 0; i < n; i++) accessories.push(strOf('tpw_pet_body_accessory_name', i));
+        n = ex.tpw_pet_body_component_count();
+        for (i = 0; i < n; i++) {
+          components.push({
+            present: ex.tpw_pet_body_comp_present(i) === 1,
+            anchorX: ex.tpw_pet_body_comp_anchor_x(i),
+            anchorY: ex.tpw_pet_body_comp_anchor_y(i),
+            part: strOf('tpw_pet_body_comp_part', i)
+          });
+        }
+        var facing = ex.tpw_pet_body_facing();
+        var posture = ex.tpw_pet_body_posture();
+        var activity = ex.tpw_pet_body_activity();
+        var clip = ex.tpw_pet_body_animation();
+        var topEmotion = ex.tpw_pet_body_expr_top();
+        var eye = ex.tpw_pet_body_expr_eye();
+        var mouth = ex.tpw_pet_body_expr_mouth();
+        var head = ex.tpw_pet_body_expr_head();
+        var postureMod = ex.tpw_pet_body_expr_posture_mod();
+        var arms = ex.tpw_pet_body_expr_arms();
+        var indicator = ex.tpw_pet_body_expr_indicator();
+        var appearanceState = ex.tpw_pet_body_appearance_state();
+        return {
+          ok: true,
+          isOpen: ex.tpw_pet_body_is_open() === 1,
+          appearanceState: appearanceState, /* 0 UNDECIDED, 1 DECIDED */
+          appearance: appearanceState === 1 ? 'DECIDED' : 'UNDECIDED',
+          form: readStr(formPtr),
+          digest: hex(readBytes(digPtr, 32)),
+          outfit: outfit,
+          accessories: accessories,
+          position: { x: ex.tpw_pet_body_pos_x(), y: ex.tpw_pet_body_pos_y() },
+          facing: facing, facingName: nameOf('tpw_pet_body_facing_name', facing),
+          posture: posture, postureName: nameOf('tpw_pet_body_posture_name', posture),
+          activity: activity, activityName: nameOf('tpw_pet_body_activity_name', activity),
+          animation: clip, clipName: nameOf('tpw_pet_body_clip_name', clip),
+          frame: ex.tpw_pet_body_frame(),
+          tick: ex.tpw_pet_body_tick_lo() + ex.tpw_pet_body_tick_hi() * 4294967296,
+          clipTick: ex.tpw_pet_body_clip_tick_lo() + ex.tpw_pet_body_clip_tick_hi() * 4294967296,
+          components: components,
+          expression: {
+            topEmotion: topEmotion, /* vocabulary index, -1 when none set */
+            topEmotionName: topEmotion >= 0 ? EMOTION_NAMES[topEmotion] : null,
+            topValue: ex.tpw_pet_body_expr_top_value(),
+            eye: eye, eyeName: nameOf('tpw_pet_body_eye_name', eye),
+            mouth: mouth, mouthName: nameOf('tpw_pet_body_mouth_name', mouth),
+            head: head, headName: nameOf('tpw_pet_body_head_name', head),
+            postureModifier: postureMod,
+            postureModifierName: nameOf('tpw_pet_body_posture_mod_name', postureMod),
+            armPosition: arms, armPositionName: nameOf('tpw_pet_body_arm_name', arms),
+            indicator: indicator, indicatorName: nameOf('tpw_pet_body_indicator_name', indicator)
+          }
+        };
+      } finally { ex.tpw_free(formPtr); ex.tpw_free(digPtr); }
+    },
+    /* Advance the body's deterministic tick by one environment tick.
+     * Seals nothing in the engine (frame phase is derived). */
+    bodyTick: function () {
+      var bad = needSession('tpw_pet_body_tick'); if (bad) return bad;
+      if (ex.tpw_pet_body_tick() !== 0) return fail('tpw_pet_body_tick');
+      return { ok: true };
+    },
+    /* One walking step in the native verb's own terms: one tick, a
+     * move by (dx, dy) environment units, facing from the dominant
+     * axis, one BODY_STATE seal (event 32). A (0, 0) step is refused
+     * by the engine. */
+    bodyStep: function (dx, dy) {
+      var bad = needSession('tpw_pet_body_step'); if (bad) return bad;
+      if (ex.tpw_pet_body_step(dx | 0, dy | 0) !== 0) return fail('tpw_pet_body_step');
+      return { ok: true };
+    },
+    /* A field-masked transition: pass any of {x, y} (position),
+     * facing, posture, activity, animation (the BODY_* indices);
+     * only the fields present change. Seals one BODY_STATE (32). */
+    bodyApply: function (chg) {
+      var bad = needSession('tpw_pet_body_apply'); if (bad) return bad;
+      chg = chg || {};
+      var fields = 0;
+      if (chg.x !== undefined || chg.y !== undefined) fields |= BODY_FIELDS.POSITION;
+      if (chg.facing !== undefined) fields |= BODY_FIELDS.FACING;
+      if (chg.posture !== undefined) fields |= BODY_FIELDS.POSTURE;
+      if (chg.activity !== undefined) fields |= BODY_FIELDS.ACTIVITY;
+      if (chg.animation !== undefined) fields |= BODY_FIELDS.ANIMATION;
+      if (ex.tpw_pet_body_apply(fields, chg.x | 0, chg.y | 0, chg.facing | 0,
+                                chg.posture | 0, chg.activity | 0, chg.animation | 0) !== 0) {
+        return fail('tpw_pet_body_apply');
+      }
+      return { ok: true };
+    },
+    /* Compose the body's stored expression descriptor from an
+     * emotion state: an object mapping emotion names to values
+     * (0..255); names absent from the map are unset. Seals nothing;
+     * the composer cannot write back into any emotion state. Read
+     * the result through bodySnapshot().expression. */
+    bodyUpdateExpression: function (emotions) {
+      var bad = needSession('tpw_pet_body_update_expression'); if (bad) return bad;
+      var values = new Uint8Array(EMOTION_NAMES.length);
+      var setflags = new Uint8Array(EMOTION_NAMES.length);
+      emotions = emotions || {};
+      for (var i = 0; i < EMOTION_NAMES.length; i++) {
+        var v = emotions[EMOTION_NAMES[i]];
+        if (typeof v === 'number') {
+          values[i] = Math.max(0, Math.min(255, Math.round(v)));
+          setflags[i] = 1;
+        }
+      }
+      var vp = writeBytes(values);
+      var sp = writeBytes(setflags);
+      try {
+        if (ex.tpw_pet_body_update_expression(vp, sp) !== 0) return fail('tpw_pet_body_update_expression');
+        return { ok: true };
+      } finally { ex.tpw_free(vp); ex.tpw_free(sp); }
+    },
+
     /* ---- the engine session journal (NOT the page's JS journal) ---- */
     /* Writes the session journal JSONL inside the module's memory file
      * system and reads it back through tpw_memfs_size/tpw_memfs_read,
@@ -372,7 +543,12 @@ var api = {
   create: createEngineBridge,
   EMOTION_NAMES: EMOTION_NAMES,
   PILLAR_KINDS: PILLAR_KINDS,
-  REFLECT_EVENT_NAMES: REFLECT_EVENT_NAMES
+  REFLECT_EVENT_NAMES: REFLECT_EVENT_NAMES,
+  BODY_FIELDS: BODY_FIELDS,
+  BODY_FACING: BODY_FACING,
+  BODY_POSTURE: BODY_POSTURE,
+  BODY_ACTIVITY: BODY_ACTIVITY,
+  BODY_CLIP: BODY_CLIP
 };
 
 if (typeof module !== 'undefined' && module.exports) module.exports = api;
