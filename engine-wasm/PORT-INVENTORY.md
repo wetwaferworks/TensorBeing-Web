@@ -6,14 +6,17 @@ headers or macros); the libc surface is an in-house shim (LithoRoot
 doctrine). Runtime code is pure C. No model weights live in this repo.
 
 - Date: 2026-12-08
-- Sources (fresh clones, unmodified):
+- Sources (fresh clones; unmodified except the one marked divergence in
+  `nq2_stream.c`, see the seat-gap section):
   - NanoTensorStreamEngine-o2 @ 3d95ad6
   - bolt-pch-ie @ cf39b50
   - Tensorpets @ f5e2fb5 (pet files byte-identical to bolt-pch-ie; bolt-pch-ie
     is the single vendoring source)
 - Toolchain: LLVM 20.1.8 (official Linux-X64 tarball), `clang --target=wasm32`
   + `wasm-ld`. Build: `./build.sh` (see BUILD-REPORT.md). Smoke: `node
-  test/smoke.mjs`, 32/32 self-test checks pass.
+  test/smoke.mjs`, self-test ALL PASS (58 check() assertions, 0 failures;
+  the first build report's "32" understated the original battery, which
+  counts 35).
 
 ## JD's format rulings, as implemented
 
@@ -25,16 +28,19 @@ doctrine). Runtime code is pure C. No model weights live in this repo.
    first; the uniform path follows and also passes.
 2. (2026-12-08) Default pipeline: UDEC8 converts seated as BOTH hemispheres;
    recombinant output defaults to UDEC8, with UDEC12 the preferred step-up.
-   In the port: `TPW_DEFAULT_SEAT_BITS = 8` over family 32, and
-   `tpw_pet_seat_udec()` binds one UDEC pack into the left and right
-   hemispheres (see the seat finding below for how, and why not through the
-   harness's own seat routes).
+   In the port: `TPW_DEFAULT_SEAT_BITS = 8` over family 32, and the
+   default pipeline seats through the harness's own seat route
+   (`tpw_pet_seat` -> seat_all), journal-sealed, since the flag-32
+   extension below. `tpw_pet_seat_udec()` remains as a lighter
+   adapter-level bind (no seating ceremony, not sealed).
 
-## Headline finding: the harness cannot seat a UDEC pack at this HEAD
+## The UDEC seat gap, and the port's fix (2026-12-08)
 
-`src/harness/nq2_stream.c` (vendored as `src/pchie/nq2_stream.c`), line 138:
-pack acceptance requires `flags == 8 && sfmt == 1 && (bits == 4 || bits == 6
-|| bits == 8)`. Every harness seat route verifies through nq2_stream:
+**The finding (at the vendored HEADs).** Upstream
+`src/harness/nq2_stream.c` (vendored as `src/pchie/nq2_stream.c`) accepted
+only the uniform family: pack acceptance required `flags == 8 && sfmt == 1
+&& (bits == 4 || bits == 6 || bits == 8)`. Every harness seat route verifies
+through nq2_stream:
 
 - `pchie_pet_session_seat` -> `seat_all` -> stream + verify (uniform only),
 - `pchie_metacognate_system_load_hemisphere_pack` -> `verified_for_seat`,
@@ -43,26 +49,65 @@ pack acceptance requires `flags == 8 && sfmt == 1 && (bits == 4 || bits == 6
   its refusal, "nq2_stream: not a valid uniform .nq2 pack (v3, block 128,
   flag 8)", is the direct evidence).
 
-So UDEC packs are refused by pet seat/session at the source HEADs, even
-though JD's ruling makes UDEC8 the default seat format. The port's response,
-in order of preference:
+So UDEC packs were refused by pet seat/session at the source HEADs, even
+though JD's ruling makes UDEC8 the default seat format. The port initially
+seated UDEC by a port-level ceremony (`tpw_pet_seat_udec`: family deep
+check + adapter verify-then-bind), which worked but was NOT journal-sealed,
+because the harness cannot seal what its stream verifier cannot read.
 
-1. Vendored `nq2_stream.c` and `metacognate.c` are kept BYTE-IDENTICAL. No
-   silent semantics change to the harness from a port.
-2. The UDEC seat is a port-level ceremony (`tpw_pet_seat_udec`): the pack is
-   verified by its own family's full rules (`ud_open` + `ud_deep_check`, the
-   generation-hash recomputation over header, table, codes and scales), then
-   each hemisphere's adapter `load_pack` re-verifies with `ud_open` before
-   binding and keeps its old pack on any failure (the ops contract's failure
-   duty). The binding works and is exercised by the self-test.
-3. The one honest gap: that binding is NOT journal-sealed, because the
-   harness cannot seal what its stream verifier cannot read. The session
-   journal still verifies for everything it does record.
+**The fix (JD authorized, 2026-12-08, web tree only).** The port's copy of
+`nq2_stream.c` now carries the port's ONE deliberate divergence from the
+vendored sources, in three sites marked `[TPW-DIVERGENCE]` in the file,
+with a full note at its top:
 
-**Top convergence follow-up (upstream, one pen in the source):** extend
-`nq2_stream` to accept flag 32 (bits 8/12/16, decimal generation recipe) so
-UDEC packs seat through the harness's own verified, journal-sealed routes.
-Until then the port-level seat above is the default UDEC pipeline.
+1. `pchie_nq2_open` accepts flag 32 (bits 8/12/16) beside flag 8; the pack
+   struct records the family.
+2. A flag-32 pack is verified at open by NTSE's own UDEC reader:
+   `ud_open` (header and tensor-table discipline: shapes, group counts,
+   byte counts, alignment, ordering, exact end of file) plus
+   `ud_deep_check` (every payload: code ranges, scale sanity, padding and
+   zero-scale groups, and the full generation-hash recomputation). A pack
+   that fails either is refused at open, so no seat route can bind an
+   unverified UDEC pack.
+3. `pchie_nq2_stream_all` folds the family's own generation tag ("NQ2D"
+   for decimal, "NQ2U" for uniform, exactly as NTSE's converters fold
+   them); the chain's structure is otherwise unchanged, so the streamed
+   recomputation a seat performs is the same chain `ud_deep_check`
+   verifies.
+
+Nothing else in the harness changed: `metacognate.c`, `pet_seat.c` and
+`pet_session.c` remain byte-identical, because every seat route (the seat
+guard, `verified_for_seat`, the verify memo) already funnels through this
+one reader. A UDEC seat now seals exactly like a uniform seat: FEED_HEMI
+records carrying the pack's generation, tensors and width, the file-hash
+FEED_TENSOR, and LOAD_PACK / LOAD_PACK_DONE around the directed bind. The
+self-test proves it end to end (session 2 of the battery: seat, journal
+inspection, JSONL write + replay-verify), proves a one-byte-corrupted
+UDEC8 pack is refused by the verifier, the seat route and the adapter bind
+with the journal and the good binding untouched (session 3), and proves
+the uniform U8 seat is unchanged.
+
+Two honest costs, stated plainly. (a) For a decimal pack, `pchie_nq2_open`
+is a full read (the deep check), so the seat guard's "reads only the
+header, so it is cheap" property now holds for uniform packs only; no
+verdict changes, only the guard's cost for flag 32. Upstream may hoist
+the deep check to stream time if it prefers the cheap guard; the port
+prefers refusing before anything is handed out. (b) `pet_seat.c`'s
+human-readable seat line prints the width as `U<bits>` for both families
+(a UDEC8 seat prints "U8"); the sealed records themselves carry the
+generation, which is unambiguous. Cosmetic; left as upstream wrote it.
+
+**Upstream convergence, for the PCHIE lane:** apply
+`engine-wasm/nq2-stream-flag32.diff` to bolt-pch-ie's
+`src/harness/nq2_stream.c` (the three marked sites above; the diff was
+verified to apply to the pristine upstream file and reproduce the port's
+file byte-for-byte), put NTSE's `main/tools/plusone/u_dec.h` and
+`u_pack.h` on the include path as `plusone/u_dec.h`, and refresh the
+"uniform" wording in `nq2_stream.h` (the module comment and the
+`pchie_nq2_bits` comment); no other harness file needs to change, because
+every seat route already funnels through this one reader, and the
+Tensorpets copy of the pet files takes the same diff, its `nq2_stream.c`
+being the same file.
 
 ## NTSE live engine inventory
 
@@ -104,8 +149,8 @@ Tensorpets, so there is one canonical source):
 | `src/core/chain.c`, `src/sha256.c` | KEEP | Pure C, no platform calls |
 | `src/common.c` (`pchie_buf`, `pchie_err_set`) | KEEP | Pure |
 | `src/harness/pillars.c` | KEEP on shim | Uses `fopen/fsync(fileno(f))/rename` + a directory fsync; fsync is a no-op over the memory store (documented below) |
-| `src/harness/metacognate.c` | KEEP on shim | Only platform surface in its POSIX branch is `stat()` (served by memfs stat); pack verification streams via `nq2_stream` (see the headline finding) |
-| `src/harness/nq2_stream.c` | KEEP, byte-identical | Uniform-family only at this HEAD; see headline finding |
+| `src/harness/metacognate.c` | KEEP on shim | Only platform surface in its POSIX branch is `stat()` (served by memfs stat); pack verification streams via `nq2_stream` (see the seat-gap section) |
+| `src/harness/nq2_stream.c` | DIVERGED (marked) | The port's one deliberate divergence: the flag-32 extension (three sites marked `[TPW-DIVERGENCE]`, diff enclosed as `nq2-stream-flag32.diff`); everything else in the file is byte-identical to upstream. See the seat-gap section |
 | `src/harness/pet_seat.c`, `pet_session.c`, `pet_engine_setup.c` | KEEP | The seat/session logic; runs end-to-end in the self-test (seat, verify, journal write, journal replay-verify) |
 | `src/harness/interleave_text.c` | KEEP | `metacognate.c` calls `pchie_it_stream_free`; vendored to satisfy it |
 | `src/harness/glimmer_process.c` | REDESIGN | fork/exec/pipe child-process engine driver (CreateProcess on Windows). A browser tab has no child processes: replaced by the in-process adapter, `src/tpw_adapter.c`, behind the same `pchie_rec_interp_ops` table |
@@ -188,8 +233,10 @@ not:
 1. The transformer forward (from `nq2_glimmer_live.c`): attention, KV cache,
    sampling, standing on the decode + DTC layers here; `interpret` then stops
    refusing. Includes the tokenizer table feed for `glimmer_tok.h`.
-2. Upstream: extend `nq2_stream` to flag 32 so UDEC seats through the
-   harness's journal-sealed routes (headline finding).
+2. Upstream: adopt the flag-32 extension into bolt-pch-ie's `nq2_stream`
+   (diff enclosed, round-trip verified; see the seat-gap section). The
+   port side is done: UDEC seats through the harness's journal-sealed
+   routes today.
 3. The real metacognate composer behind the placeholder `compose` op.
 4. v128 twin of `ud_decode_row`; the UDEC16 Split DTC path is compiled and
    shares the UDEC8/12 lane code but is not yet in the self-test battery

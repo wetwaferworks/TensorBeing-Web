@@ -7,12 +7,15 @@
  *                 tpw_udec_load_tensor, tpw_udec_decode_row, tpw_udec_dtc_apply
  *   uniform     : tpw_upack_open/close/deep_check, tpw_upack_load_tensor,
  *                 tpw_upack_decode_row, tpw_u8dtc_dot_all
- *   pet         : tpw_pet_open/close, tpw_pet_seat (the harness's native seat
- *                 path; uniform packs), tpw_pet_seat_udec (JD's default:
- *                 a UDEC pack deep-checked and bound into BOTH hemispheres
- *                 by the adapter; see its comment for why the harness's own
- *                 seat routes cannot take a UDEC pack at this source HEAD),
- *                 tpw_pet_verify, tpw_pet_journal_write/verify
+ *   pet         : tpw_pet_open/close, tpw_pet_seat (the harness's native
+ *                 seat path: seats all three seats and seals the binding
+ *                 in the journal; takes UDEC packs since the port's
+ *                 flag-32 extension to nq2_stream, and uniform packs as
+ *                 before), tpw_pet_seat_udec (a lighter adapter-level
+ *                 directed bind of a UDEC pack into BOTH hemispheres,
+ *                 without the seating ceremony; the harness seat route
+ *                 above is the default pipeline), tpw_pet_verify,
+ *                 tpw_pet_journal_write/verify
  *   tests       : tpw_test_make_udec_pack, tpw_test_make_uniform_pack,
  *                 tpw_selftest
  *
@@ -34,6 +37,7 @@
 #include "tpw_adapter.h"
 #include "pchie_c/pet_session.h"
 #include "pchie_c/pet_seat.h"
+#include "pchie_c/nq2_stream.h"
 
 #define TPW_DEFAULT_SEAT_FAMILY 32   /* UDEC */
 #define TPW_DEFAULT_SEAT_BITS 8      /* UDEC8; UDEC12 is the step-up */
@@ -227,10 +231,11 @@ void tpw_pet_close(void) {
     if (g_pet_open) pchie_pet_session_close(&g_sess);
     g_pet_open = 0;
 }
-/* The harness's native seat path (pet_session_seat -> seat_all): streams and
- * verifies the pack through nq2_stream, which at this source HEAD accepts
- * the uniform family only. UDEC packs are refused here by design of the
- * source; use tpw_pet_seat_udec for the default decimal pipeline. */
+/* The harness's native seat path (pet_session_seat -> seat_all): streams
+ * and verifies the pack through nq2_stream and seals every seat in the
+ * journal. Since the port's flag-32 extension (see nq2_stream.c's
+ * divergence note) this route takes UDEC packs as well as uniform ones;
+ * JD's default pipeline (UDEC8 seated in both hemispheres) runs here. */
 int tpw_pet_seat(const char *pack) {
     if (!g_pet_open) { set_err("tpw_pet_seat: no session"); return -1; }
     pchie_err err;
@@ -239,24 +244,16 @@ int tpw_pet_seat(const char *pack) {
     if (!pchie_pet_session_seat(&g_sess, pack, stdout, &out, &err)) { set_err(err.msg); return -1; }
     return 0;
 }
-/* JD's default pipeline: a UDEC pack (UDEC8 unless a wider one is given)
- * seated as BOTH hemispheres.
- *
- * Why this is a port-level ceremony and not the harness's switch path: at
- * the vendored source HEAD, EVERY harness seat route (seat_all,
- * load_hemisphere_pack, and the directed switch_hemisphere_pack) verifies
- * through nq2_stream, and nq2_stream accepts the uniform family only
- * (flag 8, bits 4/6/8). A flag-32 UDEC pack is refused by all of them; the
- * switch path was tried first and its refusal is the evidence. So the port
- * seats UDEC the honest way available today:
+/* A UDEC pack (UDEC8 unless a wider one is given) bound into BOTH
+ * hemispheres at the adapter level, without the seating ceremony:
  *   1. the pack is verified by the UDEC family's own rules: ud_open plus
  *      ud_deep_check (the full generation-hash recomputation);
  *   2. each hemisphere's adapter load_pack runs (it re-verifies with
  *      ud_open before binding and keeps the old pack on any failure).
- * The binding is NOT journal-sealed, because the harness cannot seal what
- * its stream verifier cannot read; the session journal still verifies for
- * everything it does record. Extending nq2_stream to flag 32 upstream is
- * the top convergence follow-up (PORT-INVENTORY.md). */
+ * This bind is NOT journal-sealed: no seat records are written. It is
+ * kept for callers that want the bind alone; the default pipeline seats
+ * through tpw_pet_seat, whose binding IS sealed, now that the port's
+ * nq2_stream accepts flag 32 (see its divergence note). */
 int tpw_pet_seat_udec(const char *pack) {
     if (!g_pet_open) { set_err("tpw_pet_seat_udec: no session"); return -1; }
     ud_pack U;
@@ -549,6 +546,125 @@ int tpw_selftest(void) {
         int ok = tpw_pet_journal_verify("selftest-journal.jsonl", head, &nrec) == 0 && nrec > 0;
         check(ok, "journal file replays and verifies from the store");
     }
+    tpw_pet_close();
+
+    /* ---- pet sessions 2 and 3: the flag-32 extension battery ----
+     * Session 2: the default pack seats through pet_session_seat
+     * (seat_all), the binding lands in the journal and replays, and a
+     * corrupted copy is refused by the adapter bind without touching the
+     * journal or the seated binding. Session 3 (a session seats once, so
+     * the harness-level refusal needs an unseated session): the verifier
+     * and the seat route refuse the corrupted pack, and the uniform seat
+     * that follows proves the uniform route is unchanged. */
+    uint64_t udec8_gen = 0;
+    if (tpw_udec_open("selftest-udec8.nq2") == 0) { udec8_gen = tpw_udec_gen(); tpw_udec_close(); }
+    check(udec8_gen != 0, "UDEC8 generation read back for the journal checks");
+    {
+        /* The stream verifier itself, at unit level: flag 32 accepted with
+         * its identity intact, flag 8 accepted as before. */
+        pchie_nq2_pack *pk = NULL;
+        pchie_err e;
+        pchie_err_clear(&e);
+        int ok = pchie_nq2_open("selftest-udec8.nq2", &pk, &e) && pchie_nq2_bits(pk) == 8 &&
+                 pchie_nq2_count(pk) == 2 && pchie_nq2_generation(pk) == udec8_gen;
+        if (pk) pchie_nq2_close(pk);
+        check(ok, "stream verifier opens the UDEC8 pack (flag 32, generation intact)");
+        pk = NULL;
+        pchie_err_clear(&e);
+        ok = pchie_nq2_open("selftest-u8.nq2", &pk, &e) && pchie_nq2_bits(pk) == 8 && pchie_nq2_count(pk) == 2;
+        if (pk) pchie_nq2_close(pk);
+        check(ok, "stream verifier opens the uniform U8 pack as before");
+    }
+    check(tpw_pet_open("selftest-self2", "A small test pet.") == 0, "second pet session open + load_self");
+    check(tpw_pet_seat("selftest-udec8.nq2") == 0, "harness seat route seats the UDEC8 pack (flag 32)");
+    check(tpw_pet_verify() == 1, "journal recompute matches after the harness UDEC8 seat");
+    {
+        tpw_binding b;
+        int ok = tpw_interpreter_binding(&g_left, &b) && b.bound && b.family == 32 && b.bits == 8 && b.gen == udec8_gen;
+        check(ok, "left hemisphere bound to the UDEC8 pack by the seat route");
+        ok = tpw_interpreter_binding(&g_right, &b) && b.bound && b.family == 32 && b.bits == 8 && b.gen == udec8_gen;
+        check(ok, "right hemisphere bound to the UDEC8 pack by the seat route");
+    }
+    {
+        /* The binding must be IN the journal: a FEED_HEMI record carrying
+         * this pack's generation and width, and a LOAD_PACK_DONE record
+         * reporting the directed bind as bound. */
+        char genhex[17];
+        snprintf(genhex, sizeof genhex, "%016llx", (unsigned long long)udec8_gen);
+        int feed_hemi = 0, load_done = 0;
+        char desc[2048];
+        for (size_t i = 0; i < g_sess.log.n; i++) {
+            const char *ev = pchie_pet_event_name(&g_sess.log.v[i]);
+            pchie_pet_describe(&g_sess.log.v[i], desc, sizeof desc);
+            if (!strcmp(ev, "FEED_HEMI") && strstr(desc, genhex) && strstr(desc, "bits=8")) feed_hemi = 1;
+            if (!strcmp(ev, "LOAD_PACK_DONE") && strstr(desc, "outcome=bound")) load_done = 1;
+        }
+        check(feed_hemi, "journal seals the UDEC8 seat identity (FEED_HEMI, generation + bits)");
+        check(load_done, "journal seals the directed bind (LOAD_PACK_DONE, bound)");
+    }
+    check(tpw_pet_journal_write("selftest-journal2.jsonl") == 0, "second journal JSONL written to the store");
+    {
+        uint8_t head[32];
+        size_t nrec = 0;
+        int ok = tpw_pet_journal_verify("selftest-journal2.jsonl", head, &nrec) == 0 && nrec > 0;
+        check(ok, "second journal file replays and verifies from the store");
+    }
+    {
+        /* A corrupted UDEC pack: a copy of the good pack with one payload
+         * byte flipped (offset 300 is inside tensor 0's codes; the body
+         * starts at 256). Its header still parses, so only the UDEC
+         * content verification (payload rules + generation recomputation)
+         * can refuse it. */
+        int made = 0;
+        FILE *in = fopen("selftest-udec8.nq2", "rb");
+        if (in) {
+            fseek(in, 0, SEEK_END);
+            long sz = ftell(in);
+            fseek(in, 0, SEEK_SET);
+            uint8_t *img = (uint8_t *)malloc((size_t)sz);
+            if (img && sz > 400 && fread(img, 1, (size_t)sz, in) == (size_t)sz) {
+                img[300] ^= 0xff;
+                FILE *outf = fopen("selftest-udec8-corrupt.nq2", "wb");
+                if (outf) { made = fwrite(img, 1, (size_t)sz, outf) == (size_t)sz; fclose(outf); }
+            }
+            free(img);
+            fclose(in);
+        }
+        check(made, "corrupted UDEC8 copy written (one payload byte flipped)");
+    }
+    check(tpw_pet_seat_udec("selftest-udec8-corrupt.nq2") != 0, "corrupted UDEC8 pack refused by the adapter bind");
+    check(tpw_pet_verify() == 1, "journal still verifies after the refusals (nothing sealed)");
+    {
+        tpw_binding b;
+        int ok = tpw_interpreter_binding(&g_left, &b) && b.bound && b.family == 32 && b.gen == udec8_gen;
+        check(ok, "the good UDEC8 binding survives the refused seat");
+    }
+    tpw_pet_close();
+
+    /* ---- pet session 3: the verifier's refusal, in an unseated session ----
+     * A session seats once (pet_session's own rule), so the harness-level
+     * refusal of the corrupted pack is proven here, where seat-once cannot
+     * be the reason: the only refusal path left is the verifier's. The
+     * uniform seat that follows proves the flag-32 extension left the
+     * uniform route unchanged. */
+    check(tpw_pet_open("selftest-self3", "A small test pet.") == 0, "third pet session open + load_self");
+    {
+        pchie_nq2_pack *pk = NULL;
+        pchie_err e;
+        pchie_err_clear(&e);
+        int ok = !pchie_nq2_open("selftest-udec8-corrupt.nq2", &pk, &e) && strstr(e.msg, "UDEC pack refused");
+        if (pk) pchie_nq2_close(pk);
+        check(ok, "stream verifier refuses the corrupted UDEC8 pack (UDEC deep check)");
+    }
+    check(tpw_pet_seat("selftest-udec8-corrupt.nq2") != 0, "harness seat route refuses the corrupted UDEC8 pack");
+    check(tpw_pet_verify() == 1, "third journal verifies after the refusal (nothing sealed)");
+    check(tpw_pet_seat("selftest-u8.nq2") == 0, "harness seat route still seats the uniform U8 pack");
+    {
+        tpw_binding b;
+        int ok = tpw_interpreter_binding(&g_left, &b) && b.bound && b.family == 8 && b.bits == 8;
+        check(ok, "left hemisphere bound to the uniform U8 pack");
+    }
+    check(tpw_pet_verify() == 1, "journal recompute matches after the uniform seat");
     tpw_pet_close();
 
     printf("selftest: %s (%d failures)\n", g_fail ? "FAIL" : "ALL PASS", g_fail);

@@ -15,16 +15,22 @@ A verified partial port, working end to end for everything it claims:
 - The PCHIE pet layer seats a pack through the harness's own native route,
   verifies its journal, writes the journal JSONL and replays-verifies it
   from the store.
-- JD's default pipeline works: a UDEC8 pack deep-checked and bound as BOTH
-  hemispheres (port-level seat; the harness cannot seat UDEC at this source
-  HEAD, see PORT-INVENTORY.md's headline finding).
+- JD's default pipeline works through that same route: a UDEC8 pack seats
+  in all three seats and its binding is journal-sealed like a uniform
+  seat's, since the port's flag-32 extension to `nq2_stream` (the one
+  deliberate divergence from the vendored sources; PORT-INVENTORY.md's
+  seat-gap section has the details and the upstream diff).
 - The transformer forward is NOT ported; `interpret` refuses honestly. The
   metacognate composer is a labelled placeholder.
 
-Smoke result: **32/32 self-test checks PASS** under node, libm worst
-deviation vs host `Math.*` ~1.8e-15 over samples, journal export visible to
-the host (4,430 bytes). Module: `build/engine.wasm`, 138,339 bytes, 41
-exports, only 2 undefined symbols (the two intended host imports).
+Smoke result: **self-test ALL PASS (58 check() assertions, 0 failures)**
+under node, libm worst deviation vs host `Math.*` ~1.8e-15 over samples,
+journal export visible to the host (4,430 bytes). Module:
+`build/engine.wasm`, 151,694 bytes, 41 exports, only 2 undefined symbols
+(the two intended host imports). Count note: the original report's "32/32"
+understated the original battery, which counts 35 assertions; the flag-32
+battery adds 23, for 58. The module's own failure counter is the verdict
+either way: 0.
 
 ## Exact build commands
 
@@ -59,8 +65,13 @@ wasm-ld --no-entry --export-memory --allow-undefined -z stack-size=1048576 \
 - Vendored byte-identical: NTSE `u_dec.h`, `u_pack.h`, `u_fused.h`,
   `u8_dtc.h`, `u8_direct.h`, `glimmer_tok.h`, `ntse_speed.h`,
   `ntse_prefix.h`; PCHIE `sha256.c`, `common.c`, `chain.c`, `pillars.c`,
-  `metacognate.c`, `nq2_stream.c`, `pet_seat.c`, `pet_session.c`,
-  `pet_engine_setup.c`, `interleave_text.c`, plus all 72 `pchie_c` headers.
+  `metacognate.c`, `pet_seat.c`, `pet_session.c`, `pet_engine_setup.c`,
+  `interleave_text.c`, plus all 72 `pchie_c` headers.
+- Vendored with ONE marked divergence: PCHIE `nq2_stream.c`, the flag-32
+  extension (three sites marked `[TPW-DIVERGENCE]`, note at the top of the
+  file; the change is enclosed as `nq2-stream-flag32.diff` and verified to
+  apply to the pristine upstream file and reproduce the port's file
+  byte-for-byte).
 - The UDEC Split DTC kernels, extracted from `u_dtc_dec.c`'s bench harness
   into `src/ntse/udec_dtc_lane.h` (single-threaded; the harness's own
   summation order).
@@ -93,8 +104,18 @@ full lane vs a dense fp64 control (rel L2 <= 1e-6); UDEC12 same battery;
 uniform U8 pack -> open -> deep check -> DTC vs control (<= 1e-5, fused
 rounding); pet session open + load_self (pillars in memfs); native seat of
 the U8 pack (harness stream + verify, all three seats); journal recompute;
-UDEC8 seat into both hemispheres + binding inspection; journal write +
-replay-verify. Full output is reproducible with the commands above.
+UDEC8 adapter bind into both hemispheres + binding inspection; journal
+write + replay-verify. Then the flag-32 battery (23 checks): the stream
+verifier opens the UDEC8 pack (flag 32, generation intact) and the U8 pack
+as before; a second session seats UDEC8 through the harness route and the
+journal is inspected record by record (FEED_HEMI carrying the pack's
+generation and width; LOAD_PACK_DONE reporting the bind as bound), then
+written and replay-verified; a one-byte-corrupted UDEC8 copy is refused by
+the adapter bind with the journal and the good binding untouched; a third
+session (a session seats once, so the harness-level refusal needs an
+unseated one) shows the verifier and the seat route refusing the corrupted
+pack, and the uniform U8 seat unchanged afterwards. Full output is
+reproducible with the commands above.
 
 ## Repo hygiene
 

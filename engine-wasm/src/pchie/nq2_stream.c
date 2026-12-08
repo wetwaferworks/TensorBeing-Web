@@ -2,12 +2,40 @@
  * The container layout mirrors NTSE's uniform pack format (main/tools/plusone/u_pack.h
  * in the NTSE repo): all header fields little-endian.
  * MIT License, (c) 2026 Jaydee Wetwork / Wet Wafer Works. */
+/* =====================================================================
+ * TENSORPETS-WEB PORT DIVERGENCE (2026-12-08) - the ONLY deliberate
+ * difference between this file and upstream bolt-pch-ie
+ * src/harness/nq2_stream.c @ cf39b50. Three marked sites:
+ *   1. pchie_nq2_open accepts the UDEC decimal family (container flag 32,
+ *      bits 8/12/16) alongside the uniform family (flag 8, bits 4/6/8).
+ *   2. A flag-32 pack is verified at open by NTSE's own UDEC reader
+ *      (ud_open + ud_deep_check: header and table validation, payload
+ *      checks, and the full generation-hash recomputation).
+ *   3. pchie_nq2_stream_all folds the family's own generation tag
+ *      ("NQ2D", as in u_dec.h) for decimal packs; the chain's structure
+ *      is otherwise unchanged.
+ * Why: JD's ruling (2026-12-08) makes UDEC8 the default seat format, but
+ * at the vendored HEADs every harness seat route verifies through this
+ * reader, so no UDEC pack could be seated or journal-sealed at all.
+ * With this extension the seat routes (verified_for_seat, the seat
+ * guard, the verify memo) work for flag 32 unchanged, and a UDEC seat
+ * is sealed exactly like a uniform seat. The uniform path keeps the
+ * upstream behavior exactly. Upstream convergence: apply the enclosed
+ * diff (engine-wasm/nq2-stream-flag32.diff) to bolt-pch-ie's
+ * nq2_stream.c and refresh the "uniform" wording in nq2_stream.h.
+ * Nothing else in the harness needs to change.
+ * ===================================================================== */
 #define _POSIX_C_SOURCE 200809L
 #define _FILE_OFFSET_BITS 64
 #include "pchie_c/nq2_stream.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+/* [TPW-DIVERGENCE: NTSE's UDEC reader, the decimal family's own rules
+ * (ud_open + ud_deep_check). Vendored in this port at
+ * src/ntse/plusone/u_dec.h; upstream it lives in the NTSE repo at
+ * main/tools/plusone/u_dec.h. */
+#include "plusone/u_dec.h"
 
 /* NTSE's FNV-1a (u_pack.h): note the seed is NTSE's own constant, kept digit-exact. */
 #define NQ2_FNV0 1469598103934665603ull
@@ -28,6 +56,7 @@ static uint64_t fnv_u32le(uint64_t h, uint32_t v) {
 struct pchie_nq2_pack {
     FILE *f;
     int bits;
+    uint32_t flags; /* [TPW-DIVERGENCE: the container family: 8 = uniform, 32 = UDEC decimal */
     uint32_t count;
     uint64_t generation, total_weights, total_groups, body;
     uint64_t file_bytes; /* the whole file: header, directory, padding and tensor bytes */
@@ -135,8 +164,15 @@ bool pchie_nq2_open(const char *path, pchie_nq2_pack **out, pchie_err *err) {
             (void)off;
             (void)al;
             (void)rsv;
-            ok = !h.bad && flags == 8 && sfmt == 1 && (bits == 4 || bits == 6 || bits == 8) &&
-                 ent == (1u << bits);
+            /* [TPW-DIVERGENCE 1 of 3: family acceptance. Upstream accepts
+             * the uniform family only (flags == 8, bits 4/6/8). The port
+             * also accepts the UDEC decimal family (flags == 32, bits
+             * 8/12/16); a flag-32 pack is verified by NTSE's own UDEC
+             * reader before it is handed out (divergence 2, below). */
+            ok = !h.bad && sfmt == 1 && ent == (1u << bits) &&
+                 ((flags == 8 && (bits == 4 || bits == 6 || bits == 8)) ||
+                  (flags == 32 && (bits == 8 || bits == 12 || bits == 16)));
+            p->flags = flags;
             p->bits = (int)bits;
             p->count = n;
             if (ok) {
@@ -186,9 +222,34 @@ bool pchie_nq2_open(const char *path, pchie_nq2_pack **out, pchie_err *err) {
     }
     free(hdr);
     if (!ok) {
-        if (err) pchie_err_set(err, "nq2_stream: not a valid uniform .nq2 pack (v3, block 128, flag 8)");
+        if (err)
+            pchie_err_set(err, flags == 32 ? "nq2_stream: not a valid UDEC .nq2 pack (v3, block 128, flag 32, bits 8/12/16)"
+                                           : "nq2_stream: not a valid uniform .nq2 pack (v3, block 128, flag 8)");
         pchie_nq2_close(p);
         return false;
+    }
+    /* [TPW-DIVERGENCE 2 of 3: a flag-32 pack is verified by the UDEC
+     * family's own rules before it is handed out: ud_open re-validates
+     * the header and tensor table (shapes, group counts, byte counts,
+     * alignment, ordering, exact end of file), and ud_deep_check
+     * validates every payload (code ranges, scale sanity, padding and
+     * zero-scale groups) and recomputes the generation hash over the
+     * pack's content. A pack that fails either is refused here, so no
+     * seat route can bind an unverified UDEC pack. The stream then
+     * re-folds the same generation chain as it feeds (divergence 3),
+     * the discipline the uniform path gets from its stream. */
+    if (p->flags == 32) {
+        ud_pack U;
+        char why[512];
+        why[0] = '\0';
+        int bad = ud_open(&U, path, why, sizeof why);
+        if (!bad) bad = ud_deep_check(&U, why, sizeof why);
+        ud_close(&U);
+        if (bad) {
+            if (err) pchie_err_set(err, "nq2_stream: UDEC pack refused: %s", why);
+            pchie_nq2_close(p);
+            return false;
+        }
     }
     *out = p;
     return true;
@@ -244,10 +305,15 @@ static bool stream_range(pchie_nq2_pack *p, uint32_t tensor, int part, uint64_t 
 
 bool pchie_nq2_stream_all(pchie_nq2_pack *p, pchie_nq2_sink sink, void *ctx, uint64_t *codes_fnv,
                           uint64_t *scales_fnv, pchie_nq2_receipt *receipt, pchie_err *err) {
-    /* The generation chain's prologue: "NQ2U" | bits | count | per-tensor name/rows/cols,
-     * exactly the order NTSE's converter folded them. */
+    /* The generation chain's prologue: family tag | bits | count | per-tensor
+     * name/rows/cols, exactly the order NTSE's converter folded them.
+     * [TPW-DIVERGENCE 3 of 3: the tag is the family's own: "NQ2U" for the
+     * uniform family, "NQ2D" for the UDEC decimal family (the tag
+     * ud_gen_prefix folds in u_dec.h). The rest of the chain is identical
+     * in structure, so a decimal pack's streamed recomputation is the
+     * same chain ud_deep_check verifies. */
     uint64_t gen = NQ2_FNV0;
-    gen = fnv1a(gen, "NQ2U", 4);
+    gen = fnv1a(gen, p->flags == 32 ? "NQ2D" : "NQ2U", 4);
     gen = fnv_u32le(gen, (uint32_t)p->bits);
     gen = fnv_u32le(gen, p->count);
     for (uint32_t i = 0; i < p->count; ++i) {
