@@ -357,3 +357,72 @@ body.watch .room{height:100vh;height:100dvh;aspect-ratio:auto;border:none;border
 body.watch .roomscene{position:absolute;height:auto}
 body.watch .popzone{display:none}
 body.watch .petinroom{width:19%}
+
+/* ================= The Cat: Miso, Chief Purring Officer =================
+   A scripted environmental companion. Her corner furniture (bed, bowl,
+   litter box, toy box) are .station groups in the room SVG like the
+   pet's own stations; the scratching post, cardboard box and sunbeam
+   are .catspot groups (hers, not the pet's). */
+.catplate{fill:#FFD93C;font-size:10.5px;font-weight:800;text-anchor:middle;
+  font-family:"Nunito","Segoe UI",system-ui,sans-serif;paint-order:stroke;stroke:rgba(20,10,36,.7);stroke-width:3}
+.catspot{cursor:pointer;outline:none}
+.catspot:hover .stationlabel,.catspot:focus .stationlabel{fill:#FFD93C}
+
+.catinroom{position:absolute;left:45%;top:92%;width:12.5%;z-index:2;cursor:pointer;
+  transform:translate(-50%,-85%);transition:left 2.6s ease-in-out,top 2.6s ease-in-out,opacity .5s ease}
+.catinroom.is-hidden{opacity:.28}
+.catstage svg{width:100%;height:auto;display:block;overflow:visible}
+.catinroom.face-left .catstage{transform:scaleX(-1)}
+.catcaption{position:absolute;left:50%;bottom:100%;transform:translateX(-50%);margin-bottom:4px;
+  background:#FFE98A;color:#241335;font-weight:800;font-size:12px;line-height:1.25;
+  padding:4px 10px;border-radius:999px;white-space:nowrap;z-index:4;
+  box-shadow:0 4px 12px rgba(0,0,0,.4)}
+.catcaption::after{content:'';position:absolute;left:50%;top:100%;transform:translateX(-50%);
+  border:5px solid transparent;border-top-color:#FFE98A;border-bottom:0}
+.catcaption[hidden]{display:none}
+
+@keyframes catTailWag{0%,100%{transform:rotate(-7deg)}50%{transform:rotate(9deg)}}
+.cat-tail{transform-box:fill-box;transform-origin:85% 88%;animation:catTailWag 2.4s ease-in-out infinite}
+.cat-tail.fast{animation-duration:.65s}
+.cat-tail.slow{animation-duration:4s}
+@keyframes catZFloat{0%{opacity:0;transform:translateY(2px)}30%{opacity:1}100%{opacity:0;transform:translateY(-9px)}}
+.cat-zzz text{font-family:"Baloo 2","Trebuchet MS",sans-serif;font-weight:800;fill:#D9BFFF;
+  animation:catZFloat 3s ease-in infinite}
+@keyframes catHeartFloat{0%,100%{transform:translateY(0);opacity:.95}50%{transform:translateY(-4px);opacity:.6}}
+.cat-hearts path{fill:#FF6B9D;animation:catHeartFloat 2.2s ease-in-out infinite}
+@keyframes catPounce{
+  0%,100%{transform:translateY(0) scale(1,1)}
+  30%{transform:translateY(3px) scale(1.05,.9)}
+  55%{transform:translateY(-13px) scale(.96,1.05) rotate(-3deg)}
+  75%{transform:translateY(1px) scale(1.03,.95)}
+}
+.cat-pounce .catstage{animation:catPounce 1.15s ease-in-out infinite}
+@keyframes catRunBob{0%,100%{transform:translateY(0) rotate(-2deg)}50%{transform:translateY(-4px) rotate(2deg)}}
+.cat-run .catstage{animation:catRunBob .32s linear infinite}
+@keyframes catKnead{0%,100%{transform:translateY(0)}50%{transform:translateY(2.6px)}}
+.cat-paw{transform-box:fill-box;transform-origin:center}
+.cat-knead .cat-paw-l{animation:catKnead .95s ease-in-out infinite}
+.cat-knead .cat-paw-r{animation:catKnead .95s ease-in-out .47s infinite}
+@keyframes catHeadBob{0%,100%{transform:rotate(0deg)}50%{transform:rotate(4deg) translateY(2px)}}
+.cat-bob .catstage{animation:catHeadBob 1.15s ease-in-out infinite;transform-origin:70% 60%}
+.catinroom.on-desk{filter:drop-shadow(0 6px 8px rgba(0,0,0,.45))}
+
+/* The laser pointer dot (the visitor wiggles it; the pet's play act
+   dances it at seeded spots). */
+.laserdot{position:absolute;width:14px;height:14px;border-radius:50%;z-index:5;pointer-events:none;
+  background:radial-gradient(circle,#FF6B5E 0 3px,#FF3B30 4px,rgba(255,59,48,.35) 7px,transparent 8px);
+  transform:translate(-50%,-50%);filter:drop-shadow(0 0 6px rgba(255,59,48,.8))}
+.laserdot[hidden]{display:none}
+
+/* Cat state bars (in the State pop-out's cat card) */
+.efill.need{background:var(--warm)}
+.efill.bad{background:var(--bad)}
+.efill.good{background:var(--good)}
+
+body.watch .catinroom{width:12.5%}
+@media(max-width:899px){.catinroom{width:17%}}
+@media (prefers-reduced-motion: reduce){
+  .catinroom{transition:none}
+  .cat-tail,.cat-zzz text,.cat-hearts path,.cat-pounce .catstage,.cat-run .catstage,
+  .cat-knead .cat-paw-l,.cat-knead .cat-paw-r,.cat-bob .catstage{animation:none}
+}
