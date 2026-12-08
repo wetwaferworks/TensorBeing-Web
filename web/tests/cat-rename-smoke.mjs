@@ -21,7 +21,7 @@ import { loadApp, makeChecker } from './harness.mjs';
 
 const DAY = 86400000;
 const storedState = {
-  petName: 'Glimmo', color: '#A970FF', accessory: 'none', shape: 'orb',
+  petName: 'Qweno', color: '#A970FF', accessory: 'none', shape: 'orb',
   emotions: { Calmness: 150, Interest: 120, Joy: 105, Satisfaction: 110 }, pillars: {}, messages: [], chatCount: 0, shelf: [],
   cat: { name: 'Miso', hunger: 28, thirst: 20, happiness: 76, litter: 12, energy: 82, scratch: 10, lastTick: Date.now() },
   /* nameSince and renames deliberately absent: a pre-rename save */

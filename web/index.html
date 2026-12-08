@@ -15,7 +15,7 @@
       <div class="sub">the web edition · a pet with real weights for hemispheres, and a journal that proves it</div>
     </div>
     <div class="who">
-      <div class="pname display" id="headName">Glimmo</div>
+      <div class="pname display" id="headName">Qweno</div>
       <div class="pmood">mood: <b id="headMood">Calm</b></div>
     </div>
   </header>
@@ -223,11 +223,11 @@
         <button class="poptab" type="button" id="statusTab" aria-expanded="false" aria-controls="statusPanel">Status</button>
         <div class="popout" id="statusPanel" role="region" aria-labelledby="h-pet">
           <h2 class="display" id="h-pet">Your Tensor Pet</h2>
-          <div class="petname-display display" id="petNameDisplay">Glimmo</div>
+          <div class="petname-display display" id="petNameDisplay">Qweno</div>
           <div class="feeling-line" id="petFeeling">feeling calm most of all</div>
 
           <label class="flabel" for="nameInput">Pet name</label>
-          <input type="text" id="nameInput" maxlength="24" value="Glimmo">
+          <input type="text" id="nameInput" maxlength="24" value="Qweno">
 
           <label class="flabel">Body color</label>
           <div class="swatches" id="swatches"></div>
@@ -641,6 +641,29 @@
       <ul class="roomlog" id="roomLog"></ul>
     </div>
 
+    <!-- Panel: Chat -->
+    <section class="panel chatpanel" aria-labelledby="h-chat">
+      <h2 class="display" id="h-chat">Chat <span class="badge demo">scripted</span></h2>
+      <div class="chatbox">
+        <div class="chatlog" id="chatLog" aria-live="polite"></div>
+        <div class="statusbar" id="chatStatus">STATUS: warming up</div>
+      </div>
+      <form class="chatform" id="chatForm">
+        <label class="sr-only" for="chatInput">Message your pet</label>
+        <input type="text" id="chatInput" maxlength="240" placeholder="Message Qweno..." autocomplete="off">
+        <button class="btn" type="submit">Send</button>
+      </form>
+      <div class="chips">
+        <button class="chip" type="button" id="feedBtn">Feed a tensor snack</button>
+        <button class="chip" type="button" id="feelBtn">How do you feel?</button>
+      </div>
+      <p class="dim small" style="margin-top:12px">Replies are scripted and state-aware,
+      exactly as labelled. The wasm engine session is live in this page now (see Reflect),
+      but it does not generate chat: its <span class="mono">interpret</span> op refuses
+      until the transformer forward is ported. The native tools already produce real
+      replies off real weights; the browser generation is the port, not a new invention.</p>
+    </section>
+
     <div class="jdbar" id="jdBar" hidden>
       <span class="jdstatus" id="jdStatus"></span>
       <form class="jdform" id="jdForm" hidden>
@@ -715,7 +738,7 @@
 
     <div class="watchbar" id="watchBar" hidden>
       <div class="watchtext">
-        <div class="watchact" id="watchActivity">Glimmo · On the rug</div>
+        <div class="watchact" id="watchActivity">Qweno · On the rug</div>
         <div class="watchlatest" id="watchLatest">The room is quiet for now.</div>
       </div>
       <button class="btn ghost" type="button" id="watchExit">Exit watch mode</button>
@@ -723,29 +746,6 @@
   </section>
 
   <div class="grid">
-
-    <!-- Panel: Chat -->
-    <section class="panel" aria-labelledby="h-chat">
-      <h2 class="display" id="h-chat">Chat <span class="badge demo">scripted</span></h2>
-      <div class="chatbox">
-        <div class="chatlog" id="chatLog" aria-live="polite"></div>
-        <div class="statusbar" id="chatStatus">STATUS: warming up</div>
-      </div>
-      <form class="chatform" id="chatForm">
-        <label class="sr-only" for="chatInput">Message your pet</label>
-        <input type="text" id="chatInput" maxlength="240" placeholder="Message Glimmo..." autocomplete="off">
-        <button class="btn" type="submit">Send</button>
-      </form>
-      <div class="chips">
-        <button class="chip" type="button" id="feedBtn">Feed a tensor snack</button>
-        <button class="chip" type="button" id="feelBtn">How do you feel?</button>
-      </div>
-      <p class="dim small" style="margin-top:12px">Replies are scripted and state-aware,
-      exactly as labelled. The wasm engine session is live in this page now (see Reflect),
-      but it does not generate chat: its <span class="mono">interpret</span> op refuses
-      until the transformer forward is ported. The native tools already produce real
-      replies off real weights; the browser generation is the port, not a new invention.</p>
-    </section>
 
     <!-- Panel: Reflect (Stage D: the PCHIE reflective functions, live in the wasm engine) -->
     <section class="panel" aria-labelledby="h-reflect">

@@ -69,7 +69,7 @@ function defaultCat(){
 }
 function defaultState(){
   return {
-    petName:'Glimmo', color:'#A970FF', accessory:'none', shape:'orb',
+    petName:'Qweno', color:'#A970FF', accessory:'none', shape:'orb',
     /* The staged wardrobe selections (Modular Body Brief section 6).
      * They become the WORN layers only when a self-image is decided
      * through the engine bridge; before that the character wears the
@@ -4880,7 +4880,7 @@ function init(){
   document.getElementById('shapeSel').value = state.shape;
   document.getElementById('accSel').value = state.accessory;
   document.getElementById('nameInput').addEventListener('input', function(e){
-    state.petName = e.target.value.slice(0, 24) || 'Glimmo';
+    state.petName = e.target.value.slice(0, 24) || 'Qweno';
     renderPet();
     scheduleSave();
   });
