@@ -27,6 +27,17 @@
  * pins) and compared with the bridge's getter-reported values: the
  * native-vs-wasm record-shape comparison.
  *
+ * Then the body schema API over the same session: the session's open
+ * sealed exactly one BODY_BOOTSTRAP (33) whose 13-byte payload parses
+ * against the native body.h layout; the snapshot reports the
+ * bootstrapped AnimState and, the avatar having been decided above,
+ * the DECIDED appearance read through the body (form, the mirror's
+ * own digest, the record's garments split outfit/accessories); a
+ * step seals one BODY_STATE (32) whose 25-byte payload parses
+ * against the native layout; a (0,0) step and an out-of-range apply
+ * are refused; a tick and an expression update seal nothing; the
+ * composed Joy descriptor matches the native table.
+ *
  * No DOM, no browser. Run:  node web/verify-engine.mjs
  * Exit code 0 and a final PASS line mean every check held. */
 import { createRequire } from 'node:module';
@@ -201,7 +212,104 @@ check(jD.ok && jD.verify.liveChain === 1 &&
   'engine journal verifies live and by file replay after the dream battery (' +
   (jD.ok ? jD.entries.length : '?') + ' records)');
 
+/* ---- the body schema API over the same session ---- */
+function payloadBytes(entry) {
+  const bytes = [];
+  const hexStr = entry.payloadHex || '';
+  for (let i = 0; i + 1 < hexStr.length; i += 2) bytes.push(parseInt(hexStr.slice(i, i + 2), 16));
+  return bytes;
+}
+function i32beAt(bytes, pos) {
+  return (bytes[pos] << 24) | (bytes[pos + 1] << 16) | (bytes[pos + 2] << 8) | bytes[pos + 3];
+}
+function u64beAt(bytes, pos) {
+  let v = 0n;
+  for (let i = 0; i < 8; i++) v = (v << 8n) | BigInt(bytes[pos + i]);
+  return v;
+}
+
+const boots = jD.ok ? jD.entries.filter(e => e.event.indexOf('BODY_BOOTSTRAP') === 0) : [];
+check(boots.length === 1, 'the session sealed exactly one BODY_BOOTSTRAP (event 33)');
+if (boots.length === 1) {
+  const b = payloadBytes(boots[0]);
+  check(b.length === 13 && b[0] === 33 && i32beAt(b, 1) === 50 && i32beAt(b, 5) === 55 &&
+    b[9] === 0 && b[10] === 0 && b[11] === 0 && b[12] === 0,
+    'the sealed BODY_BOOTSTRAP payload parses to the native layout (body.h): ' +
+    'home (50, 55), facing down, standing, idle activity, idle clip');
+}
+check(jD.ok && !jD.entries.some(e => e.event.indexOf('BODY_STATE') === 0),
+  'no BODY_STATE exists before the first body verb runs');
+
+const bs0 = bridge.bodySnapshot();
+check(bs0.ok && bs0.isOpen && bs0.position.x === 50 && bs0.position.y === 55 &&
+  bs0.facingName === 'down' && bs0.postureName === 'standing' && bs0.activityName === 'idle' &&
+  bs0.clipName === 'idle' && bs0.frame === 0 && bs0.tick === 0,
+  'body snapshot: the bootstrapped AnimState (home, standing idle, tick 0)');
+check(bs0.ok && bs0.components.length === 6 &&
+  bs0.components.map(c => c.part).join(',') === 'head,body,arm_left,arm_right,leg_left,leg_right' &&
+  bs0.components.every(c => c.present) &&
+  bs0.components[0].anchorX === 16 && bs0.components[0].anchorY === 8 &&
+  bs0.components[5].anchorX === 20 && bs0.components[5].anchorY === 38,
+  'body snapshot: the six components, present, anchored, named for their record parts');
+check(bs0.ok && bs0.appearance === 'DECIDED' && bs0.form === 'anthropomorphic' &&
+  bs0.digest === m2.digest && bs0.outfit.join(',') === 'shirt,trousers,shoes' &&
+  bs0.accessories.length === 0,
+  'body snapshot: the DECIDED appearance reads through the body (form, the mirror\'s ' +
+  'digest, outfit shirt/trousers/shoes, no accessories)');
+
+const stp = bridge.bodyStep(3, 0);
+check(stp.ok, 'body step (3, 0): the native step verb accepts');
+const jE = bridge.journalExport();
+check(jD.ok && jE.ok && jE.entries.length === jD.entries.length + 1 &&
+  jE.entries[jE.entries.length - 1].event.indexOf('BODY_STATE') === 0,
+  'the step added exactly one journal record, the BODY_STATE seal');
+if (jE.ok) {
+  const b = payloadBytes(jE.entries[jE.entries.length - 1]);
+  check(b.length === 25 && b[0] === 32 && i32beAt(b, 1) === 0x1f &&
+    i32beAt(b, 5) === 53 && i32beAt(b, 9) === 55 && b[13] === 2 && b[14] === 0 &&
+    b[15] === 1 && b[16] === 1 && u64beAt(b, 17) === 1n,
+    'the sealed BODY_STATE payload parses to the native layout (body.h): mask, ' +
+    'resulting position (53, 55), facing right, standing, walking, walk clip, tick 1');
+}
+const bs1 = bridge.bodySnapshot();
+check(bs1.ok && bs1.position.x === 53 && bs1.position.y === 55 && bs1.facingName === 'right' &&
+  bs1.activityName === 'walking' && bs1.clipName === 'walk' && bs1.tick === 1,
+  'body snapshot after the step agrees with the sealed payload');
+
+const stp0 = bridge.bodyStep(0, 0);
+check(!stp0.ok, 'body step (0, 0) refused by the engine: "' + (stp0.error || '') + '"');
+const tk = bridge.bodyTick();
+const jF = bridge.journalExport();
+check(tk.ok && jE.ok && jF.ok && jF.entries.length === jE.entries.length,
+  'a body tick seals nothing (journal unchanged)');
+const bs2 = bridge.bodySnapshot();
+check(bs2.ok && bs2.tick === 2, 'the tick advanced the deterministic tick to 2');
+
+const apl = bridge.bodyApply({ posture: 1, activity: 2, animation: 2 });
+const bs3 = bridge.bodySnapshot();
+check(apl.ok && bs3.ok && bs3.postureName === 'sitting' && bs3.activityName === 'sitting' &&
+  bs3.clipName === 'sit',
+  'body apply: the transition sits the body (sitting / sitting / sit)');
+const aplBad = bridge.bodyApply({ posture: 99 });
+check(!aplBad.ok, 'body apply with an out-of-range posture refused: "' + (aplBad.error || '') + '"');
+
+const jG = bridge.journalExport();
+const upd = bridge.bodyUpdateExpression({ Joy: 200 });
+const bs4 = bridge.bodySnapshot();
+check(upd.ok && bs4.ok && bs4.expression.topEmotionName === 'Joy' && bs4.expression.topValue === 200 &&
+  bs4.expression.eyeName === 'happy_closed' && bs4.expression.mouthName === 'grin' &&
+  bs4.expression.headName === 'level' && bs4.expression.postureModifierName === 'upright' &&
+  bs4.expression.armPositionName === 'raised' && bs4.expression.indicatorName === 'hearts',
+  'the expression update composes the native Joy descriptor (parameters, not a model)');
+const jH = bridge.journalExport();
+check(jG.ok && jH.ok && jH.entries.length === jG.entries.length,
+  'the expression update seals nothing (derived representation)');
+check(jH.ok && jH.verify.liveChain === 1 &&
+  jH.verify.fileReplay.ok && jH.verify.fileReplay.records === jH.entries.length,
+  'engine journal verifies live and by file replay after the body battery (' +
+  (jH.ok ? jH.entries.length : '?') + ' records)');
+
 console.log(failures === 0
-  ? 'PASS: engine bridge verification, all checks green (real engine.wasm, Stage C reflective API + rest & dream API)'
+  ? 'PASS: engine bridge verification, all checks green (real engine.wasm, Stage C reflective API + rest & dream API + body schema API)'
   : 'FAIL: ' + failures + ' check(s) failed');
 process.exit(failures === 0 ? 0 : 1);

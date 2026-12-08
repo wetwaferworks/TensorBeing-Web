@@ -35,6 +35,20 @@
  *                 is built from the session's captured record log (indices
  *                 and payload lengths), never from record contents. Event
  *                 codes 27..31 (dream.h). Same fail-closed convention.
+ *   body        : tpw_pet_body_snapshot (+ the snapshot's getters:
+ *                 appearance state/form/digest, outfit and accessory
+ *                 names, position/facing/posture/activity/animation/
+ *                 frame/tick, the six components, the composed
+ *                 expression), tpw_pet_body_tick, tpw_pet_body_step,
+ *                 tpw_pet_body_apply, tpw_pet_body_update_expression,
+ *                 and the vocabulary name getters. The body holder is
+ *                 session-held exactly like the avatar: bound to the
+ *                 session's avatar (its appearance authority) and to
+ *                 the same journal, and OPENED at session open, which
+ *                 seals the one BODY_BOOTSTRAP event (33) a stateless
+ *                 body ever seals. Transitions and steps seal
+ *                 BODY_STATE (32). Event codes 32..33 (body.h). Same
+ *                 fail-closed convention.
  *   tests       : tpw_test_make_udec_pack, tpw_test_make_uniform_pack,
  *                 tpw_selftest
  *
@@ -59,6 +73,7 @@
 #include "pchie_c/nq2_stream.h"
 #include "pchie_c/reflect.h"
 #include "pchie_c/dream.h"
+#include "pchie_c/body.h"
 
 #define TPW_DEFAULT_SEAT_FAMILY 32   /* UDEC */
 #define TPW_DEFAULT_SEAT_BITS 8      /* UDEC8; UDEC12 is the step-up */
@@ -257,6 +272,11 @@ static int tpw_reflect_bind(void) {
 static int tpw_dream_bind(void);
 static void tpw_dream_reset(void);
 
+/* The body holder likewise (defined with its API, further down). It
+ * binds to the avatar above, so it is bound after the reflective one. */
+static int tpw_body_bind(void);
+static void tpw_body_reset(void);
+
 int tpw_pet_open(const char *self_dir, const char *persona) {
     if (g_pet_open) { pchie_pet_session_close(&g_sess); g_pet_open = 0; }
     memset(&g_sess, 0, sizeof g_sess);
@@ -276,6 +296,7 @@ int tpw_pet_open(const char *self_dir, const char *persona) {
     g_pet_open = 1;
     if (tpw_reflect_bind() != 0) return -1;
     if (tpw_dream_bind() != 0) return -1;
+    if (tpw_body_bind() != 0) return -1;
     if (self_dir && *self_dir) {
         if (!pchie_pet_session_load_self(&g_sess, self_dir, persona ? persona : "", &err)) {
             set_err(err.msg);
@@ -287,6 +308,7 @@ int tpw_pet_open(const char *self_dir, const char *persona) {
 void tpw_pet_close(void) {
     tpw_reflect_reset();
     tpw_dream_reset();
+    tpw_body_reset();
     if (g_pet_open) pchie_pet_session_close(&g_sess);
     g_pet_open = 0;
 }
@@ -602,6 +624,232 @@ int tpw_pet_wake_dreamt(void) { return g_wake_valid ? (g_wake_res.dreamt ? 1 : 0
 int tpw_pet_wake_ponder_owed(void) { return g_wake_valid ? (g_wake_res.ponder_owed ? 1 : 0) : -1; }
 int tpw_pet_wake_dream_id(void) { return g_wake_valid ? (int)g_wake_res.dream_id : -1; }
 int tpw_pet_wake_sleep_id(void) { return g_wake_valid ? (int)g_wake_res.sleep_id : -1; }
+
+/* ---------------- body schema API ----------------
+ * The body holder is session-held exactly like the avatar and the
+ * dreamer: created on tpw_pet_open, bound to the session's avatar (the
+ * body's appearance authority: the body holds no appearance of its
+ * own) and to the session's journal, then OPENED there. Opening a
+ * stateless body seals the one BODY_BOOTSTRAP event (33) with the
+ * neutral AnimState (standing idle at the home position, tick 0);
+ * the holder is created fresh per session, so the bootstrap seals
+ * exactly once per session and never re-seals. Reads are the native
+ * pure snapshot, cached here for the getters (the mirror pattern);
+ * changes go through the native verbs: tpw_pet_body_step (one
+ * walking step, sealing BODY_STATE 32), tpw_pet_body_apply (a field-
+ * masked transition, sealing BODY_STATE 32) and tpw_pet_body_tick
+ * (the deterministic tick, sealing nothing: frame phase is derived).
+ * The expression update composes the native descriptor from a
+ * caller-supplied emotion vector; it seals nothing and writes
+ * nothing back, exactly as natively. */
+static pchie_body *g_body;
+static pchie_body_state g_body_snap;
+static int g_body_snap_valid;
+
+static void tpw_body_reset(void) {
+    if (g_body) pchie_body_free(g_body);
+    g_body = NULL;
+    g_body_snap_valid = 0;
+}
+static int tpw_body_bind(void) {
+    tpw_body_reset();
+    g_body = pchie_body_new();
+    if (!g_body) { set_err("body: out of memory (body holder)"); return -1; }
+    pchie_body_bind_avatar(g_body, g_avatar);
+    pchie_body_bind_journal(g_body, &g_sess.sys.journal);
+    pchie_err err;
+    pchie_err_clear(&err);
+    if (!pchie_body_open(g_body, &err)) { set_err(err.msg); return -1; }
+    return 0;
+}
+static int tpw_body_ready(const char *who) {
+    if (!g_pet_open || !g_body) { char b[128]; snprintf(b, sizeof b, "%s: no session", who); set_err(b); return -1; }
+    return 0;
+}
+/* Refresh the cached snapshot from the holder (the native read is
+ * pure: it seals nothing and changes nothing). The getters below
+ * serve this cache; call this first. */
+int tpw_pet_body_snapshot(void) {
+    if (tpw_body_ready("tpw_pet_body_snapshot") != 0) return -1;
+    pchie_body_snapshot(g_body, &g_body_snap);
+    g_body_snap_valid = 1;
+    return 0;
+}
+static int tpw_body_snap_ready(const char *who) {
+    if (tpw_body_ready(who) != 0) return -1;
+    if (!g_body_snap_valid) { char b[160]; snprintf(b, sizeof b, "%s: no body snapshot taken", who); set_err(b); return -1; }
+    return 0;
+}
+/* 1 when the session's body is open (it is, from tpw_pet_open on),
+ * 0 when not, -1 with no session. */
+int tpw_pet_body_is_open(void) {
+    if (!g_pet_open || !g_body) return -1;
+    return pchie_body_is_open(g_body) ? 1 : 0;
+}
+/* PCHIE_BODY_APPEARANCE_UNDECIDED (0) / _DECIDED (1), from the last
+ * snapshot; -1 when none was taken. */
+int tpw_pet_body_appearance_state(void) {
+    if (!g_body_snap_valid) return -1;
+    return g_body_snap.appearance_state;
+}
+int tpw_pet_body_form(char *out, size_t cap) {
+    if (tpw_body_snap_ready("tpw_pet_body_form") != 0) return -1;
+    if (!out || cap == 0) { set_err("tpw_pet_body_form: no output buffer"); return -1; }
+    snprintf(out, cap, "%s", g_body_snap.form);
+    return 0;
+}
+/* The decided record's digest (zero while UNDECIDED: the snapshot
+ * says so plainly and carries no invented identity). */
+int tpw_pet_body_digest(uint8_t *out) {
+    if (tpw_body_snap_ready("tpw_pet_body_digest") != 0) return -1;
+    if (!out) { set_err("tpw_pet_body_digest: no output buffer"); return -1; }
+    memcpy(out, g_body_snap.appearance_digest, 32);
+    return 0;
+}
+int tpw_pet_body_outfit_count(void) { return g_body_snap_valid ? (int)g_body_snap.n_outfit : -1; }
+int tpw_pet_body_outfit_name(int i, char *out, size_t cap) {
+    if (tpw_body_snap_ready("tpw_pet_body_outfit_name") != 0) return -1;
+    if (i < 0 || (size_t)i >= g_body_snap.n_outfit || !out || cap == 0) {
+        set_err("tpw_pet_body_outfit_name: bad index or buffer"); return -1;
+    }
+    snprintf(out, cap, "%s", g_body_snap.outfit[i]);
+    return 0;
+}
+int tpw_pet_body_accessory_count(void) { return g_body_snap_valid ? (int)g_body_snap.n_accessories : -1; }
+int tpw_pet_body_accessory_name(int i, char *out, size_t cap) {
+    if (tpw_body_snap_ready("tpw_pet_body_accessory_name") != 0) return -1;
+    if (i < 0 || (size_t)i >= g_body_snap.n_accessories || !out || cap == 0) {
+        set_err("tpw_pet_body_accessory_name: bad index or buffer"); return -1;
+    }
+    snprintf(out, cap, "%s", g_body_snap.accessories[i]);
+    return 0;
+}
+/* The AnimState, from the last snapshot (-1 when none was taken). */
+int tpw_pet_body_pos_x(void) { return g_body_snap_valid ? (int)g_body_snap.anim.position_x : -1; }
+int tpw_pet_body_pos_y(void) { return g_body_snap_valid ? (int)g_body_snap.anim.position_y : -1; }
+int tpw_pet_body_facing(void) { return g_body_snap_valid ? g_body_snap.anim.facing : -1; }
+int tpw_pet_body_posture(void) { return g_body_snap_valid ? g_body_snap.anim.posture : -1; }
+int tpw_pet_body_activity(void) { return g_body_snap_valid ? g_body_snap.current_activity : -1; }
+int tpw_pet_body_animation(void) { return g_body_snap_valid ? g_body_snap.anim.animation : -1; }
+int tpw_pet_body_frame(void) { return g_body_snap_valid ? g_body_snap.anim.frame_index : -1; }
+uint32_t tpw_pet_body_tick_lo(void) { return g_body_snap_valid ? (uint32_t)(g_body_snap.anim.tick & 0xffffffffu) : 0; }
+uint32_t tpw_pet_body_tick_hi(void) { return g_body_snap_valid ? (uint32_t)(g_body_snap.anim.tick >> 32) : 0; }
+uint32_t tpw_pet_body_clip_tick_lo(void) { return g_body_snap_valid ? (uint32_t)(g_body_snap.anim.clip_tick & 0xffffffffu) : 0; }
+uint32_t tpw_pet_body_clip_tick_hi(void) { return g_body_snap_valid ? (uint32_t)(g_body_snap.anim.clip_tick >> 32) : 0; }
+/* The six anatomical components, by schema index (head, torso,
+ * arm_left, arm_right, leg_left, leg_right). */
+static const pchie_body_component *tpw_body_comp_at(int i) {
+    if (!g_body_snap_valid) return NULL;
+    switch (i) {
+        case 0: return &g_body_snap.head;
+        case 1: return &g_body_snap.torso;
+        case 2: return &g_body_snap.arm_left;
+        case 3: return &g_body_snap.arm_right;
+        case 4: return &g_body_snap.leg_left;
+        case 5: return &g_body_snap.leg_right;
+        default: return NULL;
+    }
+}
+int tpw_pet_body_component_count(void) { return g_body_snap_valid ? PCHIE_COMPONENT_COUNT : -1; }
+int tpw_pet_body_comp_present(int i) {
+    const pchie_body_component *c = tpw_body_comp_at(i);
+    return c ? (c->present ? 1 : 0) : -1;
+}
+int tpw_pet_body_comp_anchor_x(int i) {
+    const pchie_body_component *c = tpw_body_comp_at(i);
+    return c ? c->anchor_x : -1;
+}
+int tpw_pet_body_comp_anchor_y(int i) {
+    const pchie_body_component *c = tpw_body_comp_at(i);
+    return c ? c->anchor_y : -1;
+}
+int tpw_pet_body_comp_part(int i, char *out, size_t cap) {
+    if (tpw_body_snap_ready("tpw_pet_body_comp_part") != 0) return -1;
+    const pchie_body_component *c = tpw_body_comp_at(i);
+    if (!c || !out || cap == 0) { set_err("tpw_pet_body_comp_part: bad index or buffer"); return -1; }
+    snprintf(out, cap, "%s", c->part_name);
+    return 0;
+}
+/* The composed expression descriptor, from the last snapshot: the
+ * emotion index it represents (-1 neutral), its authoritative value,
+ * and the six parameter choices as schema indices. */
+int tpw_pet_body_expr_top(void) { return g_body_snap_valid ? g_body_snap.expression.top_emotion : -2; }
+int tpw_pet_body_expr_top_value(void) { return g_body_snap_valid ? g_body_snap.expression.top_value : -1; }
+int tpw_pet_body_expr_eye(void) { return g_body_snap_valid ? g_body_snap.expression.eye_shape : -1; }
+int tpw_pet_body_expr_mouth(void) { return g_body_snap_valid ? g_body_snap.expression.mouth_shape : -1; }
+int tpw_pet_body_expr_head(void) { return g_body_snap_valid ? g_body_snap.expression.head_orientation : -1; }
+int tpw_pet_body_expr_posture_mod(void) { return g_body_snap_valid ? g_body_snap.expression.posture_modifier : -1; }
+int tpw_pet_body_expr_arms(void) { return g_body_snap_valid ? g_body_snap.expression.arm_position : -1; }
+int tpw_pet_body_expr_indicator(void) { return g_body_snap_valid ? g_body_snap.expression.indicator : -1; }
+/* Advance the deterministic tick by one environment tick. Seals
+ * nothing (the frame phase is derived from the tick). */
+int tpw_pet_body_tick(void) {
+    if (tpw_body_ready("tpw_pet_body_tick") != 0) return -1;
+    pchie_body_tick(g_body);
+    return 0;
+}
+/* One walking step of the harness's activity execution, in native
+ * terms: advance one tick, move by (dx, dy) environment units, face
+ * the dominant axis, stand in the walking activity/clip, and seal
+ * one BODY_STATE event (32). A (0, 0) step is refused natively. */
+int tpw_pet_body_step(int dx, int dy) {
+    if (tpw_body_ready("tpw_pet_body_step") != 0) return -1;
+    pchie_err err; pchie_err_clear(&err);
+    if (!pchie_body_step(g_body, dx, dy, &err)) { set_err(err.msg); return -1; }
+    return 0;
+}
+/* A field-masked transition (PCHIE_BODY_FIELD_* bits): the named
+ * fields change, the rest hold; a changed clip restarts its phase.
+ * Seals exactly one BODY_STATE event (32) carrying the resulting
+ * state. Out-of-range values refuse, fail closed, unsealed. */
+int tpw_pet_body_apply(int fields, int x, int y, int facing, int posture, int activity, int animation) {
+    if (tpw_body_ready("tpw_pet_body_apply") != 0) return -1;
+    pchie_body_change chg;
+    memset(&chg, 0, sizeof chg);
+    chg.fields = (uint32_t)fields;
+    chg.position_x = x;
+    chg.position_y = y;
+    chg.facing = facing;
+    chg.posture = posture;
+    chg.activity = activity;
+    chg.animation = animation;
+    pchie_err err; pchie_err_clear(&err);
+    if (!pchie_body_apply(g_body, &chg, &err)) { set_err(err.msg); return -1; }
+    return 0;
+}
+/* Refresh the body's stored expression descriptor from an emotion
+ * vector: two caller arrays of PCHIE_EMOTION_COUNT bytes (values,
+ * and set flags as 0/1), the arrays a meditation carries. Derived
+ * representation: seals nothing, and the composer structurally
+ * cannot write back into the emotion state. */
+int tpw_pet_body_update_expression(const uint8_t *values, const uint8_t *setflags) {
+    if (tpw_body_ready("tpw_pet_body_update_expression") != 0) return -1;
+    if (!values || !setflags) { set_err("tpw_pet_body_update_expression: no emotion vector"); return -1; }
+    bool setb[PCHIE_EMOTION_COUNT];
+    for (int i = 0; i < PCHIE_EMOTION_COUNT; i++) setb[i] = setflags[i] != 0;
+    pchie_body_update_expression(g_body, values, setb);
+    return 0;
+}
+/* The schema's own vocabulary strings, so no caller has to keep a
+ * second copy of the tables: NULL from the native getter (an
+ * out-of-range index) comes back as a plain refusal. */
+static int tpw_body_name(const char *(*fn)(int), int v, char *out, size_t cap, const char *who) {
+    if (!out || cap == 0) { char b[128]; snprintf(b, sizeof b, "%s: no output buffer", who); set_err(b); return -1; }
+    const char *s = fn(v);
+    if (!s) { char b[128]; snprintf(b, sizeof b, "%s: value out of range", who); set_err(b); return -1; }
+    snprintf(out, cap, "%s", s);
+    return 0;
+}
+int tpw_pet_body_facing_name(int v, char *out, size_t cap) { return tpw_body_name(pchie_facing_name, v, out, cap, "tpw_pet_body_facing_name"); }
+int tpw_pet_body_posture_name(int v, char *out, size_t cap) { return tpw_body_name(pchie_posture_name, v, out, cap, "tpw_pet_body_posture_name"); }
+int tpw_pet_body_activity_name(int v, char *out, size_t cap) { return tpw_body_name(pchie_activity_name, v, out, cap, "tpw_pet_body_activity_name"); }
+int tpw_pet_body_clip_name(int v, char *out, size_t cap) { return tpw_body_name(pchie_clip_name, v, out, cap, "tpw_pet_body_clip_name"); }
+int tpw_pet_body_eye_name(int v, char *out, size_t cap) { return tpw_body_name(pchie_eye_shape_name, v, out, cap, "tpw_pet_body_eye_name"); }
+int tpw_pet_body_mouth_name(int v, char *out, size_t cap) { return tpw_body_name(pchie_mouth_shape_name, v, out, cap, "tpw_pet_body_mouth_name"); }
+int tpw_pet_body_head_name(int v, char *out, size_t cap) { return tpw_body_name(pchie_head_orientation_name, v, out, cap, "tpw_pet_body_head_name"); }
+int tpw_pet_body_posture_mod_name(int v, char *out, size_t cap) { return tpw_body_name(pchie_posture_modifier_name, v, out, cap, "tpw_pet_body_posture_mod_name"); }
+int tpw_pet_body_arm_name(int v, char *out, size_t cap) { return tpw_body_name(pchie_arm_position_name, v, out, cap, "tpw_pet_body_arm_name"); }
+int tpw_pet_body_indicator_name(int v, char *out, size_t cap) { return tpw_body_name(pchie_indicator_name, v, out, cap, "tpw_pet_body_indicator_name"); }
 
 /* ---------------- synthetic pack writers (tests + demos) ---------------- */
 /* One shared container writer for both families: the on-disk layout is the
@@ -1182,6 +1430,153 @@ int tpw_selftest(void) {
         check(tpw_pet_wake() == 0 && tpw_pet_wake_ponder_owed() == 1, "the chronological dream's wake owes its ponder");
         check(tpw_pet_verify() == 1, "journal verifies after the rest & dream battery");
         #undef TPW_LAST_CODE
+    }
+    tpw_pet_close();
+
+    /* ---- pet session 6: the body schema battery ----
+     * (a) opening the session sealed exactly one BODY_BOOTSTRAP (33)
+     * with the native 13-byte payload (the harness's neutral first
+     * AnimState, home position, tick 0) and the snapshot reports it
+     * with appearance UNDECIDED (zero digest, empty form, no
+     * garments); (b) a step seals one BODY_STATE (32) with the
+     * native 25-byte payload and moves/faces the body; a (0,0) step
+     * refuses; a tick seals nothing; (c) an apply transition seals
+     * and an out-of-range one refuses unsealed; (d) the expression
+     * update composes the native descriptor and seals nothing;
+     * (e) appearance reads through the avatar binding: a proposal
+     * does not populate the body, a decision does (digest equal to
+     * the mirror's, garments split outfit/accessories); (f) the six
+     * components and the vocabulary getters speak the schema's own
+     * words; (g) the journal verifies throughout. */
+    check(tpw_pet_open("selftest-self6", "A small test pet.") == 0, "sixth pet session open + load_self");
+    {
+        static const uint8_t want_boot[13] = {33, 0, 0, 0, 50, 0, 0, 0, 55, 0, 0, 0, 0};
+        int boots = 0, boot_ok = 0;
+        for (size_t i = 0; i < g_sess.log.n; i++) {
+            if (g_sess.log.v[i].len && g_sess.log.v[i].payload[0] == PCHIE_BODY_EV_BOOTSTRAP) {
+                boots++;
+                if (g_sess.log.v[i].len == sizeof want_boot &&
+                    memcmp(g_sess.log.v[i].payload, want_boot, sizeof want_boot) == 0) boot_ok = 1;
+            }
+        }
+        check(boots == 1 && boot_ok,
+              "session open sealed exactly one BODY_BOOTSTRAP (33), the native 13-byte payload");
+        check(tpw_pet_body_is_open() == 1 && tpw_pet_body_snapshot() == 0, "the body is open; a snapshot is taken");
+        uint8_t dig[32];
+        int dig_zero = tpw_pet_body_digest(dig) == 0;
+        if (dig_zero) for (int i = 0; i < 32; i++) if (dig[i]) dig_zero = 0;
+        char form[64];
+        check(tpw_pet_body_appearance_state() == PCHIE_BODY_APPEARANCE_UNDECIDED && dig_zero &&
+                  tpw_pet_body_form(form, sizeof form) == 0 && form[0] == '\0' &&
+                  tpw_pet_body_outfit_count() == 0 && tpw_pet_body_accessory_count() == 0,
+              "the bootstrap body reports appearance UNDECIDED (zero digest, no form, no garments)");
+        check(tpw_pet_body_pos_x() == PCHIE_BODY_HOME_X && tpw_pet_body_pos_y() == PCHIE_BODY_HOME_Y &&
+                  tpw_pet_body_facing() == PCHIE_FACING_DOWN && tpw_pet_body_posture() == PCHIE_POSTURE_STANDING &&
+                  tpw_pet_body_activity() == PCHIE_ACTIVITY_IDLE && tpw_pet_body_animation() == PCHIE_CLIP_IDLE &&
+                  tpw_pet_body_frame() == 0 && tpw_pet_body_tick_lo() == 0 && tpw_pet_body_tick_hi() == 0,
+              "the snapshot is the bootstrapped AnimState (home, standing idle, tick 0)");
+        static const char *const want_parts[6] = {"head", "body", "arm_left", "arm_right", "leg_left", "leg_right"};
+        static const int want_ax[6] = {16, 16, 6, 26, 12, 20};
+        static const int want_ay[6] = {8, 24, 24, 24, 38, 38};
+        int comps_ok = tpw_pet_body_component_count() == 6;
+        for (int i = 0; i < 6 && comps_ok; i++) {
+            char part[64];
+            comps_ok = tpw_pet_body_comp_present(i) == 1 && tpw_pet_body_comp_anchor_x(i) == want_ax[i] &&
+                       tpw_pet_body_comp_anchor_y(i) == want_ay[i] &&
+                       tpw_pet_body_comp_part(i, part, sizeof part) == 0 && strcmp(part, want_parts[i]) == 0;
+        }
+        check(comps_ok, "the six components are present, anchored, and named for their avatar-record parts");
+        /* (b) a step: one 25-byte BODY_STATE with the native layout */
+        static const uint8_t want_state[25] = {32, 0, 0, 0, 0x1f, 0, 0, 0, 53, 0, 0, 0, 55,
+                                               2, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 1};
+        size_t jlen_s0 = pchie_metacognate_system_journal_length(&g_sess.sys);
+        int step_ok = tpw_pet_body_step(3, 0) == 0 && tpw_pet_body_snapshot() == 0 &&
+                      tpw_pet_body_pos_x() == 53 && tpw_pet_body_pos_y() == 55 &&
+                      tpw_pet_body_facing() == PCHIE_FACING_RIGHT &&
+                      tpw_pet_body_activity() == PCHIE_ACTIVITY_WALKING &&
+                      tpw_pet_body_animation() == PCHIE_CLIP_WALK &&
+                      tpw_pet_body_tick_lo() == 1 &&
+                      pchie_metacognate_system_journal_length(&g_sess.sys) == jlen_s0 + 1 &&
+                      g_sess.log.n && g_sess.log.v[g_sess.log.n - 1].len == sizeof want_state &&
+                      memcmp(g_sess.log.v[g_sess.log.n - 1].payload, want_state, sizeof want_state) == 0;
+        check(step_ok, "a step seals one BODY_STATE (32), the native 25-byte payload, and walks the body");
+        size_t jlen_s1 = pchie_metacognate_system_journal_length(&g_sess.sys);
+        check(tpw_pet_body_step(0, 0) != 0 &&
+                  pchie_metacognate_system_journal_length(&g_sess.sys) == jlen_s1,
+              "a (0,0) step refuses and seals nothing");
+        check(tpw_pet_body_tick() == 0 && tpw_pet_body_snapshot() == 0 && tpw_pet_body_tick_lo() == 2 &&
+                  pchie_metacognate_system_journal_length(&g_sess.sys) == jlen_s1,
+              "a tick advances the deterministic tick and seals nothing");
+        /* (c) apply: seals the transition; out-of-range refuses */
+        int apply_ok = tpw_pet_body_apply(PCHIE_BODY_FIELD_POSTURE | PCHIE_BODY_FIELD_ACTIVITY |
+                                              PCHIE_BODY_FIELD_ANIMATION,
+                                          0, 0, 0, PCHIE_POSTURE_SITTING, PCHIE_ACTIVITY_SITTING,
+                                          PCHIE_CLIP_SIT) == 0 &&
+                       tpw_pet_body_snapshot() == 0 && tpw_pet_body_posture() == PCHIE_POSTURE_SITTING &&
+                       tpw_pet_body_activity() == PCHIE_ACTIVITY_SITTING &&
+                       tpw_pet_body_animation() == PCHIE_CLIP_SIT &&
+                       g_sess.log.n && g_sess.log.v[g_sess.log.n - 1].payload[0] == PCHIE_BODY_EV_STATE;
+        check(apply_ok, "an apply transition seals one BODY_STATE (32) and sits the body down");
+        size_t jlen_a1 = pchie_metacognate_system_journal_length(&g_sess.sys);
+        check(tpw_pet_body_apply(PCHIE_BODY_FIELD_POSTURE, 0, 0, 0, 99, 0, 0) != 0 &&
+                  pchie_metacognate_system_journal_length(&g_sess.sys) == jlen_a1,
+              "an out-of-range transition refuses, fail closed, unsealed");
+        /* (d) expression: the native descriptor, composed, unsealed */
+        {
+            uint8_t vals[PCHIE_EMOTION_COUNT] = {0};
+            uint8_t sets[PCHIE_EMOTION_COUNT] = {0};
+            vals[23] = 200; /* Joy, in the pillar vocabulary's order */
+            sets[23] = 1;
+            size_t jlen_e0 = pchie_metacognate_system_journal_length(&g_sess.sys);
+            int expr_ok = tpw_pet_body_update_expression(vals, sets) == 0 && tpw_pet_body_snapshot() == 0 &&
+                          tpw_pet_body_expr_top() == 23 && tpw_pet_body_expr_top_value() == 200 &&
+                          tpw_pet_body_expr_eye() == PCHIE_EYE_HAPPY_CLOSED &&
+                          tpw_pet_body_expr_mouth() == PCHIE_MOUTH_GRIN &&
+                          tpw_pet_body_expr_head() == PCHIE_HEAD_LEVEL &&
+                          tpw_pet_body_expr_posture_mod() == PCHIE_POSTURE_MOD_UPRIGHT &&
+                          tpw_pet_body_expr_arms() == PCHIE_ARMS_RAISED &&
+                          tpw_pet_body_expr_indicator() == PCHIE_INDICATOR_HEARTS &&
+                          pchie_metacognate_system_journal_length(&g_sess.sys) == jlen_e0;
+            check(expr_ok, "the expression update composes the native Joy descriptor and seals nothing");
+        }
+        /* (f) the vocabulary getters speak the schema's own words */
+        {
+            char nm[64];
+            int names_ok = tpw_pet_body_facing_name(PCHIE_FACING_RIGHT, nm, sizeof nm) == 0 &&
+                               strcmp(nm, "right") == 0 &&
+                           tpw_pet_body_posture_name(PCHIE_POSTURE_SEATED_MEDITATION, nm, sizeof nm) == 0 &&
+                               strcmp(nm, "seated_meditation") == 0 &&
+                           tpw_pet_body_activity_name(PCHIE_ACTIVITY_DREAMING, nm, sizeof nm) == 0 &&
+                               strcmp(nm, "dreaming") == 0 &&
+                           tpw_pet_body_clip_name(PCHIE_CLIP_SLEEP, nm, sizeof nm) == 0 &&
+                               strcmp(nm, "sleep") == 0 &&
+                           tpw_pet_body_indicator_name(PCHIE_INDICATOR_HEARTS, nm, sizeof nm) == 0 &&
+                               strcmp(nm, "hearts") == 0 &&
+                           tpw_pet_body_facing_name(99, nm, sizeof nm) != 0;
+            check(names_ok, "the name getters return the schema's vocabulary (and refuse out of range)");
+        }
+        /* (e) appearance through the avatar binding */
+        check(tpw_pet_avatar_propose_default() == 0 && tpw_pet_body_snapshot() == 0 &&
+                  tpw_pet_body_appearance_state() == PCHIE_BODY_APPEARANCE_UNDECIDED,
+              "a merely PROPOSED record does not populate the body");
+        check(tpw_pet_avatar_decide() == 0 && tpw_pet_body_snapshot() == 0 &&
+                  tpw_pet_body_appearance_state() == PCHIE_BODY_APPEARANCE_DECIDED,
+              "the DECIDED record populates the body's appearance at read time");
+        {
+            uint8_t bdig[32], mdig[32];
+            int nz = 0;
+            int ok = tpw_pet_body_form(form, sizeof form) == 0 && strcmp(form, "anthropomorphic") == 0 &&
+                     tpw_pet_body_digest(bdig) == 0 && tpw_pet_mirror() == 0 &&
+                     tpw_pet_mirror_digest(mdig) == 0 && memcmp(bdig, mdig, 32) == 0 &&
+                     tpw_pet_body_outfit_count() == 3 && tpw_pet_body_accessory_count() == 0;
+            if (ok) for (int i = 0; i < 32; i++) if (bdig[i]) nz = 1;
+            char g0[64], g1[64], g2[64];
+            ok = ok && nz && tpw_pet_body_outfit_name(0, g0, sizeof g0) == 0 && strcmp(g0, "shirt") == 0 &&
+                 tpw_pet_body_outfit_name(1, g1, sizeof g1) == 0 && strcmp(g1, "trousers") == 0 &&
+                 tpw_pet_body_outfit_name(2, g2, sizeof g2) == 0 && strcmp(g2, "shoes") == 0;
+            check(ok, "the decided appearance: form, the mirror's own digest, outfit split from the record");
+        }
+        check(tpw_pet_verify() == 1, "journal verifies after the body battery");
     }
     tpw_pet_close();
 
