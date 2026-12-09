@@ -1001,6 +1001,77 @@
       <div id="recipeList"></div>
     </section>
 
+    <!-- Panel: Library (Crew C4, Phase 4 Study data layer). Bookshelves
+         represent actual available knowledge records, not cosmetic
+         books: this panel browses what the residence holds, with
+         provenance. Open Library discoveries are catalog metadata
+         only and become reading intentions only through the explicit
+         accept action. Offers are system offers, typed and journaled,
+         never obligations. -->
+    <section class="panel" id="libraryPanel" aria-labelledby="h-library">
+      <h2 class="display" id="h-library">The Library <span class="badge demo">study data layer</span></h2>
+      <p class="dim small">What the residence actually holds, browsable with its provenance: pantry
+      ingredients, the fridge cache, recipes, stocked procedural exercises and Open Library book
+      discoveries. Browsing is read-only... it changes nothing. Wikidata entities arrive through the
+      same Knowledge Broker as everything else, their claims held as structured associations (data,
+      not verified prose), CC0. Open Library results are catalog metadata only, never a book's
+      contents, and they sit on the bookshelf, not in the pantry.</p>
+      <h3 class="display">Look up a Wikidata entity</h3>
+      <div class="dlrow">
+        <input type="text" id="entitySearchInput" maxlength="120" placeholder="An entity topic, e.g. Geometry" aria-label="Topic to look up on Wikidata">
+        <button class="btn" type="button" id="entityFetchBtn">Fetch from Wikidata</button>
+      </div>
+      <h3 class="display">Discover books</h3>
+      <div class="dlrow">
+        <input type="text" id="bookSearchInput" maxlength="120" placeholder="A book topic or author, e.g. Astronomy" aria-label="Books to discover on Open Library">
+        <button class="btn" type="button" id="bookSearchBtn">Discover on Open Library</button>
+      </div>
+      <p class="small" id="libraryStatus" aria-live="polite"></p>
+      <h3 class="display">Browse the shelves</h3>
+      <div class="dlrow">
+        <label class="flabel" for="libraryProviderFilter">Provider</label>
+        <select id="libraryProviderFilter">
+          <option value="">All providers</option>
+          <option value="mediawiki">mediawiki (Wikipedia)</option>
+          <option value="wikidata">wikidata</option>
+          <option value="openlibrary">openlibrary</option>
+          <option value="procgen">procgen</option>
+          <option value="visitor">visitor</option>
+          <option value="local">local (recipes)</option>
+        </select>
+        <label class="flabel" for="libraryDomainFilter">Domain</label>
+        <select id="libraryDomainFilter">
+          <option value="">All domains</option>
+          <option value="mathematics">mathematics</option>
+          <option value="physics">physics</option>
+          <option value="biology">biology</option>
+          <option value="computing">computing</option>
+          <option value="engineering">engineering</option>
+          <option value="history">history</option>
+          <option value="literature">literature</option>
+          <option value="music">music</option>
+          <option value="art">art</option>
+          <option value="geography">geography</option>
+          <option value="philosophy">philosophy</option>
+          <option value="linguistics">linguistics</option>
+          <option value="general">general</option>
+        </select>
+      </div>
+      <div id="libraryList"></div>
+      <h3 class="display">Reading intentions</h3>
+      <div id="readingList"></div>
+      <h3 class="display">Topic offers <span class="badge scaffold">optional enrichment</span></h3>
+      <p class="dim small">The offers cycle may surface a topic for recall after an interval, a novel
+      cross-domain combination of held ingredients, a fresh topic in a domain never held, a held
+      exercise as a formal evaluation, or a recreational item for voluntary exploration. Every offer
+      is typed, journaled with its origin class, and is the system's offer... not the being's own
+      curiosity and never an obligation. Declining or ignoring one carries no penalty.</p>
+      <div class="dlrow">
+        <button class="btn ghost" type="button" id="offersBtn">Surface topic offers</button>
+      </div>
+      <div id="offersList"></div>
+    </section>
+
     <!-- Panel: Reflect (Stage D: the PCHIE reflective functions, live in the wasm engine) -->
     <section class="panel" aria-labelledby="h-reflect">
       <h2 class="display" id="h-reflect">Reflect <span class="badge real">real · wasm engine</span></h2>
@@ -1537,6 +1608,7 @@
 <script src="engine.js"></script>
 <script src="procgen.js"></script>
 <script src="knowledge.js"></script>
+<script src="library.js"></script>
 <script src="app.js"></script>
 <script src="artstudio.js"></script>
 </body>
