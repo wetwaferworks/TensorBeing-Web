@@ -31,6 +31,7 @@ const ALL = [
   ['dream', 'dream-smoke.mjs'],
   ['home', 'home-smoke.mjs'],
   ['logcopy', 'logcopy-smoke.mjs'],
+  ['kitchen', 'kitchen-smoke.mjs'],
 ];
 const wanted = process.argv.slice(2);
 const suite = wanted.length ? ALL.filter(([name]) => wanted.includes(name)) : ALL;
