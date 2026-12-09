@@ -1,4 +1,4 @@
-/* tpw_api.c - the exported surface of the TensorPets-Web engine module, plus
+/* tpw_api.c - the exported surface of the Tensor Beings — Web Edition engine module, plus
  * the synthetic-pack writers and the self-test the smoke harness runs.
  *
  * Layout of the API (all names exported; see build.sh):
@@ -17,6 +17,10 @@
  *                 above is the default pipeline), tpw_being_verify,
  *                 tpw_being_journal_write/verify
  *   reflect     : tpw_being_avatar_propose_default/decide/decide_default/state,
+ *                 tpw_being_avatar_garment_vocab_count/name and
+ *                 tpw_being_avatar_propose_garments (the wardrobe path:
+ *                 a chosen outfit from the engine garment vocabulary,
+ *                 proposed only, decided through the same event 26),
  *                 tpw_being_mirror (the rewire of 2026-12-08: the mirror
  *                 reflects the session's engine-held BODY, a fresh pure
  *                 snapshot, and lays the decided self-image record over it
@@ -458,6 +462,62 @@ int tpw_being_avatar_decide(void) {
     if (tpw_reflect_ready("tpw_being_avatar_decide") != 0) return -1;
     pchie_err err; pchie_err_clear(&err);
     if (!pchie_avatar_decide(g_avatar, &err)) { set_err(err.msg); return -1; }
+    tpw_mirror_invalidate();
+    return 0;
+}
+/* The engine-held garment vocabulary (reflect.c's starter table),
+ * exposed so the wardrobe can offer exactly the clothing the engine
+ * can hold: count, and name by index (plain refusal out of range). */
+int tpw_being_avatar_garment_vocab_count(void) {
+    return (int)pchie_avatar_garment_vocab_count();
+}
+int tpw_being_avatar_garment_vocab_name(int i, char *out, size_t cap) {
+    if (!out || cap == 0) { set_err("tpw_being_avatar_garment_vocab_name: no output buffer"); return -1; }
+    const char *s = (i >= 0) ? pchie_avatar_garment_vocab_name((size_t)i) : NULL;
+    if (!s) { set_err("tpw_being_avatar_garment_vocab_name: index out of range"); return -1; }
+    snprintf(out, cap, "%s", s);
+    return 0;
+}
+/* Propose a self-image record wearing the caller's chosen garments:
+ * the default record's form and parts, with its garment list replaced
+ * by the comma-separated names in `names`. Every name must be in the
+ * engine's garment vocabulary above; an unknown name, an empty list,
+ * a duplicate, or more names than a record can hold refuses plainly
+ * and proposes nothing. PROPOSED only (event 25), exactly like the
+ * default proposal: nothing is worn until Decide seals it. */
+int tpw_being_avatar_propose_garments(const char *names) {
+    if (tpw_reflect_ready("tpw_being_avatar_propose_garments") != 0) return -1;
+    if (!names || !names[0]) { set_err("tpw_being_avatar_propose_garments: no garments named"); return -1; }
+    pchie_avatar_record rec;
+    pchie_avatar_record_default(&rec);
+    rec.n_garments = 0;
+    char buf[1024];
+    snprintf(buf, sizeof buf, "%s", names);
+    for (char *tok = strtok(buf, ","); tok; tok = strtok(NULL, ",")) {
+        while (*tok == ' ') tok++;
+        char *end = tok + strlen(tok);
+        while (end > tok && end[-1] == ' ') *--end = '\0';
+        if (!tok[0]) { set_err("tpw_being_avatar_propose_garments: an empty garment name"); return -1; }
+        if (pchie_avatar_garment_vocab_index(tok) < 0) {
+            char b[160];
+            snprintf(b, sizeof b, "tpw_being_avatar_propose_garments: '%s' is not in the engine garment vocabulary", tok);
+            set_err(b); return -1;
+        }
+        for (size_t i = 0; i < rec.n_garments; ++i)
+            if (strcmp(rec.garments[i].name, tok) == 0) {
+                set_err("tpw_being_avatar_propose_garments: a garment named twice"); return -1;
+            }
+        if (rec.n_garments >= PCHIE_AVATAR_MAX_GARMENTS) {
+            set_err("tpw_being_avatar_propose_garments: too many garments for one record"); return -1;
+        }
+        pchie_avatar_garment *g = &rec.garments[rec.n_garments++];
+        snprintf(g->name, sizeof g->name, "%s", tok);
+        snprintf(g->description, sizeof g->description, "%s",
+                 "chosen from the engine garment vocabulary at the wardrobe");
+    }
+    if (rec.n_garments == 0) { set_err("tpw_being_avatar_propose_garments: no garments named"); return -1; }
+    pchie_err err; pchie_err_clear(&err);
+    if (!pchie_avatar_propose(g_avatar, &rec, &err)) { set_err(err.msg); return -1; }
     tpw_mirror_invalidate();
     return 0;
 }
@@ -2012,6 +2072,43 @@ int tpw_selftest(void) {
             check(ok, "the decided appearance: form, the mirror's own digest, outfit split from the record");
         }
         check(tpw_being_verify() == 1, "journal verifies after the body battery");
+    }
+    tpw_being_close();
+
+    /* ---- being session 6b: the wardrobe battery (Crew A, 2026-12-08) ----
+     * The garment vocabulary is the engine's own table; a custom
+     * proposal wears only words from it; the decision seals it and
+     * the body record then reads exactly those garments. */
+    check(tpw_being_open("selftest-self6b", "A small test being.") == 0, "wardrobe being session open + load_self");
+    {
+        char v0[64], v9[64];
+        check(tpw_being_avatar_garment_vocab_count() == 10 &&
+              tpw_being_avatar_garment_vocab_name(0, v0, sizeof v0) == 0 && strcmp(v0, "shirt") == 0 &&
+              tpw_being_avatar_garment_vocab_name(9, v9, sizeof v9) == 0 && strcmp(v9, "cloak") == 0 &&
+              tpw_being_avatar_garment_vocab_name(10, v9, sizeof v9) != 0,
+              "wardrobe: the garment vocabulary is the engine's own ten words, refused out of range");
+        check(tpw_being_avatar_propose_garments("tunic, trousers, boots, hat") == 0 &&
+              tpw_being_avatar_state() == PCHIE_ENTRY_PROPOSED,
+              "wardrobe: a chosen outfit is proposed from the vocabulary (event 25)");
+        check(tpw_being_body_snapshot() == 0 &&
+              tpw_being_body_appearance_state() == PCHIE_BODY_APPEARANCE_UNDECIDED,
+              "wardrobe: a proposal alone dresses nobody; the body stays UNDECIDED");
+        check(tpw_being_avatar_decide() == 0 && tpw_being_avatar_state() == PCHIE_ENTRY_DECIDED,
+              "wardrobe: the decision seals the chosen outfit (event 26)");
+        char g0[64], g1[64], g2[64], g3[64];
+        check(tpw_being_body_snapshot() == 0 &&
+              tpw_being_body_appearance_state() == PCHIE_BODY_APPEARANCE_DECIDED &&
+              tpw_being_body_outfit_count() == 4 &&
+              tpw_being_body_outfit_name(0, g0, sizeof g0) == 0 && strcmp(g0, "tunic") == 0 &&
+              tpw_being_body_outfit_name(1, g1, sizeof g1) == 0 && strcmp(g1, "trousers") == 0 &&
+              tpw_being_body_outfit_name(2, g2, sizeof g2) == 0 && strcmp(g2, "boots") == 0 &&
+              tpw_being_body_outfit_name(3, g3, sizeof g3) == 0 && strcmp(g3, "hat") == 0,
+              "wardrobe: the body record wears exactly the decided garments (tunic, trousers, boots, hat)");
+        check(tpw_being_avatar_propose_garments("sweater") != 0 &&
+              tpw_being_avatar_propose_garments("") != 0 &&
+              tpw_being_avatar_propose_garments("shirt, shirt") != 0,
+              "wardrobe: a word outside the vocabulary, an empty list, and a duplicate all refuse");
+        check(tpw_being_verify() == 1, "journal verifies after the wardrobe battery");
     }
     tpw_being_close();
 

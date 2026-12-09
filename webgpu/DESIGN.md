@@ -1,4 +1,4 @@
-# Tensorpets-Web — WebGPU Compute Layer: Design
+# Tensor Beings — Web Edition — WebGPU Compute Layer: Design
 
 Workstream 2 of 4. This document is the design for the GPU compute layer
 of the browser Tensor Beings: buffer layout, upload path, decode-step flow,

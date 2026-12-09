@@ -1,4 +1,4 @@
-# .nq2 Shard Format and Loader Contract — Tensorpets-Web
+# .nq2 Shard Format and Loader Contract — Tensor Beings — Web Edition
 
 Version: manifest format **1** · Status: workstream 3 deliverable, 2026-12-08
 Scope: how an NTSE `.nq2` pack is cut into shards, how the shards are described

@@ -1,13 +1,15 @@
-# Tensorpets-Web
+# Tensor Beings — Web Edition
 
 A small public website where anyone can visit and have a Tensor being: a being whose two
 hemispheres are real neural-network weight packs, seated in the PCHIE metacognate harness,
 with everything the being does written into a SHA-256 hash-chain journal the visitor can
 recompute and verify in the page.
 
-Tensorpets-Web is the browser edition of Tensor Beings. The native edition (the C
-tools `pchie_pet` / `pchie_playground` over Bolt PCHIE, plus the single-file HTML prototype)
-lives in the Tensorpets repository. This repo ports that stack to the web: the NTSE engine
+This repository (GitHub name `Tensorpets-Web`, kept from before the
+Tensor Beings rename; see web/TERMINOLOGY-AUDIT-2026-12-08.md) is the browser edition of
+Tensor Beings. The native edition (the C tools `pchie_pet` / `pchie_playground` over Bolt
+PCHIE, plus the single-file HTML prototype) lives in the Tensorpets repository (its own
+pre-rename name). This repo ports that stack to the web: the NTSE engine
 compiled to WebAssembly, a WebGPU compute layer, sharded weight packs the browser streams
 from local storage, and this site.
 
@@ -45,7 +47,7 @@ people who directed, built and advised this work are named in the Credits sectio
 ## Build and run, as it exists so far
 
 There is no build step yet for the site itself: it is dependency-free vanilla HTML, CSS
-and JavaScript, in the spirit of the Tensor Pets prototype.
+and JavaScript, in the spirit of the pre-rename Tensor Pets prototype.
 
 ```sh
 # from this repo's root
@@ -59,7 +61,7 @@ server is the reliable route for the storage and WebGPU probes.)
 What runs today, honestly:
 
 - The being view, the 34-emotion panel, the pillars, and scripted, clearly-labelled chat,
-  carried over from the Tensor Pets prototype's design.
+  carried over from the pre-rename Tensor Pets prototype's design.
 - A real SHA-256 hash-chain journal in the page, with a Verify button that recomputes it.
 - A working front-end demo of the converter flow (file pick, format choice, hemisphere
   seating, breeding, download) running the genuine `.nq2` writer and generation-hash code
@@ -85,7 +87,7 @@ the site are labelled scaffolds, never fake results.
 README.md                  this file
 web/                       workstream 4: the site
   index.html               the page
-  style.css                the Tensor Pets look (dark violet, cream text)
+  style.css                the Tensor Beings look (dark violet, cream text)
   app.js                   being, journal, probes, converter demo UI
   converter.js             the genuine .nq2 converter core, shared by the page and the verifier
   verify-converter.mjs     headless verification of the converter core (node verify-converter.mjs)

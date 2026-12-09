@@ -1,5 +1,5 @@
-/* Tensorpets-Web: the Tensor Pets look, carried over from the prototype
-   (web/tensor-pets.html in the Tensorpets repo). Dark violet, cream text,
+/* Tensor Beings — Web Edition: the look carried over from the pre-rename
+   prototype (web/tensor-pets.html in the Tensorpets repo, a historical path). Dark violet, cream text,
    violet accent, warm orange. No external fonts or requests: system stacks. */
 :root{
   color-scheme: dark;
@@ -255,6 +255,8 @@ footer{text-align:center;color:var(--dim);font-size:12px;margin-top:22px;line-he
 .roomlog .rempty{color:var(--dim)}
 
 /* Closet outfit rail (demo) */
+.garmentpicks{display:flex;flex-wrap:wrap;gap:6px 14px;margin:8px 0}
+.garmentpick{font-size:13px;color:var(--text);cursor:pointer}
 .outfitrail{display:flex;flex-direction:column;gap:8px;margin-top:8px}
 .outfit{display:flex;align-items:center;gap:10px;text-align:left;width:100%;
   background:var(--surface-alt);color:var(--text);border:1px solid var(--border);

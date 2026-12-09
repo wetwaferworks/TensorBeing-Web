@@ -1,4 +1,4 @@
-/* Shared headless harness for the Tensorpets-Web smoke batteries.
+/* Shared headless harness for the Tensor Beings — Web Edition smoke batteries.
  *
  * This recreates, as permanent in-repo tests, the vm + DOM-stub
  * pattern the Dec 8 2026 crews used for their (since lost) /tmp

@@ -1,4 +1,4 @@
-/* tpw stdio.h - LithoRoot-style in-house stdio for the TensorPets-Web wasm port.
+/* tpw stdio.h - LithoRoot-style in-house stdio for the Tensor Beings — Web Edition wasm port.
  * FILE streams run over the in-memory file store (tpw_memfs): a "file" is a named
  * byte buffer registered or created inside the module. stdout/stderr are log
  * sinks drained by the host (tpw_host_log). No Emscripten, no vendor libc. */

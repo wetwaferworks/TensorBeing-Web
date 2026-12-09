@@ -1,6 +1,6 @@
 # The In-Browser Pack Converter: Design
 
-Workstream 4 of Tensorpets-Web. This document designs the converter that lives in the
+Workstream 4 of Tensor Beings — Web Edition. This document designs the converter that lives in the
 visitor's browser: pick a model locally, convert it to an NTSE `.nq2` pack, seat it as the
 being's left and/or right hemisphere, breed the two hemispheres into a recombinant child
 pack, and download the weights back. Everything is client-side. Nothing is uploaded

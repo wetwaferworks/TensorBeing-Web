@@ -1,5 +1,5 @@
 /* sha256.h - SHA-256 (FIPS 180-4), streaming, no dependencies.
- * Written for the Tensorpets-Web shard tools so split_nq2 needs nothing
+ * Written for the Tensor Beings — Web Edition shard tools so split_nq2 needs nothing
  * beyond libc. Pure C. */
 #ifndef TPW_SHA256_H
 #define TPW_SHA256_H
