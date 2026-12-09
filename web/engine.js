@@ -55,6 +55,9 @@ var GEN_EXPORTS = ['tpw_being_gen_init', 'tpw_being_gen_begin', 'tpw_being_gen_n
   'tpw_being_gen_output_text', 'tpw_being_gen_state'];
 var GEN_DEFAULTS = { maxTokens: 128, temperatureMilli: 700, topK: 40, topPMilli: 900 };
 var GEN_OUTPUT_CAP = 16384;
+/* Prompt-feed slice for the chunked begin: at most this many forward
+ * pushes run between event-loop yields (see genBeginChunked). */
+var GEN_BEGIN_CHUNK = 4;
 
 var JOURNAL_PATH = 'tensorpets-web-journal.jsonl';
 var SELF_DIR = 'tensorpets-web-self';
@@ -666,6 +669,57 @@ function createEngineBridge(opts) {
         return { ok: true, state: this.genState(), seed: seed };
       } finally { ex.tpw_free(pp); }
     },
+    /* The chunked begin (engine exports tpw_being_gen_begin_start /
+     * tpw_being_gen_begin_push): the prompt feed is the prefill, one
+     * forward pass per prompt token, and the one-shot genBegin runs it
+     * as a single synchronous call. genBeginChunked feeds it in slices
+     * of GEN_BEGIN_CHUNK pushes, yielding to the event loop between
+     * slices, so the page stays live however long the prompt is.
+     * onProgress(remaining) is called after each slice with the number
+     * of prompt tokens still to feed. Same result shape as genBegin. */
+    genChunkedAvailable: function () {
+      return !!ex && typeof ex.tpw_being_gen_begin_start === 'function' && typeof ex.tpw_being_gen_begin_push === 'function';
+    },
+    genBeginStart: function (prompt, opts) {
+      var bad = needSession('tpw_being_gen_begin_start'); if (bad) return bad;
+      if (!this.genChunkedAvailable()) return { ok: false, missing: true, error: 'chunked generation exports missing from engine.wasm' };
+      opts = opts || {};
+      var seed = (typeof opts.seed === 'number' && opts.seed >= 0) ? Math.floor(opts.seed) : 0;
+      var lo = seed >>> 0;
+      var hi = Math.floor(seed / 4294967296) >>> 0;
+      var bytes = enc.encode(String(prompt || ''));
+      var pp = writeBytes(bytes);
+      try {
+        var rc = ex.tpw_being_gen_begin_start(pp, bytes.length, lo, hi,
+          opts.maxTokens != null ? opts.maxTokens | 0 : GEN_DEFAULTS.maxTokens,
+          opts.temperatureMilli != null ? opts.temperatureMilli | 0 : GEN_DEFAULTS.temperatureMilli,
+          opts.topK != null ? opts.topK | 0 : GEN_DEFAULTS.topK,
+          opts.topPMilli != null ? opts.topPMilli | 0 : GEN_DEFAULTS.topPMilli);
+        if (rc !== 0) return fail('tpw_being_gen_begin_start');
+        return { ok: true, state: this.genState(), seed: seed };
+      } finally { ex.tpw_free(pp); }
+    },
+    /* Feed one slice: {ok, remaining} ... remaining 0 means the begin
+     * is complete and genNext may run. */
+    genBeginPush: function (budget) {
+      var bad = needSession('tpw_being_gen_begin_push'); if (bad) return bad;
+      if (!this.genChunkedAvailable()) return { ok: false, missing: true, error: 'chunked generation exports missing from engine.wasm' };
+      var rem = ex.tpw_being_gen_begin_push(budget | 0);
+      if (rem < 0) return fail('tpw_being_gen_begin_push');
+      return { ok: true, remaining: rem, state: this.genState() };
+    },
+    genBeginChunked: async function (prompt, opts, onProgress) {
+      var begun = this.genBeginStart(prompt, opts);
+      if (!begun.ok) return begun;
+      for (;;) {
+        var step = this.genBeginPush(GEN_BEGIN_CHUNK);
+        if (!step.ok) return step;
+        if (typeof onProgress === 'function') onProgress(step.remaining);
+        if (step.remaining <= 0) break;
+        if (typeof setTimeout === 'function') await new Promise(function (r) { setTimeout(r, 0); });
+      }
+      return { ok: true, state: this.genState(), seed: begun.seed };
+    },
     /* One step: {ok, done, token} ... token -1 means finished. */
     genNext: function () {
       var bad = needSession('tpw_being_gen_next'); if (bad) return bad;
@@ -690,7 +744,7 @@ function createEngineBridge(opts) {
      * caller (the page) can keep its UI live. onDelta(textSoFar) is
      * called after each token with the full decoded text so far. */
     genGenerate: async function (prompt, opts, onDelta) {
-      var begun = this.genBegin(prompt, opts);
+      var begun = this.genChunkedAvailable() ? await this.genBeginChunked(prompt, opts) : this.genBegin(prompt, opts);
       if (!begun.ok) return begun;
       var tokens = 0;
       var text = '';
