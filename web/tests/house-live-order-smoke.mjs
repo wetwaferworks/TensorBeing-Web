@@ -466,21 +466,29 @@ function impliedLift(el, actor) {
   eng.camera.target = eng.actor('being');
   const b = eng.actor('being');
   const startPhase = b.walkPhase;
-  let arrived = false;
-  ctx.travelTo('catbowl', () => { arrived = true; });
+  /* Sample inside the engine's own fixed step (an updatable runs
+   * once per step, however many steps a slow frame catches up):
+   * a "single-step jump" is measured at the engine's granularity,
+   * which is what a viewer sees frame to frame. */
   const samples = [];
-  let maxStep = 0, maxSpeed = 0, prev = { x: b.x, y: b.y };
-  let guard = 0;
-  while (!arrived && guard < 3000) {
-    eng.step(1 / 60);
-    safeBody();
+  let maxStep = 0, maxSpeed = 0, prev = { x: b.x, y: b.y }, collecting = true;
+  eng.addUpdatable(function () {
+    if (!collecting) return;
     samples.push({ x: b.x, y: b.y });
     maxStep = Math.max(maxStep, Math.hypot(b.x - prev.x, b.y - prev.y));
     maxSpeed = Math.max(maxSpeed, b.speed || 0);
     prev = { x: b.x, y: b.y };
+  });
+  let arrived = false;
+  ctx.travelTo('catbowl', () => { arrived = true; });
+  let guard = 0;
+  while (!arrived && guard < 3000) {
+    eng.step(1 / 60);
+    safeBody();
     guard++;
     await sleep(5); /* the leg chain runs on real timers; pace the loop near real time */
   }
+  collecting = false;
   check(arrived && ctx.beingPlace === 'catbowl', 'travel: the being arrived at the cat bowl');
   check(samples.length >= 20,
     'travel: the journey occupied real steps, not a snap (' + samples.length + ' engine steps)');
