@@ -53,18 +53,31 @@ check(lastX('deliberate') && lastX('deliberate').data.origin === 'visitor button
   && lastX('deliberate').data.originClass === 'SCHEDULER_SELECTED',
   'origins: a visitor-button-triggered Deliberate cycle records origin "visitor button" but its SELECTION classes SCHEDULER_SELECTED, not visitor and not engine');
 
-/* Pinned finding F-2: these event types fire with no origin and no
- * originClass at all. The set is pinned exactly; any NEW unclassed
- * type, or a fix that classes one of these, fails this check and
- * forces a report update. */
-const pinnedUnclassed = [];
-for (const t of ['ponder', 'dream', 'wake', 'session', 'reading', 'maze', 'body_pose', 'engine_rest', 'dream_pondered']) {
+/* Finding F-2 RESOLVED (Phase 5, Crew E): the event types that used
+ * to fire with no originClass are now classified by type through
+ * ORIGIN_CLASS_BY_TYPE (see ORIGIN-CLASSIFICATION.md for the row and
+ * rationale per type). The pinned set is now the EXPECTED class per
+ * type; any regression to a silent null, or a class change made
+ * without updating the doc, fails here and forces the change into
+ * the open, which is what the original pin was for. */
+const f2Expected = {
+  ponder: 'SCHEDULER_SELECTED', dream: 'SCHEDULER_SELECTED', wake: 'SCHEDULER_SELECTED',
+  session: 'SYSTEM_REQUIRED', reading: 'VISITOR_SUGGESTED', maze: 'SCRIPTED_DEMO',
+  body_pose: 'PRESENTATION', body_worn: 'ENGINE_SELECTED',
+  engine_rest: 'ENGINE_SELECTED', engine_sleep: 'ENGINE_SELECTED',
+  engine_dream: 'ENGINE_SELECTED', engine_wake: 'ENGINE_SELECTED',
+  engine_body: 'ENGINE_SELECTED', dream_pondered: 'SCHEDULER_SELECTED',
+};
+const f2Wrong = [];
+for (const [t, want] of Object.entries(f2Expected)) {
   ctx.xlog(t, { batteryProbe: true });
   const ev = lastX(t);
-  if (!('originClass' in ev.data)) pinnedUnclassed.push(t);
+  if (!ev || ev.data.originClass !== want) f2Wrong.push(t + '=' + (ev && ev.data.originClass));
 }
-check(pinnedUnclassed.length === 9,
-  'origins: PINNED FINDING F-2: ponder, dream, wake, session, reading, maze, body_pose, engine_rest and dream_pondered events carry no originClass (got unclassed: ' + pinnedUnclassed.join(', ') + ')');
+check(f2Wrong.length === 0,
+  'origins: F-2 RESOLVED: ponder, dream, wake, session, reading, maze, body_pose, body_worn, engine_rest/sleep/dream/wake/body and dream_pondered all carry their documented originClass with no origin string (wrong: ' + f2Wrong.join(', ') + ')');
+check(ctx.originClassFor('definitely-not-a-real-origin', 'ponder') === null,
+  'origins: F-2 resolution keeps the fail-closed rule: an unknown origin STRING classes null even for a known type (the type table applies only when no origin string is present)');
 
 /* ================= 2. migration and persistence ================= */
 {
@@ -93,8 +106,8 @@ check(pinnedUnclassed.length === 9,
     'migration: the 2-slot gallery pads to 14 with the hanging and its hang time preserved in slot 1');
   check(s.xlog[1].data.originClass === null && s.xlog[1].data.note === 'unknown origin',
     'migration: an event whose origin is unknown gains originClass null (recorded, not guessed) and keeps its fields');
-  check(!('originClass' in s.xlog[2].data),
-    'migration: PINNED FINDING F-2: an event with no origin gains no class in migration either');
+  check(s.xlog[2].data.originClass === 'SYSTEM_REQUIRED',
+    'migration: F-2 RESOLVED: a stored event with no origin gains its type-table class in migration (a session event classes SYSTEM_REQUIRED)');
 
   /* Oversize gallery in a crafted v1 save: the migration truncates. */
   const v1big = JSON.parse(JSON.stringify(v1));

@@ -106,9 +106,53 @@ var ORIGIN_CLASS_MAP = {
   'system': 'SYSTEM_REQUIRED'
 };
 var ORIGIN_CLASSES = ['ENGINE_SELECTED','VISITOR_SUGGESTED','ENVIRONMENT_TRIGGERED',
-  'SCHEDULER_SELECTED','SCRIPTED_DEMO','SYSTEM_REQUIRED'];
+  'SCHEDULER_SELECTED','SCRIPTED_DEMO','SYSTEM_REQUIRED','PRESENTATION'];
+/* Phase 5 (Crew E) resolution of VERIFICATION finding F-2: event
+ * types that fire with NO origin string still get a class, from this
+ * type table, so the journal carries no silent nulls for known types.
+ * The principles (full rationale per type in ORIGIN-CLASSIFICATION.md):
+ *   - a type that narrates or reports an engine-sealed act takes
+ *     ENGINE_SELECTED (engine_rest / engine_sleep / engine_dream /
+ *     engine_wake / engine_body report the engine's own seals, and
+ *     body_worn reports the engine's sealed self-image decision);
+ *   - a purely page-layer type takes its true page class (ponder,
+ *     dream, wake and dream_pondered are presented by the page's
+ *     scheduler-family machinery; session is the page bootstrap;
+ *     reading is the visitor-curated shelf; the maze runner is a
+ *     page demo);
+ *   - body_pose honestly has no origin at all: it is a pure
+ *     presentation beat (a pose transition, frames excluded), so it
+ *     takes PRESENTATION, the presentation classification defined in
+ *     ORIGIN-CLASSIFICATION.md, rather than a borrowed class.
+ * Call sites that know a truer origin pass it (the dream and wake
+ * events carry their sleep's origin; performRead carries its
+ * caller's), and an explicit origin or originClass always wins over
+ * this table. The table applies ONLY when no origin string is
+ * present: an unknown origin STRING still classes null, fail closed,
+ * exactly as Crew F pinned. */
+var ORIGIN_CLASS_BY_TYPE = {
+  ponder: 'SCHEDULER_SELECTED',
+  dream: 'SCHEDULER_SELECTED',
+  wake: 'SCHEDULER_SELECTED',
+  dream_pondered: 'SCHEDULER_SELECTED',
+  session: 'SYSTEM_REQUIRED',
+  reading: 'VISITOR_SUGGESTED',
+  maze: 'SCRIPTED_DEMO',
+  body_pose: 'PRESENTATION',
+  body_worn: 'ENGINE_SELECTED',
+  engine_rest: 'ENGINE_SELECTED',
+  engine_sleep: 'ENGINE_SELECTED',
+  engine_dream: 'ENGINE_SELECTED',
+  engine_wake: 'ENGINE_SELECTED',
+  engine_body: 'ENGINE_SELECTED'
+};
 function originClassFor(origin, eventType){
-  if (Object.prototype.hasOwnProperty.call(ORIGIN_CLASS_MAP, origin)) return ORIGIN_CLASS_MAP[origin];
+  if (typeof origin === 'string')
+    return Object.prototype.hasOwnProperty.call(ORIGIN_CLASS_MAP, origin) ? ORIGIN_CLASS_MAP[origin] : null;
+  if (typeof eventType === 'string') {
+    if (Object.prototype.hasOwnProperty.call(ORIGIN_CLASS_BY_TYPE, eventType)) return ORIGIN_CLASS_BY_TYPE[eventType];
+    if (eventType.indexOf('cat_') === 0) return 'SCRIPTED_DEMO';
+  }
   return null;
 }
 
@@ -209,8 +253,14 @@ var nextMsgId = 2;
  * save predates them. Visitor data is never dropped or rewritten. */
 function migrateStateV1toV2(s){
   if (Array.isArray(s.xlog)) s.xlog.forEach(function(ev){
-    if (ev && ev.data && typeof ev.data.origin === 'string' && !ev.data.originClass)
-      ev.data.originClass = originClassFor(ev.data.origin, ev.type);
+    if (ev && ev.data && !ev.data.originClass) {
+      /* Origin-string events derive from the string; origin-less
+       * events derive from the F-2 type table (Phase 5), so a stored
+       * session / dream / engine_* event gains its class too. An
+       * unknown origin string still derives null, recorded as null. */
+      var oc = originClassFor(ev.data.origin, ev.type);
+      if (oc !== null || typeof ev.data.origin === 'string') ev.data.originClass = oc;
+    }
   });
   if (Array.isArray(s.art)) s.art.forEach(function(a){
     if (a && typeof a.origin === 'string' && !a.originClass)
@@ -368,10 +418,15 @@ function xlog(type, data){
    * originClass in data wins (the knock's answer, a deliberate
    * selection); Miso's own cat_* events, which carry no being origin,
    * are SCRIPTED_DEMO because she is a scripted companion. */
-  if (typeof data.origin === 'string' && !data.originClass)
-    data.originClass = originClassFor(data.origin, type);
-  else if (!data.origin && !data.originClass && type.indexOf('cat_') === 0)
-    data.originClass = 'SCRIPTED_DEMO';
+  if (!data.originClass) {
+    var derived = originClassFor(data.origin, type);
+    /* A derived null is recorded only when an origin string was
+     * actually present and unknown (fail closed, per Crew F); a
+     * known type with no origin always derives its F-2 class, and a
+     * wholly unknown event keeps no class field rather than a
+     * guessed one. */
+    if (derived !== null || typeof data.origin === 'string') data.originClass = derived;
+  }
   var ev = { seq: state.xlog.length ? state.xlog[state.xlog.length - 1].seq + 1 : 1,
              ts: new Date().toISOString(), type: type, data: data };
   state.xlog.push(ev);
@@ -2119,11 +2174,85 @@ function nextGenSeed(){
   state.genCount += 1;
   return seed;
 }
+/* ================= Generation context assembly (Phase 5, Crew E) =================
+ * The assembly rule, stated once and used by every prompt the page
+ * builds (chat, the model activity selection, the dream ponder):
+ *
+ *   1. DECIDED content only. The being's personality voice, decided
+ *      preferences and decided memories come from records the page
+ *      holds as DECIDED or done: the pillar records (Personality,
+ *      Preferences, Mood, all badged DECIDED in the State panel), the
+ *      decided self-image (bodyDecided, sealed through the engine's
+ *      Propose / Decide), artworks the being actually made, and shelf
+ *      items actually read together. PROPOSED content is never
+ *      presented to the model as fact about itself: a staged wardrobe
+ *      proposal, an engine proposal still PROPOSED, and any other
+ *      undecided record are simply not consulted here.
+ *   2. A small explicit budget. At most GEN_CONTEXT_MAX_MEMORIES
+ *      memory lines and at most GEN_CONTEXT_MAX_CHARS characters of
+ *      context in total; memory lines are dropped from the end when
+ *      the budget would be exceeded, pillar lines never are. The
+ *      approximate token count is chars / 4, stated as approximate.
+ *   3. Journaled as references. Every assembly writes a gen_context
+ *      experiment-log event naming the pillar records used, the
+ *      memory references used, the count, and the budget, so a prompt
+ *      can be audited after the fact without storing the prompt's
+ *      whole text in the log more than once (gen_chat already logs
+ *      its full prompt). */
+var GEN_CONTEXT_MAX_CHARS = 1200;
+var GEN_CONTEXT_MAX_MEMORIES = 3;
+function decidedMemoryRefs(){
+  var mem = [];
+  if (typeof bodyDecided !== 'undefined' && bodyDecided) {
+    mem.push({ ref: 'self-image:decided', text: 'It has decided its self-image: a '
+      + (bodyDecided.shape || 'chosen') + ' form, ' + (bodyDecided.color || 'its own color') + '.' });
+  }
+  if (Array.isArray(state.art)) {
+    for (var i = state.art.length - 1; i >= 0 && mem.length < GEN_CONTEXT_MAX_MEMORIES; i--)
+      mem.push({ ref: 'artwork:' + state.art[i].id, text: 'It painted "' + state.art[i].title + '".' });
+  }
+  if (Array.isArray(state.shelf)) {
+    for (var j = state.shelf.length - 1; j >= 0 && mem.length < GEN_CONTEXT_MAX_MEMORIES; j--) {
+      if (state.shelf[j].read)
+        mem.push({ ref: 'reading:' + state.shelf[j].title, text: 'It read "' + state.shelf[j].title + '" together with its visitor.' });
+    }
+  }
+  return mem.slice(0, GEN_CONTEXT_MAX_MEMORIES);
+}
+function buildGenContext(purpose){
+  var pillarRefs = ['Personality', 'Preferences', 'Mood'];
+  var lines = [
+    'Personality: ' + ((state.pillars && state.pillars.Personality) || 'Warm, curious'),
+    'Preferences: ' + ((state.pillars && state.pillars.Preferences) || 'Still learning'),
+    'Mood: ' + ((state.pillars && state.pillars.Mood) || 'Calm')
+  ];
+  var mem = decidedMemoryRefs();
+  var kept = [];
+  mem.forEach(function(m){
+    var candidate = lines.concat(kept.map(function(k){ return 'Memory: ' + k.text; }),
+      ['Memory: ' + m.text]).join('\n');
+    if (candidate.length <= GEN_CONTEXT_MAX_CHARS) kept.push(m);
+  });
+  kept.forEach(function(m){ lines.push('Memory: ' + m.text); });
+  var text = lines.join('\n');
+  var ctx = { text: text, pillarRefs: pillarRefs,
+    memoryRefs: kept.map(function(m){ return m.ref; }),
+    memoryCount: kept.length, chars: text.length,
+    charBudget: GEN_CONTEXT_MAX_CHARS,
+    approxTokens: Math.ceil(text.length / 4),
+    withinBudget: text.length <= GEN_CONTEXT_MAX_CHARS };
+  xlog('gen_context', { purpose: purpose, pillars: ctx.pillarRefs,
+    memoryRefs: ctx.memoryRefs, memoryCount: ctx.memoryCount,
+    chars: ctx.chars, charBudget: ctx.charBudget,
+    approxTokens: ctx.approxTokens, withinBudget: ctx.withinBudget,
+    decidedOnly: true });
+  return ctx;
+}
 function buildGenPrompt(userText){
   function clean(t){ return String(t || '').replace(/<\|im_(start|end)\|>/g, '').slice(0, 600); }
+  var context = buildGenContext('chat');
   var sys = 'You are ' + state.beingName + ', a small friendly Tensor Being. '
-    + 'Personality: ' + ((state.pillars && state.pillars.Personality) || 'Warm, curious') + '. '
-    + 'Mood: ' + ((state.pillars && state.pillars.Mood) || 'Calm') + '. '
+    + context.text.replace(/\n/g, ' ') + ' '
     + 'Top feeling: ' + topEmotions(1)[0][0] + '. Reply briefly, in one or two sentences.';
   var out = '<|im_start|>system\n' + sys + '<|im_end|>\n';
   var recent = state.messages.slice(-4);
@@ -2162,6 +2291,78 @@ async function genLoadLocalFiles(packFile, tokFile){
   var packBytes = new Uint8Array(await packFile.arrayBuffer());
   var tokBytes = new Uint8Array(await tokFile.arrayBuffer());
   return genLoadLocalBytes(packBytes, tokBytes, { source: 'local files ' + packFile.name + ' + ' + tokFile.name });
+}
+/* ---- Hosted pack source (Phase 5, Crew E) ----
+ * The published Qwen2.5-1.5B U4 release (shards/HOSTING.md, Model 2)
+ * as a selectable pack source beside the local-supply path. The flow
+ * is the loader contract from HOSTING.md: fetch the manifest from
+ * the release base URL, open it with ShardPack over a UrlSource,
+ * stream the pack in shard order (every shard SHA-256 verified by
+ * the loader before its bytes are released; a corrupt shard refuses
+ * the whole load), reassemble the pack bytes, check the assembled
+ * length and SHA-256 against the manifest, then hand the bytes to
+ * the same genLoadLocalBytes path the local files use.
+ * The hosted release carries no tokenizer table, so the tokenizer
+ * bytes are still supplied locally, exactly as in the local flow;
+ * the function says so rather than pretending otherwise.
+ * genLoaderModule is the seam: in the browser it is filled by a lazy
+ * dynamic import of ../shards/loader.js (an ES module; this page is
+ * classic scripts); the smoke batteries inject the real module with
+ * a mocked fetch, so no battery touches the live network. */
+var GEN_PACK_SOURCES = [
+  { id: 'local', label: 'Local files (a pack file and a tokenizer table file, read on this machine, never uploaded)' },
+  { id: 'hosted-qwen2.5-1.5b-u4', label: 'Hosted release: Qwen2.5-1.5B-Instruct, U4 (GitHub release weights-qwen2.5-1.5b-u4-v1; shards SHA-verified as they download; the tokenizer table is still supplied locally)',
+    baseUrl: GEN_MODEL.baseUrl, manifest: GEN_MODEL.manifest,
+    generation: '5ffe91cf6e137a3d',
+    packSha256: 'c057dfd7c81ebd794a7ecd43fc267cb63819172b69d26ce99d4f80720bb95239' }
+];
+var genLoaderModule = null;
+async function loadGenLoaderModule(){
+  if (genLoaderModule) return genLoaderModule;
+  genLoaderModule = await import('../shards/loader.js');
+  return genLoaderModule;
+}
+async function genLoadHosted(tokBytes, opts){
+  opts = opts || {};
+  var source = GEN_PACK_SOURCES.filter(function(s){ return s.id === 'hosted-qwen2.5-1.5b-u4'; })[0];
+  if (!tokBytes || !tokBytes.length)
+    return { ok: false, error: 'the hosted release carries no tokenizer table; supply the tokenizer bytes locally (the hosted flow downloads and verifies the pack only)' };
+  var L;
+  try { L = await loadGenLoaderModule(); }
+  catch (e) { return { ok: false, error: 'the shard loader module could not be loaded: ' + (e && e.message ? e.message : e) }; }
+  var manifest;
+  try {
+    var res = await fetch(source.baseUrl + source.manifest);
+    if (!res || !res.ok) return { ok: false, error: 'manifest fetch failed: HTTP ' + (res ? res.status : 'no response') };
+    manifest = await res.json();
+  } catch (e) { return { ok: false, error: 'manifest fetch failed: ' + (e && e.message ? e.message : e) }; }
+  if (!manifest || !manifest.pack || manifest.pack.generation !== source.generation)
+    return { ok: false, error: 'the fetched manifest is not the hosted Qwen2.5-1.5B U4 release (generation mismatch)' };
+  var expectedSha = opts.expectedPackSha256 || source.packSha256;
+  if (manifest.pack.pack_sha256 !== expectedSha)
+    return { ok: false, error: 'the fetched manifest names a different pack than the recorded release (pack SHA-256 mismatch)' };
+  var pack;
+  try {
+    pack = await L.ShardPack.open({ manifest: manifest, source: new L.UrlSource(source.baseUrl) });
+    var parts = [], total = 0;
+    for await (var part of pack.streamPack()) { parts.push(part); total += part.length; }
+    if (total !== manifest.pack.pack_bytes)
+      return { ok: false, error: 'assembled pack is ' + total + ' bytes; the manifest says ' + manifest.pack.pack_bytes };
+    var bytes = new Uint8Array(total), at = 0;
+    parts.forEach(function(p){ bytes.set(p, at); at += p.length; });
+    var digest = await sha256BytesHex(bytes);
+    if (digest !== manifest.pack.pack_sha256)
+      return { ok: false, error: 'assembled pack SHA-256 does not match the manifest' };
+    xlog('gen_hosted_load', { ok: true, source: source.id, baseUrl: source.baseUrl,
+      manifest: source.manifest, generation: source.generation,
+      shards: manifest.shards.length, packBytes: total, packSha256: digest,
+      note: 'every shard was SHA-256 verified by the shard loader before its bytes were released; the assembled pack was verified against the manifest as a whole' });
+    return genLoadLocalBytes(bytes, tokBytes, { source: 'hosted release ' + source.id + ' (' + source.baseUrl + ')' });
+  } catch (e) {
+    xlog('gen_hosted_load', { ok: false, source: source.id, error: String(e && e.message ? e.message : e),
+      note: 'the hosted load refused; no pack was bound' });
+    return { ok: false, error: 'hosted pack load failed: ' + (e && e.message ? e.message : e) };
+  }
 }
 function genInitFromMemfs(packName, tokName){
   var E = genBridge();
@@ -2203,6 +2404,140 @@ async function runGeneration(prompt, seed, onDelta){
   if (typeof E.genGenerate === 'function') return E.genGenerate(prompt, opts, onDelta);
   return { ok: false, error: 'generation bridge has no usable generation surface' };
 }
+/* ================= Bounded model-selected activities (Phase 5, Crew E) =================
+ * Directive sections 4, 20 Phase 5 and 21: at a deliberate cycle,
+ * when a pack is loaded and generation is available, the seated
+ * model may be offered the residence's valid activities and choose
+ * one. The protocol, precisely:
+ *
+ *   OFFER. The offered set is the cycle's own ranked registry (the
+ *   live ACTIVITY_REGISTRY plus any cycle-only entries the cycle
+ *   itself added: door, catshoo, hangart), serialized canonically as
+ *   one "id|room" line per entry, in ranked order, fixed for the
+ *   cycle. The inactivity outcomes of section 4.2 (rest is a scored
+ *   activity; observe, sit, defer, noaction are registry entries)
+ *   are in the registry already, so inactivity is offered, never
+ *   bolted on.
+ *   ASK. One generation, one prompt, instructing the model to reply
+ *   with exactly one activity id and nothing else. At most ONE
+ *   attempt per deliberate cycle, and attempts are separated by
+ *   MODEL_SELECTION_COOLDOWN_MS (configurable), so a chatty model
+ *   cannot seize the house.
+ *   PARSE, STRICTLY. The model's whole trimmed output must be
+ *   exactly one offered id, character for character. Anything else
+ *   (prose, punctuation, an id plus words, an unknown id) is NO
+ *   selection: the scheduler's pick stands, journaled as such.
+ *   VALIDATE. A parsed id is re-validated against the LIVE registry
+ *   before anything executes: jdvisit requires JD still in the room,
+ *   door requires the knock still pending, catshoo the interruption
+ *   still unanswered, hangart an unhung piece still waiting, and any
+ *   other id must be in the freshly rebuilt ACTIVITY_REGISTRY. A
+ *   stale or invalid id is refused and journaled; the scheduler's
+ *   pick stands.
+ *   JOURNAL. A genuine selection is journaled with origin 'engine',
+ *   originClass ENGINE_SELECTED, provenance 'model', badge
+ *   MODEL_INFERENCE, and a genSealRef naming the GENERATE act
+ *   (harness event 34) by its seed and per-conversation counter.
+ *   ENGINE_SELECTED is claimed only on this path, only after a real
+ *   generation completed. The scheduler's own picks remain
+ *   SCHEDULER_SELECTED, never relabeled.
+ *   ABSENCE. When no pack is loaded (or generation is unavailable),
+ *   this path does not exist: no attempt, no event, no change to the
+ *   scheduler's behavior or badging. */
+var MODEL_SELECTION_COOLDOWN_MS = 90000;
+var lastModelSelectAt = 0;
+function serializeActivityOffer(entries){
+  return entries.map(function(e){ return e.id + '|' + (e.room || roomOfPlace(e.place)); }).join('\n');
+}
+function buildSelectionPrompt(entries){
+  var context = buildGenContext('activity-selection');
+  return '<|im_start|>system\nYou are ' + state.beingName + ', a small friendly Tensor Being living in a home. '
+    + context.text.replace(/\n/g, ' ') + '<|im_end|>\n'
+    + '<|im_start|>user\nChoose what to do next from this list of the activities currently valid in your home, one per line as id|room:\n'
+    + serializeActivityOffer(entries) + '\n'
+    + 'Reply with exactly one activity id from the list, and nothing else.<|im_end|>\n<|im_start|>assistant\n';
+}
+function parseModelSelection(text, entries){
+  if (typeof text !== 'string') return null;
+  var t = text.trim();
+  if (!t) return null;
+  for (var i = 0; i < entries.length; i++) if (t === entries[i].id) return entries[i].id;
+  return null;
+}
+function validateModelSelection(id, entries){
+  var offered = false;
+  entries.forEach(function(e){ if (e.id === id) offered = true; });
+  if (!offered) return { ok: false, reason: 'not in the offered set' };
+  if (id === 'jdvisit')
+    return (typeof VISITORS !== 'undefined' && VISITORS.jd && VISITORS.jd.state === 'inroom')
+      ? { ok: true } : { ok: false, reason: 'jdvisit is no longer valid: JD is not in the room' };
+  if (id === 'door')
+    return knockPending ? { ok: true } : { ok: false, reason: 'door is no longer valid: the knock is no longer pending' };
+  if (id === 'catshoo')
+    return catDistractPending ? { ok: true } : { ok: false, reason: 'catshoo is no longer valid: the interruption was already answered' };
+  if (id === 'hangart')
+    return unhungArt().length ? { ok: true } : { ok: false, reason: 'hangart is no longer valid: no unhung painting is waiting' };
+  buildActivityRegistry();
+  var live = false;
+  ACTIVITY_REGISTRY.forEach(function(e){ if (e.id === id) live = true; });
+  return live ? { ok: true } : { ok: false, reason: id + ' is not in the live registry' };
+}
+async function attemptModelSelection(ranked, cycleNo){
+  if (!genReady()) return { attempted: false, selected: null, reason: 'no generation pack bound' };
+  var now = Date.now();
+  if (now - lastModelSelectAt < MODEL_SELECTION_COOLDOWN_MS) {
+    xlog('model_selection', { cycle: cycleNo, attempted: false, selected: null,
+      reason: 'cooldown', cooldownMs: MODEL_SELECTION_COOLDOWN_MS,
+      note: 'the model path is rate-bounded; the scheduler pick stands' });
+    return { attempted: false, selected: null, reason: 'cooldown' };
+  }
+  lastModelSelectAt = now;
+  var seed = nextGenSeed();
+  var sealRef = { event: 34, kind: 'GENERATE', seed: seed, counter: state.genCount - 1 };
+  var prompt = buildSelectionPrompt(ranked);
+  var r;
+  try { r = await runGeneration(prompt, seed); }
+  catch (e) { r = { ok: false, error: String(e && e.message ? e.message : e) }; }
+  if (!r || !r.ok || !r.text || !String(r.text).trim()) {
+    xlog('model_selection', { cycle: cycleNo, attempted: true, selected: null,
+      reason: 'generation failed', error: r && r.error ? String(r.error) : 'generation produced no text',
+      seed: seed, genSealRef: sealRef,
+      note: 'no selection; the scheduler pick stands' });
+    return { attempted: true, selected: null, reason: 'generation failed' };
+  }
+  var raw = String(r.text);
+  var id = parseModelSelection(raw, ranked);
+  if (!id) {
+    xlog('model_selection', { cycle: cycleNo, attempted: true, selected: null,
+      reason: 'no exact registry id in the model output', rawOutput: raw.slice(0, 160),
+      seed: seed, genSealRef: sealRef,
+      note: 'strict parsing: anything but an exact offered id is no selection; the scheduler pick stands' });
+    journalAppend('deliberate', 'Model selection attempt in cycle #' + cycleNo
+      + ' (GENERATE seed ' + seed + '): the model output was not an exact registry id, so it counts as no selection and the scheduler pick stands.');
+    return { attempted: true, selected: null, reason: 'unparseable output' };
+  }
+  var verdict = validateModelSelection(id, ranked);
+  if (!verdict.ok) {
+    xlog('model_selection', { cycle: cycleNo, attempted: true, selected: null, refused: id,
+      reason: verdict.reason, seed: seed, genSealRef: sealRef,
+      note: 'the environment refused the selection; the scheduler pick stands' });
+    journalAppend('deliberate', 'Model selection attempt in cycle #' + cycleNo
+      + ' (GENERATE seed ' + seed + '): the model chose "' + id + '", but the environment refused it ('
+      + verdict.reason + '); the scheduler pick stands.');
+    return { attempted: true, selected: null, reason: verdict.reason, refused: id };
+  }
+  xlog('model_selection', { cycle: cycleNo, attempted: true, selected: id,
+    origin: 'engine', originClass: 'ENGINE_SELECTED',
+    provenance: 'model', badge: 'MODEL_INFERENCE',
+    seed: seed, genSealRef: sealRef, rawOutput: raw.slice(0, 160),
+    note: 'a genuine model selection: the model was offered the live registry, answered with an exact id, and the environment validated it before execution' });
+  journalAppend('deliberate', 'Model selection in cycle #' + cycleNo
+    + ': offered the live registry, the model selected "' + id + '" (origin class: ENGINE_SELECTED; '
+    + 'GENERATE seal reference: event 34, seed ' + seed + ', counter ' + sealRef.counter
+    + '). The environment validated the selection against the live registry and it stands as this cycle\u2019s activity.');
+  return { attempted: true, selected: id, seed: seed, genSealRef: sealRef };
+}
+
 /* The shared reply dispatch for the sky chat and JD in the room.
  * Model path first when ready; any absence or error falls back to
  * the scripted reply, badged scripted. Returns a promise that
@@ -3619,7 +3954,7 @@ function wanderTick(){
    * no subject. Presentation of the Ponder state only (see ponderBeat). */
   if (Math.random() < 0.30) {
     lastWanderMove = now;
-    ponderBeat({mode:'unconditioned', subject:null,
+    ponderBeat({mode:'unconditioned', subject:null, originClass:'SCHEDULER_SELECTED',
       seed: ((now ^ Math.imul(wanderIdx + 1, 40503)) >>> 0)});
     return;
   }
@@ -3963,9 +4298,17 @@ async function ponderBeat(p){
   /* A ponder may carry an input: on waking, JD's ruling makes the
    * dream the input, and the event cites the dream's id so the chain
    * (fragments, Dream, Ponder) keeps its provenance. */
-  xlog('ponder', {mode: p.mode, subject: p.subject || null, cat: !!p.cat,
+  var ponderData = {mode: p.mode, subject: p.subject || null, cat: !!p.cat,
     appearance: !!p.appearance, seed: p.seed,
-    dreamId: p.dreamId || null});
+    dreamId: p.dreamId || null};
+  /* F-2: a ponder beat presented for a known caller carries that
+   * caller's origin (the wake ponder carries its sleep's origin);
+   * the deliberate and wander callers pass SCHEDULER_SELECTED
+   * explicitly. With neither, the type table classes the beat as
+   * the scheduler-family presentation it is. */
+  if (typeof p.origin === 'string') ponderData.origin = p.origin;
+  if (typeof p.originClass === 'string') ponderData.originClass = p.originClass;
+  xlog('ponder', ponderData);
   lastPonder = {mode:p.mode, subject:p.subject || null, seed:p.seed, ts:new Date(),
     dreamId: p.dreamId || null};
   renderPonderCard();
@@ -4133,7 +4476,7 @@ async function executeActivity(sel, rng, planSeed){
     for (var i = 0; i < state.shelf.length; i++) if (!state.shelf[i].read) { idx = i; break; }
     if (idx >= 0) {
       var item = state.shelf[idx];
-      performRead(item);
+      performRead(item, 'being-deliberate');
       return 'read "' + item.title + '" together at the computer desk (page journal: reading event; no summary claimed)';
     }
     if (mazeState === 'waiting' || mazeState === 'finished') {
@@ -4182,9 +4525,22 @@ async function deliberate(origin){
     ranked.sort(function(a, b){ return b.total - a.total; });
   }
   var sel = ranked[0];
+  /* Bounded model selection (Phase 5): with a pack bound, the model
+   * may choose from the offered registry; a genuine, validated model
+   * selection becomes this cycle's activity. Without a pack this
+   * call returns immediately and the cycle is exactly the
+   * scheduler's, as before. The scheduler's own pick is recorded
+   * either way (schedulerSelected), never relabeled. */
+  var modelSel = await attemptModelSelection(ranked, delibCycleNo);
+  var schedulerSelected = sel.id;
+  if (modelSel && modelSel.selected) {
+    for (var mi = 0; mi < ranked.length; mi++) if (ranked[mi].id === modelSel.selected) sel = ranked[mi];
+  }
   var plan = { n:delibCycleNo, ts:new Date(), origin:origin, originClass:'SCHEDULER_SELECTED', seed:seed,
     registry:ACTIVITY_REGISTRY.map(function(e){ return e.id; }),
-    scores:ranked, selected:sel.id, ponder:null, outcome:null };
+    scores:ranked, selected:sel.id, ponder:null, outcome:null,
+    schedulerSelected:schedulerSelected,
+    modelSelection:(modelSel && modelSel.attempted) ? modelSel : null };
   lastPlan = plan;
   renderPlan();
   roomLog('deliberated (' + origin + ' · seed ' + seed + '): chose "' + sel.label
@@ -4229,6 +4585,7 @@ async function deliberate(origin){
           reason: artReason || (margin < 10 ? 'the top scores were close (margin ' + margin.toFixed(1) + ')'
                               : 'the seeded draw called for a pause first') };
     if (plan.ponder.appearance) mirrorPonderPending = null;
+    plan.ponder.originClass = 'SCHEDULER_SELECTED'; /* the cycle's beat, the scheduler's class (F-2) */
     renderPlan();
     await ponderBeat(plan.ponder);
   }
@@ -4270,7 +4627,11 @@ async function deliberate(origin){
   renderPlan();
   roomLog('deliberate outcome: ' + plan.outcome);
   journalAppend('deliberate',
-    'Deliberate cycle #' + plan.n + ' (origin: ' + origin + '; origin class: SCHEDULER_SELECTED; scheduler prototype, not model inference; seed ' + seed + '). '
+    'Deliberate cycle #' + plan.n + ' (origin: ' + origin + '; origin class: SCHEDULER_SELECTED; '
+    + (plan.modelSelection && plan.modelSelection.selected
+        ? 'the scheduler scored the registry, and the model then selected from it (ENGINE_SELECTED; see the model_selection event)'
+        : 'scheduler prototype, not model inference')
+    + '; seed ' + seed + '). '
     + 'Registry surveyed: ' + plan.registry.join(', ') + '. '
     + 'Selected "' + sel.label + '" at ' + sel.total.toFixed(1)
     + ' (mood pull ' + fmtSigned(sel.pull) + ': ' + sel.why
@@ -4294,6 +4655,9 @@ async function deliberate(origin){
       cycle: plan.n, outcome: plan.outcome });
   }
   xlog('deliberate', { cycle: plan.n, origin: origin, originClass: 'SCHEDULER_SELECTED', seed: seed, selected: sel.id,
+    schedulerSelected: schedulerSelected,
+    modelSelected: (modelSel && modelSel.selected) ? modelSel.selected : null,
+    modelSelectionSeed: (modelSel && modelSel.selected) ? modelSel.seed : null,
     selectedScore: Math.round(sel.total * 10) / 10,
     catSelected: sel.id.indexOf('cat') === 0,
     ponderSubject: plan.ponder ? plan.ponder.subject : null,
@@ -4526,6 +4890,7 @@ function runDream(session, cfg){
   session.dream = rec;
   lastDream = rec;
   xlog('dream', { dreamId: rec.id, sleepId: rec.sleepId, classification: 'dream', mode: rec.mode,
+    origin: session.origin,
     rng: rec.rng, seed: rec.seed, alpha: rec.alpha, windowEvents: rec.windowEvents,
     snapshotTipSeq: rec.snapshotTipSeq, eligible: rec.eligible,
     fragmentSeqs: rec.fragmentSeqs, fragments: rec.fragments, termination: rec.termination });
@@ -4549,6 +4914,22 @@ function runDream(session, cfg){
 function dreamPonderSubject(rec){
   var gist = rec.fragments.length ? rec.fragments[0].gist : 'an empty window';
   return 'the dream of ' + gist + ' (' + rec.id + ')';
+}
+/* The full-form waking ponder prompt (Phase 5): the GENERATE act's
+ * input is the dream's own output, the recombined fragment chain,
+ * carried verbatim, plus the decided context under the usual budget
+ * (buildGenContext, purpose 'dream-ponder'). The dream is presented
+ * as a dream, never as something that happened. */
+function buildDreamPonderPrompt(rec){
+  var context = buildGenContext('dream-ponder');
+  var chain = rec.fragments.length
+    ? rec.fragments.map(function(f){ return f.gist; }).join(' \u2192 ')
+    : '(the dream window was empty)';
+  function clean(t){ return String(t || '').replace(/<\|im_(start|end)\|>/g, '').slice(0, 900); }
+  return '<|im_start|>system\nYou are ' + state.beingName + ', a small friendly Tensor Being. '
+    + context.text.replace(/\n/g, ' ') + '<|im_end|>\n'
+    + '<|im_start|>user\nYou have just woken from a dream (' + rec.id + '). In the dream, these moments from your home recombined, in this order: '
+    + clean(chain) + '. Ponder the dream briefly, in one or two sentences, as a dream: something imagined in sleep, not something that happened.<|im_end|>\n<|im_start|>assistant\n';
 }
 
 /* ---- The sleep itself, and the waking. One interval, bounded; at
@@ -4638,7 +5019,7 @@ async function startSleep(origin, seedBasis){
     + (dream ? 'A dream occurred: ' + dream.id + '. ' : 'No dream occurred this sleep. ')
     + 'Ordinary activity selection resumes'
     + (dream ? ', after the waking ponder its dream calls for (JD\u2019s ruling)' : '') + '.');
-  xlog('wake', {sleepId: session.id, termination: session.termination,
+  xlog('wake', {sleepId: session.id, termination: session.termination, origin: session.origin,
     wokeBy: session.wakeRequested || 'interval', dreamId: dream ? dream.id : null});
   roomLog('the being woke up (' + session.termination + ')' + (dream ? '; it dreamed (' + dream.id + ')' : ''));
   /* The engine's wake seals alongside (events 30, and 31 when the
@@ -4663,14 +5044,55 @@ async function startSleep(origin, seedBasis){
       + session.id + ' is a directed ponder whose input is its dream, ' + dream.id + ' (subject: "'
       + dreamPonderSubject(dream) + '"). The material enters classified as a Dream; this beat is classified '
       + 'as a Ponder; neither is an Experience, and the dream itself chose no action.');
-    await ponderBeat({mode: 'directed', subject: dreamPonderSubject(dream), seed: pSeed, dreamId: dream.id});
+    await ponderBeat({mode: 'directed', subject: dreamPonderSubject(dream), seed: pSeed, dreamId: dream.id,
+      origin: session.origin});
     dream.ponderedOnWaking = true;
     dream.wakePonderSeed = pSeed;
     /* The dream record's back-reference. The ledgers are append-only,
      * so the reference is its own appended event naming the dream,
      * alongside the flag on the panel's record object. */
-    xlog('dream_pondered', {dreamId: dream.id, sleepId: session.id, ponderSeed: pSeed,
+    xlog('dream_pondered', {dreamId: dream.id, sleepId: session.id, ponderSeed: pSeed, origin: session.origin,
       note: 'pondered on waking, per JD\u2019s ruling; the back-reference is an appended event because the ledger is append-only'});
+    /* Phase 5 (Crew E), the dream-to-wake sequence in full form:
+     * when generation is available, the owed ponder actually runs:
+     * a GENERATE act whose input is the dream's output, badged
+     * MODEL_INFERENCE, its result journaled as the ponder's outcome
+     * with the dream id cited. When no pack is loaded, the
+     * citation-only behavior above stands, and the dream_pondered
+     * event says so plainly. A ponder is never faked without the
+     * model. */
+    if (genReady()) {
+      var dpSeed = nextGenSeed();
+      var dpSealRef = { event: 34, kind: 'GENERATE', seed: dpSeed, counter: state.genCount - 1 };
+      var dpPrompt = buildDreamPonderPrompt(dream);
+      var dpResult = null, dpError = null;
+      try {
+        var dr = await runGeneration(dpPrompt, dpSeed);
+        if (dr && dr.ok && dr.text && String(dr.text).trim()) dpResult = String(dr.text).trim();
+        else dpError = dr && dr.error ? String(dr.error) : 'generation produced no text';
+      } catch (e) { dpError = String(e && e.message ? e.message : e); }
+      if (dpResult) {
+        dream.modelPonder = { seed: dpSeed, text: dpResult, badge: 'MODEL_INFERENCE' };
+        xlog('dream_ponder_model', { dreamId: dream.id, sleepId: session.id,
+          provenance: 'model', badge: 'MODEL_INFERENCE', seed: dpSeed, genSealRef: dpSealRef,
+          text: dpResult,
+          note: 'the owed waking ponder ran through the model: a GENERATE act whose input was the dream\u2019s output; this text is the ponder\u2019s outcome, classified Ponder, never an Experience' });
+        journalAppend('ponder',
+          'Model ponder of ' + dream.id + ' (badge: MODEL_INFERENCE; GENERATE seal reference: event 34, seed '
+          + dpSeed + ', counter ' + dpSealRef.counter + '): the owed waking ponder ran with the dream as its input, '
+          + 'and the model answered: "' + dpResult.slice(0, 240) + '" The material stays classified as a Ponder over a Dream; neither is an Experience.');
+      } else {
+        xlog('dream_ponder_model', { dreamId: dream.id, sleepId: session.id, ok: false,
+          error: dpError, seed: dpSeed, genSealRef: dpSealRef,
+          note: 'the model ponder was attempted and failed; the citation-only ponder above stands, honestly labeled' });
+        journalAppend('ponder',
+          'The owed waking ponder over ' + dream.id + ' was attempted through the model and failed ('
+          + dpError + '); the citation-only ponder stands, honestly labeled. No ponder text was faked.');
+      }
+    } else {
+      xlog('dream_ponder_model', { dreamId: dream.id, sleepId: session.id, ok: false, ran: false,
+        note: 'no generation pack bound: the owed ponder remains citation-only, as labeled; no model ponder is claimed' });
+    }
     renderDreamRecord();
     wakingPonder = false;
   }
@@ -4738,6 +5160,7 @@ function renderDreamRecord(){
     + (r.fragments.length ? r.fragments.map(function(f){ return '[' + f.seq + '] ' + f.gist; }).join(' \u2192 ') : '(none in the window)')
     + ' \u00b7 termination: ' + r.termination
     + ' \u00b7 pondered on waking: ' + (r.ponderedOnWaking ? 'yes (the waking ponder took this dream as its input, per JD\u2019s ruling)' : 'not yet')
+    + (r.modelPonder ? ' \u00b7 model ponder (MODEL_INFERENCE, GENERATE seed ' + r.modelPonder.seed + '): "' + r.modelPonder.text + '"' : '')
     + (r.engineDreamId ? ' \u00b7 engine seal: ' + r.engineDreamId + ' sealed a DREAM record (event 29) into the engine journal, drawn from the engine\u2019s own ledger under the same seed; see the Engine Room journal' : '')
     + '. SCAFFOLD: the recombination is real and seeded; associative generation awaits the model.';
 }
@@ -6080,7 +6503,7 @@ function addToShelf(item){
   journalAppend('reading', (item.kind === 'book' ? 'Shelved a book for the being: "' : 'Received an article for the being: "')
     + item.title + '"' + (item.authors ? ' by ' + item.authors : '')
     + '. Shelved and journaled at the computer desk; comprehension waits on live generation.');
-  xlog('reading', {action: 'shelved', title: item.title, kind: item.kind});
+  xlog('reading', {action: 'shelved', title: item.title, kind: item.kind, origin: 'visitor'});
   roomLog('shelved "' + item.title + '" at the computer desk (page journal: reading event)');
   return true;
 }
@@ -6124,7 +6547,7 @@ function renderShelf(){
 }
 /* The effects of reading a shelf item together, once the being is at the
  * desk. Shared by the shelf's own button and by Deliberate execution. */
-function performRead(item){
+function performRead(item, origin){
   item.read = true;
   bodySetPose('read', { transient: 4200 }); /* book in both hands at the desk */
   renderShelf(); scheduleSave();
@@ -6132,7 +6555,10 @@ function performRead(item){
   journalAppend('reading', 'Read together at the computer desk: "' + item.title + '"'
     + (item.authors ? ' by ' + item.authors : '')
     + '. Shelved and journaled only: the being cannot summarise it until live generation lands.');
-  xlog('reading', {action: 'read', title: item.title, kind: item.kind});
+  /* F-2: the read carries its caller's origin (the shelf button is
+   * the visitor's; a Deliberate cycle's read is the scheduler's). */
+  xlog('reading', {action: 'read', title: item.title, kind: item.kind,
+    origin: typeof origin === 'string' ? origin : 'visitor'});
   roomLog('read "' + item.title + '" together at the computer desk (page journal: reading event; no summary claimed)');
 }
 function readShelfItem(idx){
@@ -6372,6 +6798,49 @@ function init(){
     sendChat(input.value, null);
     input.value = '';
   });
+  /* Generation pack loading (Phase 5): the source select offers the
+   * local-supply path and the hosted release; the load button runs
+   * the chosen flow. In the hosted flow the pack file input is not
+   * used (the pack downloads, SHA-verified shard by shard); the
+   * tokenizer table file is required either way, because the hosted
+   * release carries no tokenizer. */
+  var genSrcSel = document.getElementById('genPackSource');
+  if (genSrcSel) {
+    GEN_PACK_SOURCES.forEach(function(s){
+      var o = document.createElement('option'); o.value = s.id; o.textContent = s.label; genSrcSel.appendChild(o);
+    });
+    genSrcSel.addEventListener('change', function(){
+      var pf = document.getElementById('genPackFile');
+      if (pf) pf.disabled = genSrcSel.value !== 'local';
+    });
+  }
+  var genLoadBtn = document.getElementById('genPackLoadBtn');
+  if (genLoadBtn) genLoadBtn.addEventListener('click', async function(){
+    var status = document.getElementById('genPackStatus');
+    var setStatus = function(t){ if (status) status.textContent = t; };
+    var tokInput = document.getElementById('genTokFile');
+    var tokFile = tokInput && tokInput.files && tokInput.files[0];
+    if (!tokFile) { setStatus('A tokenizer table file is needed either way: the hosted release carries no tokenizer, and the local flow needs both files.'); return; }
+    genLoadBtn.disabled = true;
+    try {
+      var r;
+      if (genSrcSel && genSrcSel.value === 'hosted-qwen2.5-1.5b-u4') {
+        setStatus('Downloading the hosted pack, verifying every shard...');
+        var tokBytes = new Uint8Array(await tokFile.arrayBuffer());
+        r = await genLoadHosted(tokBytes, {});
+      } else {
+        var packInput = document.getElementById('genPackFile');
+        var packFile = packInput && packInput.files && packInput.files[0];
+        if (!packFile) { setStatus('Pick a pack file as well, or choose the hosted release as the source.'); genLoadBtn.disabled = false; return; }
+        r = await genLoadLocalFiles(packFile, tokFile);
+      }
+      setStatus(r.ok ? 'Pack bound: ' + genPack.source + '. Replies now come from the model, badged model output.'
+                     : 'Pack not bound: ' + r.error);
+    } catch (e) {
+      setStatus('Pack not bound: ' + (e && e.message ? e.message : e));
+    }
+    genLoadBtn.disabled = false;
+  });
   document.getElementById('feedBtn').addEventListener('click', nourishBeing);
   document.getElementById('feelBtn').addEventListener('click', function(){ sendChat('How do you feel?', 'feelings'); });
   document.getElementById('verifyBtn').addEventListener('click', verifyChain);
@@ -6491,7 +6960,7 @@ function init(){
   renderCat();
   renderCatSprite();
   renderXlogCount();
-  xlog('session', {note: 'home opened; the log resumes'});
+  xlog('session', {note: 'home opened; the log resumes', origin: 'system'});
   catEl().addEventListener('click', petTheCat);
   document.getElementById('catFeedBtn').addEventListener('click', function(){ roomLog(catCare('feed', 'visitor')); });
   document.getElementById('catScoopBtn').addEventListener('click', function(){ roomLog(catCare('scoop', 'visitor')); });

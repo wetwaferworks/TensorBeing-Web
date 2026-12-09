@@ -30,7 +30,10 @@
  * verify (Crew F verification: origin completeness, migration
  * and persistence, broker adversarial isolation, determinism and
  * replay, budget caps, gallery reconciliation, baseline
- * integrity). They are slow on purpose
+ * integrity), phase5 (Crew E cognitive integration: bounded
+ * model-selected activities, decided-only generation context, the
+ * dream-to-wake ponder in full form, the hosted pack source, and
+ * the F-2 origin resolution). They are slow on purpose
  * where the page is slow: ponder and rest beats run at their real
  * lengths.
  */
@@ -53,6 +56,7 @@ const ALL = [
   ['rooms', 'rooms-smoke.mjs'],
   ['wardrobe', 'wardrobe-smoke.mjs'],
   ['verify', 'verify-smoke.mjs'],
+  ['phase5', 'phase5-smoke.mjs'],
 ];
 const wanted = process.argv.slice(2);
 const suite = wanted.length ? ALL.filter(([name]) => wanted.includes(name)) : ALL;

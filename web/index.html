@@ -852,6 +852,17 @@
         <button class="chip" type="button" id="feedBtn">Offer a tensor snack</button>
         <button class="chip" type="button" id="feelBtn">How do you feel?</button>
       </div>
+      <div class="packload">
+        <h3 class="display">Generation pack</h3>
+        <label class="small">Pack source
+          <select id="genPackSource"></select></label>
+        <label class="small">Pack file (local source only)
+          <input type="file" id="genPackFile"></label>
+        <label class="small">Tokenizer table file (both sources: the hosted release carries no tokenizer)
+          <input type="file" id="genTokFile"></label>
+        <button class="btn" type="button" id="genPackLoadBtn">Load pack</button>
+        <p class="dim small" id="genPackStatus">No pack bound: replies are scripted, and the scheduler chooses the being's activities. With a pack bound, replies are model output, the model may choose an activity from the live registry at deliberate cycles (journaled ENGINE_SELECTED), and a dream's owed ponder runs through the model on waking.</p>
+      </div>
       <p class="dim small" style="margin-top:12px">Provenance is labelled on every
       reply. When a generation pack is bound in the engine and generation is ready,
       the reply comes from the engine and is labelled
