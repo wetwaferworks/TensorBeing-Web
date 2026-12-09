@@ -344,8 +344,8 @@ function engineerScheduler(ctx, winner) {
     check(r2.ok === false && ctx.genPack.bound === false && /hosted pack load failed/.test(r2.error || ''),
       'hosted: a corrupted shard is refused by the loader\u2019s SHA verification and binds nothing (' + (r2.error || '') + ')');
     const noTok = await ctx.genLoadHosted(new Uint8Array(0), { expectedPackSha256: packSha });
-    check(noTok.ok === false && /no tokenizer/.test(noTok.error || ''),
-      'hosted: without locally supplied tokenizer bytes the flow refuses and says why (the release carries no tokenizer)');
+    check(noTok.ok === false && /tokenizer fetch failed/.test(noTok.error || '') && ctx.genPack.bound === false,
+      'hosted: with no tokenizer bytes supplied, the flow fetches the table from the release and refuses when it cannot be had (this mock serves none), binding nothing');
   } finally {
     globalThis.fetch = prevFetch;
   }

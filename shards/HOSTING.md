@@ -45,7 +45,8 @@ Release asset URLs follow GitHub's fixed pattern:
 - Shards: 25 files, `5ffe91cf6e137a3d-s0000.nq2s` ... `5ffe91cf6e137a3d-s0024.nq2s`
 - Generation: `5ffe91cf6e137a3d`
 - Pack SHA-256: `c057dfd7c81ebd794a7ecd43fc267cb63819172b69d26ce99d4f80720bb95239`
-- Total hosted bytes: 796,049,688 (shards) + manifest
+- Tokenizer: `tokenizer-qwen2.5.qwt1` (asset in the same release, added 2026-12-09), 3,170,792 bytes, SHA-256 `1af4fd6101d914bc1344eef98d1bcd0436418f9eae5bec919d36d6db0186bdbc`. The QWT1 table the page's forward needs; the hosted load path fetches and verifies it from the release, so a visitor needs no local file.
+- Total hosted bytes: 796,049,688 (shards) + manifest + tokenizer
 - Format: U4 .nq2 (uniform family, flag 8, 4 bits), 338 tensors, 1,543,714,304 weights
 - Source model: `Qwen/Qwen2.5-1.5B-Instruct`, (c) Qwen / Alibaba, Apache License 2.0
 
