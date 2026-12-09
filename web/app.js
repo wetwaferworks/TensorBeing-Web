@@ -2651,34 +2651,32 @@ function replyFor(text, kind){
  * either the github.com download route or the api.github.com asset
  * route, because the final storage response carries no
  * Access-Control-Allow-Origin header and the browser kills the
- * fetch. So this page fetches what a browser lawfully can:
- *   - the pack manifest: same-origin, committed in this repository
- *     (shards/manifests/), still held to the recorded generation
- *     and pack SHA-256 below before anything trusts it;
- *   - the QWT1 tokenizer table: same-origin, the repository's own
- *     engine-wasm/test/tok-vectors/qwen25.qwt (the very file the
- *     release asset was uploaded from), still held to its recorded
- *     length and SHA-256 before genInit ever sees it;
- *   - the pack shards: addressed through the CORS-clean GitHub API
- *     (the release-by-tag lookup answers with Access-Control-Allow-
- *     Origin: *), each shard still SHA-256 verified by the loader
- *     before its bytes are released. The final storage hop is the
- *     one hop GitHub does not CORS-enable, so in a browser the load
- *     currently stops at the first shard and the status line says
- *     exactly that; it is a hosting decision (a CORS-clean mirror),
- *     not a loader defect, that remains open.
+ * fetch. The canonical pack therefore stays on the GitHub release,
+ * and the page fetches a byte-identical mirror of it from Hugging
+ * Face (JaydeeWetwork/tensorbeing-packs), whose file downloads
+ * answer with Access-Control-Allow-Origin at every hop (verified
+ * hop by hop against this site's origin, 2026-12-09):
+ *   - the pack manifest, held to the recorded generation and pack
+ *     SHA-256 below before anything trusts it;
+ *   - the QWT1 tokenizer table, held to its recorded length and
+ *     SHA-256 before genInit ever sees it;
+ *   - the pack shards, each SHA-256 verified by the loader before
+ *     its bytes are released, and the assembled pack verified
+ *     whole against the manifest.
+ * The mirror's copies were hash-verified against the release
+ * originals at upload time (HOSTING.md, "Hugging Face mirror").
  * Local bench loading feeds a pack file plus a tokenizer table file
  * into memfs through the bridge (memfsAdd, the tpw_memfs_add surface)
  * and then calls genInit with those memfs names. No localStorage
  * key, OPFS path or seat tag is renamed or reused for this. */
 var GEN_MODEL = {
-  apiBase: 'https://api.github.com/repos/wetwaferworks/TensorBeing-Web',
-  releaseTag: 'weights-qwen2.5-1.5b-u4-v1',
-  manifestUrl: '../shards/manifests/5ffe91cf6e137a3d.manifest.json',
+  mirrorRepo: 'JaydeeWetwork/tensorbeing-packs',
+  mirrorBase: 'https://huggingface.co/JaydeeWetwork/tensorbeing-packs/resolve/main',
+  manifestUrl: 'https://huggingface.co/JaydeeWetwork/tensorbeing-packs/resolve/main/5ffe91cf6e137a3d.manifest.json',
   manifest: '5ffe91cf6e137a3d.manifest.json',
   packName: 'being-pack.nq2',
   tokName: 'being-tokenizer.txt',
-  tokenizerUrl: '../engine-wasm/test/tok-vectors/qwen25.qwt',
+  tokenizerUrl: 'https://huggingface.co/JaydeeWetwork/tensorbeing-packs/resolve/main/tokenizer-qwen2.5.qwt1',
   tokenizer: 'tokenizer-qwen2.5.qwt1',
   tokenizerBytes: 3170792,
   tokenizerSha256: '1af4fd6101d914bc1344eef98d1bcd0436418f9eae5bec919d36d6db0186bdbc'
@@ -2860,27 +2858,30 @@ async function genLoadLocalFiles(packFile, tokFile){
 }
 /* ---- Hosted pack source (Phase 5, Crew E; tokenizer wiring
  * completed 2026-12-09; byte route corrected 2026-12-09 after the
- * browser CORS diagnosis in shards/HOSTING.md) ----
+ * browser CORS diagnosis in shards/HOSTING.md; repointed to the
+ * Hugging Face mirror 2026-12-09 once the mirror was chosen) ----
  * The published Qwen2.5-1.5B U4 release (shards/HOSTING.md, Model 2)
  * as a selectable pack source beside the local-supply path. The
- * flow: fetch the manifest same-origin (the copy committed in this
- * repository, held to the recorded generation and pack SHA-256),
- * fetch the tokenizer table same-origin when the caller does not
- * supply one (held to its recorded length and SHA-256), resolve the
- * release's asset index through the GitHub API (the one GitHub
- * route a browser may read), then stream the pack in shard order
- * through ShardPack over that index (every shard SHA-256 verified
- * by the loader before its bytes are released; a corrupt shard
- * refuses the whole load), check the assembled length and SHA-256
- * against the manifest, and hand the bytes to the same
- * genLoadLocalBytes path the local files use. A caller may still
- * supply tokenizer bytes itself (a visitor's local file overrides;
- * the batteries use the seam), and then no tokenizer fetch happens.
- * The one hop this flow cannot make in a browser today is the last
- * one: the API's asset route redirects to GitHub's release storage,
- * whose payload response has no Access-Control-Allow-Origin header,
- * so the browser refuses the shard bytes before any arrive. The
- * refusal is reported in those words, never as a bare failure.
+ * flow: fetch the manifest from the Hugging Face mirror
+ * (JaydeeWetwork/tensorbeing-packs, a byte-identical copy of the
+ * release, held to the recorded generation and pack SHA-256),
+ * fetch the tokenizer table from the same mirror when the caller
+ * does not supply one (held to its recorded length and SHA-256),
+ * then stream the pack in shard order through ShardPack over the
+ * mirror (every shard SHA-256 verified by the loader before its
+ * bytes are released; a corrupt shard refuses the whole load),
+ * check the assembled length and SHA-256 against the manifest, and
+ * hand the bytes to the same genLoadLocalBytes path the local
+ * files use. A caller may still supply tokenizer bytes itself (a
+ * visitor's local file overrides; the batteries use the seam), and
+ * then no tokenizer fetch happens. The mirror is the route because
+ * GitHub release storage, where the canonical release lives, sends
+ * no Access-Control-Allow-Origin header on asset bytes, so no web
+ * page may read them there; the mirror's downloads answer with the
+ * header at every hop (HOSTING.md, "Browser CORS diagnosis" and
+ * "Hugging Face mirror"). A fetch that dies before any bytes arrive
+ * is reported as the network refusal it is, never as a bare failure
+ * and never as a verification failure.
  * genLoaderModule is the seam: in the browser it is filled by a lazy
  * dynamic import of ../shards/loader.js (an ES module; this page is
  * classic scripts); the smoke batteries inject the real module with
@@ -2890,8 +2891,8 @@ async function genLoadLocalFiles(packFile, tokFile){
  * 'assembled') so the UI can show the download honestly. */
 var GEN_PACK_SOURCES = [
   { id: 'local', label: 'Local files (a pack file and a tokenizer table file, read on this machine, never uploaded)' },
-  { id: 'hosted-qwen2.5-1.5b-u4', label: 'Hosted release: Qwen2.5-1.5B-Instruct, U4 (GitHub release weights-qwen2.5-1.5b-u4-v1; the manifest and the tokenizer table load from this site, SHA-256 verified; the pack shards are published on the release and addressed through the GitHub API, but GitHub release storage sends no CORS headers, so a browser load currently stops at the first shard and says so; nothing is uploaded)',
-    apiBase: GEN_MODEL.apiBase, releaseTag: GEN_MODEL.releaseTag,
+  { id: 'hosted-qwen2.5-1.5b-u4', label: 'Hosted release: Qwen2.5-1.5B-Instruct, U4 (served from the Hugging Face mirror JaydeeWetwork/tensorbeing-packs: the manifest, the tokenizer table and all 25 shards download from the mirror, every piece SHA-256 verified before use; the canonical release is on GitHub, whose release storage sends no CORS headers, so browsers fetch this byte-identical mirror instead; nothing is uploaded)',
+    mirrorRepo: GEN_MODEL.mirrorRepo, mirrorBase: GEN_MODEL.mirrorBase,
     manifestUrl: GEN_MODEL.manifestUrl, manifest: GEN_MODEL.manifest,
     generation: '5ffe91cf6e137a3d',
     packSha256: 'c057dfd7c81ebd794a7ecd43fc267cb63819172b69d26ce99d4f80720bb95239',
@@ -2905,52 +2906,33 @@ async function loadGenLoaderModule(){
   genLoaderModule = await import('../shards/loader.js');
   return genLoaderModule;
 }
-/* The release's asset index (asset name -> GitHub API asset URL),
- * resolved once per page session from the release-by-tag lookup.
- * api.github.com answers with Access-Control-Allow-Origin: *, so
- * this metadata hop is one a browser is allowed to make (verified
- * in a real browser, 2026-12-09; shards/HOSTING.md). The asset
- * URLs it returns are where the CORS-clean part of the route ends:
- * they redirect to release storage, whose payload response carries
- * no CORS header. opts may inject a resolved index (the batteries
- * and the live checks use the seam). */
-var genAssetIndexCache = null;
-async function genResolveAssetIndex(source, opts){
-  if (opts && opts.assetIndex) return opts.assetIndex;
-  if (genAssetIndexCache) return genAssetIndexCache;
-  var res = await fetch(source.apiBase + '/releases/tags/' + source.releaseTag);
-  if (!res || !res.ok)
-    throw new Error('the GitHub API release lookup failed: HTTP ' + (res ? res.status : 'no response'));
-  var rel = await res.json();
-  var map = {};
-  (rel.assets || []).forEach(function(a){ if (a && a.name && a.url) map[a.name] = a.url; });
-  genAssetIndexCache = map;
-  return map;
-}
-/* A ShardPack source over the GitHub API asset index. A fetch that
- * dies before any bytes arrive is reported as what it is in a
- * browser: the documented CORS refusal of GitHub release storage
- * (HOSTING.md, "Browser CORS diagnosis"), not a bare "failed to
- * fetch". The error is a loader ShardError so ShardPack passes it
- * through unwrapped and the status line carries the whole truth. */
-function genApiAssetSource(L, index){
+/* A ShardPack source over the Hugging Face mirror: every file the
+ * manifest names lives at <mirrorBase>/<name> in
+ * JaydeeWetwork/tensorbeing-packs. The mirror was verified
+ * hop by hop to answer with Access-Control-Allow-Origin at the
+ * resolve hop (echoing this site's origin) and at the final
+ * storage hop (*), which is exactly what GitHub release storage
+ * would not do (HOSTING.md, "Browser CORS diagnosis"). A fetch
+ * that dies before any bytes arrive is reported as the network
+ * refusal it is. The error is a loader ShardError so ShardPack
+ * passes it through unwrapped and the status line carries the
+ * whole truth. */
+function genMirrorSource(L, mirrorBase){
   return {
     async get(name){
-      var url = index[name];
-      if (!url) return null;
+      var url = mirrorBase + '/' + name;
       var res;
-      try { res = await fetch(url, { headers: { 'Accept': 'application/octet-stream' } }); }
+      try { res = await fetch(url); }
       catch (e) {
         throw new L.ShardError('SOURCE_ERROR',
-          'the download of shard ' + name + ' was refused before any bytes arrived (fetch failed). '
-          + 'In a web browser this is the documented platform block: GitHub release storage answers '
-          + 'without an Access-Control-Allow-Origin header, so no page may read release asset bytes '
-          + '(shards/HOSTING.md, "Browser CORS diagnosis"). The pack is published and verified; what '
-          + 'is missing is a CORS-clean mirror for its shards, a hosting decision that is still open.');
+          'the download of shard ' + name + ' from the Hugging Face mirror was refused before any bytes arrived (fetch failed). '
+          + 'The mirror is the CORS-clean host for these bytes: its downloads answer with an Access-Control-Allow-Origin '
+          + 'header at every hop (shards/HOSTING.md, "Hugging Face mirror"), so a refusal here is a network failure, '
+          + 'not a verification failure; no unverified bytes were used and nothing was bound.');
       }
       if (res.status === 404) return null;
       if (!res.ok)
-        throw new L.ShardError('SOURCE_ERROR', 'HTTP ' + res.status + ' fetching shard ' + name + ' through the GitHub API asset route');
+        throw new L.ShardError('SOURCE_ERROR', 'HTTP ' + res.status + ' fetching shard ' + name + ' from the Hugging Face mirror');
       return new Uint8Array(await res.arrayBuffer());
     }
   };
@@ -2975,9 +2957,9 @@ async function genLoadHosted(tokBytes, opts){
   if (manifest.pack.pack_sha256 !== expectedSha)
     return { ok: false, error: 'the fetched manifest names a different pack than the recorded release (pack SHA-256 mismatch)' };
   /* Tokenizer: caller-supplied bytes win (a local file overrides);
-   * otherwise the table is fetched same-origin (the repository's
-   * own copy of the release table) and held to its recorded length
-   * and SHA-256 before it is used. */
+   * otherwise the table is fetched from the Hugging Face mirror
+   * (the mirror's copy of the release table) and held to its
+   * recorded length and SHA-256 before it is used. */
   if (!tokBytes || !tokBytes.length) {
     var tokUrl = opts.tokenizerUrl || source.tokenizerUrl;
     var tokSha = opts.tokenizerSha256 || source.tokenizerSha256;
@@ -2994,12 +2976,11 @@ async function genLoadHosted(tokBytes, opts){
     if (tokSha && tokDigest !== tokSha)
       return { ok: false, error: 'downloaded tokenizer SHA-256 does not match the release record' };
     xlog('gen_hosted_tokenizer', { ok: true, source: source.id, file: source.tokenizer,
-      bytes: tokBytes.length, sha256: tokDigest, origin: 'same-origin copy of the release tokenizer table, length and SHA-256 verified' });
+      bytes: tokBytes.length, sha256: tokDigest, origin: 'Hugging Face mirror copy of the release tokenizer table, length and SHA-256 verified' });
   }
   var pack;
   try {
-    var assetIndex = await genResolveAssetIndex(source, opts);
-    pack = await L.ShardPack.open({ manifest: manifest, source: genApiAssetSource(L, assetIndex) });
+    pack = await L.ShardPack.open({ manifest: manifest, source: genMirrorSource(L, source.mirrorBase) });
     var parts = [], total = 0;
     for await (var part of pack.streamPack()) {
       parts.push(part); total += part.length;
@@ -3014,11 +2995,11 @@ async function genLoadHosted(tokBytes, opts){
       return { ok: false, error: 'assembled pack SHA-256 does not match the manifest' };
     progress('assembled', { packBytes: total, shards: manifest.shards.length });
     xlog('gen_hosted_load', { ok: true, source: source.id,
-      route: 'same-origin manifest and tokenizer; shards through the GitHub API asset index',
-      releaseTag: source.releaseTag, manifest: source.manifest, generation: source.generation,
+      route: 'Hugging Face mirror: manifest, tokenizer and shards from ' + source.mirrorBase,
+      mirrorRepo: source.mirrorRepo, manifest: source.manifest, generation: source.generation,
       shards: manifest.shards.length, packBytes: total, packSha256: digest,
       note: 'every shard was SHA-256 verified by the shard loader before its bytes were released; the assembled pack was verified against the manifest as a whole' });
-    return genLoadLocalBytes(bytes, tokBytes, { source: 'hosted release ' + source.id + ' (release ' + source.releaseTag + ', shards through the GitHub API asset index)' });
+    return genLoadLocalBytes(bytes, tokBytes, { source: 'hosted release ' + source.id + ' (Hugging Face mirror ' + source.mirrorRepo + ')' });
   } catch (e) {
     xlog('gen_hosted_load', { ok: false, source: source.id, error: String(e && e.message ? e.message : e),
       note: 'the hosted load refused; no pack was bound' });
@@ -8506,14 +8487,15 @@ function init(){
    * 2026-12-09): the source select offers the local-supply path and
    * the hosted release; the load button runs the chosen flow. In the
    * hosted flow neither file input is required: the pack downloads
-   * from the release (SHA-verified shard by shard) and the tokenizer
-   * table downloads from the same release (length and SHA-256
-   * verified). A tokenizer file picked anyway overrides the release
-   * copy. The local flow still needs both files, read on this
-   * machine and never uploaded. (Before 2026-12-09 this handler
-   * demanded a local tokenizer file before dispatching at all, which
-   * made the hosted button a no-op for any visitor without one; the
-   * hosted-wiring battery now guards the dispatch.) */
+   * from the Hugging Face mirror of the release (SHA-verified shard
+   * by shard) and the tokenizer table downloads from the same mirror
+   * (length and SHA-256 verified). A tokenizer file picked anyway
+   * overrides the mirror copy. The local flow still needs both
+   * files, read on this machine and never uploaded. (Before
+   * 2026-12-09 this handler demanded a local tokenizer file before
+   * dispatching at all, which made the hosted button a no-op for
+   * any visitor without one; the hosted-wiring battery now guards
+   * the dispatch.) */
   var genSrcSel = document.getElementById('genPackSource');
   if (genSrcSel) {
     GEN_PACK_SOURCES.forEach(function(s){

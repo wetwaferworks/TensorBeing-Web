@@ -182,8 +182,8 @@
     built and tested in its own directory in this repository; it is not yet wired
     into this page, so its row below stays labelled
     <span class="badge scaffold">scaffold</span>. The shard loader <i>is</i> wired
-    into this page; the hosted pack below reaches it as far as GitHub's
-    hosting policy lets a browser go (see the weights policy). Pack seating is not
+    into this page; the hosted pack below loads from a CORS-clean
+    mirror of the release (see the weights policy). Pack seating is not
     wired into this page either (the converter's seats below are the JavaScript
     demo's). Chat is wired to the engine generation bridge: when a pack is bound
     and generation is ready, replies are labelled model output; otherwise they
@@ -191,14 +191,13 @@
     on synthetic tensors and says so at every step.</p>
     <p><b>Weights policy:</b> no weights are hosted on this site itself and none are
     uploaded anywhere. One converted pack, Qwen2.5-1.5B-Instruct in U4, is published
-    on this project's GitHub release beside its tokenizer table. Choosing the hosted
-    source in the Generation pack panel loads the pack manifest and the tokenizer
-    table from this site (both are committed in the repository and SHA-256 verified
-    as they arrive), then addresses the pack's shards through the GitHub API...
-    where the browser is stopped: GitHub's release storage answers without an
+    on this project's GitHub release beside its tokenizer table, and mirrored
+    byte-identically on Hugging Face (<span class="mono">JaydeeWetwork/tensorbeing-packs</span>).
+    Choosing the hosted source in the Generation pack panel loads the pack manifest,
+    the tokenizer table and the shards from that mirror, each SHA-256 verified as it
+    arrives. The mirror exists because GitHub's release storage answers without an
     Access-Control-Allow-Origin header, so no web page may download release asset
-    bytes, and the load reports exactly that until a CORS-clean mirror for the
-    shards is chosen (the full diagnosis is in <span class="mono">shards/HOSTING.md</span>
+    bytes from GitHub itself (the full diagnosis is in <span class="mono">shards/HOSTING.md</span>
     in this repository). Weights you already have live on your own machine and can
     be loaded locally instead, read in place and never uploaded; that path is
     complete and verified. The full design is in
@@ -782,13 +781,13 @@
         <div>
           <div class="etitle">Shard loader</div>
           <div class="edesc">Workstream 3, wired into this page. Streams
-          <span class="mono">.nq2</span> shards from a pack source (the GitHub release
-          through the API asset index, or your local storage, Cache API / OPFS),
+          <span class="mono">.nq2</span> shards from a pack source (the Hugging Face
+          mirror of the GitHub release, or your local storage, Cache API / OPFS),
           verifying each shard's SHA-256 against the manifest before a single byte
           reaches the engine; the assembled pack is verified whole against the
-          manifest before it binds. In a browser, the release's shard bytes are
-          refused by GitHub's CORS policy (see Hosted weights below); the loader
-          itself is proven end to end wherever the bytes are reachable.
+          manifest before it binds. GitHub's own release storage refuses browsers
+          by CORS policy, so the hosted route reads the byte-identical mirror,
+          whose downloads carry the headers a page needs (see Hosted weights below).
           Module: <span class="mono">shards/loader.js</span>, loaded by the page on demand.</div>
           <div class="probe" id="probeStorage">probe: not run yet</div>
         </div>
@@ -800,17 +799,17 @@
           <div class="etitle">Hosted weights</div>
           <div class="edesc">One converted pack, Qwen2.5-1.5B-Instruct in U4, published
           on this project's GitHub release (weights-qwen2.5-1.5b-u4-v1) with its
-          tokenizer table. Choose the hosted source under Generation pack in the
-          Chat panel and press Load pack: the manifest and the tokenizer table load
-          from this site and verify, the shards are addressed through the GitHub
-          API... and there the browser is refused, because GitHub release storage
-          sends no Access-Control-Allow-Origin header and no web page may read
-          release asset bytes. Diagnosed in a real browser on 2026-12-09 and
-          recorded in <span class="mono">shards/HOSTING.md</span>; the pack binds in
-          the browser the moment a CORS-clean mirror for the shards is chosen.
-          Until then, the local-file source is the working way to meet a being with
-          a model loaded. The download happens only on that request; nothing is
-          uploaded.</div>
+          tokenizer table, and mirrored byte-identically on Hugging Face
+          (JaydeeWetwork/tensorbeing-packs). Choose the hosted source under
+          Generation pack in the Chat panel and press Load pack: the manifest, the
+          tokenizer table and the shards download from the mirror, each piece
+          SHA-256 verified as it arrives, and the assembled pack binds in the
+          engine. The mirror is there because GitHub release storage sends no
+          Access-Control-Allow-Origin header, so no web page may read release
+          asset bytes from GitHub; the mirror's downloads send the header at
+          every hop. Diagnosed in a real browser on 2026-12-09 and recorded in
+          <span class="mono">shards/HOSTING.md</span>. The download happens only
+          on that request; nothing is uploaded.</div>
         </div>
         <div class="ebadge"><span class="badge scaffold">scaffold</span></div>
       </div>
