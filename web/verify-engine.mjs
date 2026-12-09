@@ -63,6 +63,34 @@ check(load.ok, 'engine.wasm instantiated through the bridge (' +
   (load.ok ? load.exports + ' exports, ' + load.wasmBytes + ' bytes, being session open' : load.error) + ')');
 check(bridge.loaded(), 'bridge reports a live session');
 
+/* ---- generation bridge surface (staged: exports land at integration) ---- */
+check(typeof bridge.genAvailable === 'function' && typeof bridge.genInit === 'function'
+  && typeof bridge.genBegin === 'function' && typeof bridge.genNext === 'function'
+  && typeof bridge.genOutputText === 'function' && typeof bridge.genState === 'function'
+  && typeof bridge.memfsAdd === 'function',
+  'generation bridge surface exists on the JS bridge (genAvailable / genInit / genBegin / genNext / genOutputText / genState / memfsAdd)');
+const genPresent = bridge.genAvailable();
+const missing = typeof bridge.genMissingExports === 'function' ? bridge.genMissingExports() : [];
+if (!genPresent) {
+  check(missing.length > 0 && missing.every((n) => n.startsWith('tpw_being_gen_')),
+    'generation exports are ABSENT in this pre-integration wasm (distinct from present): missing ' + missing.join(', '));
+  const gi = bridge.genInit('being-pack.nq2', 'being-tokenizer.txt');
+  check(!gi.ok && gi.missing === true, 'genInit refuses cleanly while exports are missing (missing:true): "' + (gi.error || '') + '"');
+  const gb = bridge.genBegin('hello', { seed: 424242 });
+  check(!gb.ok && gb.missing === true, 'genBegin refuses cleanly while exports are missing (missing:true)');
+  const gn = bridge.genNext();
+  check(!gn.ok && gn.missing === true, 'genNext refuses cleanly while exports are missing (missing:true)');
+  const go = bridge.genOutputText();
+  check(!go.ok && go.missing === true, 'genOutputText refuses cleanly while exports are missing (missing:true)');
+  check(bridge.genState() === -1, 'genState reports -1 (error-or-unavailable) while exports are missing, not a fabricated ready state');
+} else {
+  check(bridge.genState() === 0, 'generation exports present: genState is 0 (unbound) before any genInit');
+  const gi2 = bridge.genInit('no-such-pack.nq2', 'no-such-tokenizer.txt');
+  check(!gi2.ok && !gi2.missing, 'generation exports present: genInit with unknown memfs names refuses with the engine error, not a missing flag: "' + (gi2.error || '') + '"');
+  const gb2 = bridge.genBegin('hello', { seed: 424242 });
+  check(!gb2.ok, 'generation exports present but unbound: genBegin refuses cleanly: "' + (gb2.error || '') + '"');
+}
+
 check(bridge.avatarState() === -1, 'avatar state: no record held (-1) before any proposal');
 const m0 = bridge.mirror();
 check(m0.ok && m0.hasBody === true && m0.hasSelfImage === false && !('form' in m0) &&

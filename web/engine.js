@@ -45,6 +45,17 @@ var EMOTION_NAMES = [
 var PILLAR_KINDS = ['Personality','Preferences','Memory','Mood','Emotion'];
 /* tpw_being_contemplate targets: PCHIE_PILLAR_PERSONALITY=0 .. EMOTION=4. */
 
+/* Generation bridge vocabulary (coordinator contract, 2026-12-08).
+ * States: 0 unbound, 1 ready, 2 generating, 3 done, -1 error.
+ * The wasm exports tpw_being_gen_* are implemented at integration;
+ * until then they are absent and every generation call below refuses
+ * cleanly with missing:true, never with invented output. */
+var GEN_STATE_NAMES = ['unbound', 'ready', 'generating', 'done'];
+var GEN_EXPORTS = ['tpw_being_gen_init', 'tpw_being_gen_begin', 'tpw_being_gen_next',
+  'tpw_being_gen_output_text', 'tpw_being_gen_state'];
+var GEN_DEFAULTS = { maxTokens: 128, temperatureMilli: 700, topK: 40, topPMilli: 900 };
+var GEN_OUTPUT_CAP = 16384;
+
 var JOURNAL_PATH = 'tensorpets-web-journal.jsonl';
 var SELF_DIR = 'tensorpets-web-self';
 var PERSONA = 'You are a small, friendly Tensor Being. Reply in one short sentence.';
@@ -531,6 +542,115 @@ function createEngineBridge(opts) {
       } finally { ex.tpw_free(vp); ex.tpw_free(sp); }
     },
 
+    /* ---- generation (engine bridge, coordinator contract) ---- */
+    /* True only when the wasm module actually exports every gen
+     * function. Distinguishes "export missing" (pre-integration) from
+     * "export present but unbound" (state 0). */
+    genAvailable: function () {
+      if (!ex) return false;
+      return GEN_EXPORTS.every(function (n) { return typeof ex[n] === 'function'; });
+    },
+    genMissingExports: function () {
+      if (!ex) return GEN_EXPORTS.slice();
+      return GEN_EXPORTS.filter(function (n) { return typeof ex[n] !== 'function'; });
+    },
+    /* Feed bytes into the module memfs under name, the same surface
+     * pack loading uses today (tpw_memfs_add). Returns a result object. */
+    memfsAdd: function (name, bytes) {
+      if (!ex) return { ok: false, error: 'the wasm engine is not loaded' };
+      if (typeof ex.tpw_memfs_add !== 'function') return { ok: false, missing: true, error: 'tpw_memfs_add export missing' };
+      var data = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes || []);
+      var dp = writeBytes(data);
+      try {
+        var rc = withStr(name, function (np) { return ex.tpw_memfs_add(np, dp, data.length); });
+        if (rc !== 0) return fail('tpw_memfs_add');
+        return { ok: true, name: name, bytes: data.length };
+      } finally { ex.tpw_free(dp); }
+    },
+    genState: function () {
+      if (!ex || !this.genAvailable()) return -1;
+      try { return ex.tpw_being_gen_state(); } catch (e) { return -1; }
+    },
+    genStateName: function () {
+      var s = this.genState();
+      return s === -1 ? 'error-or-unavailable' : (GEN_STATE_NAMES[s] || String(s));
+    },
+    /* packPath / tokPath are memfs names already fed via memfsAdd. */
+    genInit: function (packPath, tokPath) {
+      var bad = needSession('tpw_being_gen_init'); if (bad) return bad;
+      if (!this.genAvailable()) return { ok: false, missing: true, error: 'generation exports missing from engine.wasm: ' + this.genMissingExports().join(', ') };
+      var rc = withStr(packPath, function (pp) {
+        return withStr(tokPath, function (tp) { return ex.tpw_being_gen_init(pp, tp); });
+      });
+      if (rc !== 0) return fail('tpw_being_gen_init');
+      return { ok: true, state: this.genState() };
+    },
+    /* opts: {seed, maxTokens, temperatureMilli, topK, topPMilli}.
+     * seed is an explicit non-negative integer; it is split exactly
+     * into the contract's seed_lo / seed_hi 32-bit halves. */
+    genBegin: function (prompt, opts) {
+      var bad = needSession('tpw_being_gen_begin'); if (bad) return bad;
+      if (!this.genAvailable()) return { ok: false, missing: true, error: 'generation exports missing from engine.wasm: ' + this.genMissingExports().join(', ') };
+      opts = opts || {};
+      var seed = (typeof opts.seed === 'number' && opts.seed >= 0) ? Math.floor(opts.seed) : 0;
+      var lo = seed >>> 0;
+      var hi = Math.floor(seed / 4294967296) >>> 0;
+      var bytes = enc.encode(String(prompt || ''));
+      var pp = writeBytes(bytes);
+      try {
+        var rc = ex.tpw_being_gen_begin(pp, bytes.length, lo, hi,
+          opts.maxTokens != null ? opts.maxTokens | 0 : GEN_DEFAULTS.maxTokens,
+          opts.temperatureMilli != null ? opts.temperatureMilli | 0 : GEN_DEFAULTS.temperatureMilli,
+          opts.topK != null ? opts.topK | 0 : GEN_DEFAULTS.topK,
+          opts.topPMilli != null ? opts.topPMilli | 0 : GEN_DEFAULTS.topPMilli);
+        if (rc !== 0) return fail('tpw_being_gen_begin');
+        return { ok: true, state: this.genState(), seed: seed };
+      } finally { ex.tpw_free(pp); }
+    },
+    /* One step: {ok, done, token} ... token -1 means finished. */
+    genNext: function () {
+      var bad = needSession('tpw_being_gen_next'); if (bad) return bad;
+      if (!this.genAvailable()) return { ok: false, missing: true, error: 'generation exports missing from engine.wasm' };
+      var tok = ex.tpw_being_gen_next();
+      if (tok === -1 && this.genState() === -1) return fail('tpw_being_gen_next');
+      return { ok: true, token: tok, done: tok === -1, state: this.genState() };
+    },
+    genOutputText: function () {
+      var bad = needSession('tpw_being_gen_output_text'); if (bad) return bad;
+      if (!this.genAvailable()) return { ok: false, missing: true, error: 'generation exports missing from engine.wasm' };
+      var cap = GEN_OUTPUT_CAP;
+      var op = ex.tpw_alloc(cap);
+      try {
+        var n = ex.tpw_being_gen_output_text(op, cap);
+        if (n < 0) return fail('tpw_being_gen_output_text');
+        var len = Math.min(n, cap);
+        return { ok: true, text: dec.decode(readBytes(op, len)), length: n };
+      } finally { ex.tpw_free(op); }
+    },
+    /* Full loop over the primitives, yielding between tokens so a
+     * caller (the page) can keep its UI live. onDelta(textSoFar) is
+     * called after each token with the full decoded text so far. */
+    genGenerate: async function (prompt, opts, onDelta) {
+      var begun = this.genBegin(prompt, opts);
+      if (!begun.ok) return begun;
+      var tokens = 0;
+      var text = '';
+      for (;;) {
+        var step = this.genNext();
+        if (!step.ok) return step;
+        if (step.done) break;
+        tokens++;
+        var out = this.genOutputText();
+        if (!out.ok) return out;
+        text = out.text;
+        if (typeof onDelta === 'function') onDelta(text);
+        if (typeof setTimeout === 'function') await new Promise(function (r) { setTimeout(r, 0); });
+      }
+      var fin = this.genOutputText();
+      if (fin.ok) text = fin.text;
+      return { ok: true, text: text, tokens: tokens, seed: begun.seed, state: this.genState() };
+    },
+
     /* ---- the engine session journal (NOT the page's JS journal) ---- */
     /* Writes the session journal JSONL inside the module's memory file
      * system and reads it back through tpw_memfs_size/tpw_memfs_read,
@@ -597,7 +717,10 @@ var api = {
   BODY_FACING: BODY_FACING,
   BODY_POSTURE: BODY_POSTURE,
   BODY_ACTIVITY: BODY_ACTIVITY,
-  BODY_CLIP: BODY_CLIP
+  BODY_CLIP: BODY_CLIP,
+  GEN_STATE_NAMES: GEN_STATE_NAMES,
+  GEN_EXPORTS: GEN_EXPORTS,
+  GEN_DEFAULTS: GEN_DEFAULTS
 };
 
 if (typeof module !== 'undefined' && module.exports) module.exports = api;

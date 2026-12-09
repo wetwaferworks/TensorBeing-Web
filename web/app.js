@@ -77,8 +77,9 @@ function defaultState(){
     wardrobe: defaultWardrobe(),
     emotions:freshEmotions(),
     pillars: JSON.parse(JSON.stringify(PILLAR_DEFAULTS)),
-    messages:[{id:1, from:'being', text:'Hello! I am your tensor being. My replies are scripted for now; the converter down the page is a working demo, and my journal is real.'}],
+    messages:[{id:1, from:'being', provenance:'scripted', text:'Hello! I am your tensor being. My replies are scripted for now; the converter down the page is a working demo, and my journal is real.'}],
     chatCount:0,
+    genCount:0,
     shelf:[],
     cat:defaultCat(),
     xlog:[],
@@ -118,6 +119,8 @@ function loadPersisted(){
         if (typeof state.cat.nameSince !== 'number') state.cat.nameSince = Date.now();
         if (typeof state.cat.renames !== 'number') state.cat.renames = 0;
         if (!Array.isArray(state.xlog)) state.xlog = [];
+        if (typeof state.genCount !== 'number') state.genCount = 0;
+        state.messages.forEach(function(m){ if (m.from === 'being' && !m.provenance) m.provenance = 'scripted'; });
         if (!state.bed || typeof state.bed.blanket !== 'string' || typeof state.bed.pillow !== 'string')
           state.bed = defaultBed();
         if (!Array.isArray(state.art)) state.art = [];
@@ -1805,7 +1808,12 @@ function drift(){
   renderState();
 }
 
-/* ================= Chat (scripted, labelled) ================= */
+/* ================= Chat (generation when ready, scripted fallback, both labelled) =================
+   Provenance rule (hard): a being message carries provenance
+   'model' only when its text came from the engine generation bridge
+   in this turn. Every other being reply is provenance 'scripted'
+   and is labelled scripted in the UI. Scripted text is never
+   presented as model output. */
 var lastReply = '';
 function pickReply(pool){
   var choices = pool.filter(function(t){ return t !== lastReply; });
@@ -1814,10 +1822,21 @@ function pickReply(pool){
   lastReply = t;
   return t;
 }
-function addMessage(from, text){
-  state.messages.push({id: nextMsgId++, from: from, text: text});
+function addMessage(from, text, provenance){
+  var msg = {id: nextMsgId++, from: from, text: text};
+  if (from === 'being') msg.provenance = provenance === 'model' ? 'model' : 'scripted';
+  else if (provenance) msg.provenance = provenance;
+  state.messages.push(msg);
   if (state.messages.length > 80) state.messages = state.messages.slice(-80);
   renderChat();
+  return msg;
+}
+function messageProvenance(m){
+  if (!m || m.from !== 'being') return null;
+  return m.provenance === 'model' ? 'model' : 'scripted';
+}
+function provenanceLabel(m){
+  return messageProvenance(m) === 'model' ? 'model output' : 'scripted';
 }
 function renderChat(){
   var log = document.getElementById('chatLog');
@@ -1828,10 +1847,14 @@ function renderChat(){
   log.innerHTML = html;
   var nodes = log.querySelectorAll('.msg');
   state.messages.forEach(function(m, i){
-    nodes[i].querySelector('.who').textContent = m.from === 'user' ? 'You'
+    if (!nodes[i]) return;
+    var who = nodes[i].querySelector('.who');
+    if (who) who.textContent = m.from === 'user' ? 'You'
       : m.from === 'jd' ? 'JD (in the room)'
-      : state.beingName + ' · scripted';
-    nodes[i].querySelector('.mt').textContent = m.text;
+      : state.beingName + ' · ' + provenanceLabel(m);
+    var mt = nodes[i].querySelector('.mt');
+    if (mt) mt.textContent = m.text;
+    if (nodes[i].dataset) nodes[i].dataset.provenance = messageProvenance(m) || '';
   });
   log.scrollTop = log.scrollHeight;
   renderChatStatus();
@@ -1842,7 +1865,9 @@ function renderChatStatus(){
   var top = topEmotions(1)[0];
   el.textContent = 'STATUS: ' + state.beingName + ' is ' + moodInfo().word.toLowerCase()
     + ' · top feeling ' + top[0] + ' ' + top[1]
-    + ' · ' + state.chatCount + ' messages from you · replies are scripted, state-aware';
+    + ' · ' + state.chatCount + ' messages from you · '
+    + (genReady() ? 'replies: model output (engine generation, ready)'
+                  : 'replies are scripted, state-aware (no generation pack bound)');
 }
 function feelingsText(){
   var t = topEmotions(2);
@@ -1858,26 +1883,203 @@ function statePool(){
   if (emo('Calmness') >= 150) return REPLIES.calm;
   return REPLIES.general;
 }
-function beingSay(text){
-  setTimeout(function(){ addMessage('being', text); scheduleSave(); }, 450);
+function beingSay(text, provenance){
+  setTimeout(function(){ addMessage('being', text, provenance || 'scripted'); scheduleSave(); }, 450);
 }
 /* The scripted reply selection, shared by the sky chat and by JD
- * speaking in the room: same layer, same honesty badge either way. */
+ * speaking in the room: same layer, same honesty badge either way.
+ * It is now the FALLBACK only: dispatchBeingReply tries engine
+ * generation first when ready, and uses this when it is not. */
 function replyFor(text, kind){
   if (kind === 'feelings') return feelingsText();
   if (/feel|feeling|mood|how are you/i.test(text)) return feelingsText();
   if (/^(hi|hello|hey)\b/i.test(text)) return pickReply(REPLIES.hello);
   return pickReply(statePool());
 }
+
+/* ---- generation bridge wiring (page side) ----
+ * Loader config: the shard loader's UrlSource takes one base URL per
+ * model (see shards/HOSTING.md). This is that one line for the
+ * Qwen2.5 pack whose chat template buildGenPrompt uses. Releases
+ * publish separately; nothing is fetched automatically here.
+ * Local bench loading feeds a pack file plus a tokenizer table file
+ * into memfs through the bridge (memfsAdd, the tpw_memfs_add surface)
+ * and then calls genInit with those memfs names. No localStorage
+ * key, OPFS path or seat tag is renamed or reused for this. */
+var GEN_MODEL = {
+  baseUrl: 'https://github.com/wetwaferworks/TensorPets-Web/releases/download/weights-qwen2.5-1.5b-u4-v1/',
+  manifest: '5ffe91cf6e137a3d.manifest.json',
+  packName: 'being-pack.nq2',
+  tokName: 'being-tokenizer.txt'
+};
+var GEN_SEED_BASE = 424242;
+var GEN_OPTS = { maxTokens: 128, temperatureMilli: 700, topK: 40, topPMilli: 900 };
+var genPack = { bound: false, packName: null, tokName: null, source: null };
+var lastChatPromise = Promise.resolve();
+function genBridge(){
+  return (typeof window !== 'undefined' && window.TensorBeingsEngine) ? window.TensorBeingsEngine : null;
+}
+function genReady(){
+  var E = genBridge();
+  if (!E || !genPack.bound) return false;
+  if (typeof E.genAvailable === 'function' && !E.genAvailable()) return false;
+  if (typeof E.genState !== 'function') return false;
+  var s = E.genState();
+  return s === 1 || s === 3; /* ready, or done (a new begin may start) */
+}
+/* Explicit, reproducible seed: a fixed base plus a per-conversation
+ * counter (state.genCount, persisted with the page state). No
+ * timestamp and no Math.random, so a journal entry naming base,
+ * counter and seed reproduces the attempt. Journaled at dispatch. */
+function nextGenSeed(){
+  if (typeof state.genCount !== 'number') state.genCount = 0;
+  var seed = GEN_SEED_BASE + state.genCount;
+  state.genCount += 1;
+  return seed;
+}
+function buildGenPrompt(userText){
+  function clean(t){ return String(t || '').replace(/<\|im_(start|end)\|>/g, '').slice(0, 600); }
+  var sys = 'You are ' + state.beingName + ', a small friendly Tensor Being. '
+    + 'Personality: ' + ((state.pillars && state.pillars.Personality) || 'Warm, curious') + '. '
+    + 'Mood: ' + ((state.pillars && state.pillars.Mood) || 'Calm') + '. '
+    + 'Top feeling: ' + topEmotions(1)[0][0] + '. Reply briefly, in one or two sentences.';
+  var out = '<|im_start|>system\n' + sys + '<|im_end|>\n';
+  var recent = state.messages.slice(-4);
+  recent.forEach(function(m){
+    if (m.from === 'being') out += '<|im_start|>assistant\n' + clean(m.text) + '<|im_end|>\n';
+    else out += '<|im_start|>user\n' + clean(m.text) + '<|im_end|>\n';
+  });
+  out += '<|im_start|>user\n' + clean(userText) + '<|im_end|>\n<|im_start|>assistant\n';
+  return out;
+}
+async function genLoadLocalBytes(packBytes, tokBytes, opts){
+  opts = opts || {};
+  var E = genBridge();
+  if (!E) return { ok: false, error: 'the wasm engine bridge is not loaded' };
+  if (typeof E.memfsAdd !== 'function' || typeof E.genInit !== 'function')
+    return { ok: false, error: 'the engine bridge has no memfsAdd / genInit surface' };
+  var packName = opts.packName || GEN_MODEL.packName;
+  var tokName = opts.tokName || GEN_MODEL.tokName;
+  var a = E.memfsAdd(packName, packBytes);
+  if (!a.ok) return a;
+  var b = E.memfsAdd(tokName, tokBytes);
+  if (!b.ok) return b;
+  var r = E.genInit(packName, tokName);
+  if (!r.ok) { genPack = { bound: false, packName: null, tokName: null, source: null }; return r; }
+  genPack = { bound: true, packName: packName, tokName: tokName, source: opts.source || 'local file' };
+  journalAppend('chat', 'Generation pack bound from ' + genPack.source + ': pack "' + packName
+    + '" and tokenizer "' + tokName + '" fed into engine memfs and gen_init accepted them.');
+  xlog('gen_init', { ok: true, packName: packName, tokName: tokName, source: genPack.source });
+  renderChatStatus();
+  return { ok: true, state: typeof E.genState === 'function' ? E.genState() : null };
+}
+/* File-object variant, following the page's existing file-input
+ * pattern (picked files are read locally, never uploaded). */
+async function genLoadLocalFiles(packFile, tokFile){
+  if (!packFile || !tokFile) return { ok: false, error: 'both a pack file and a tokenizer table file are needed' };
+  var packBytes = new Uint8Array(await packFile.arrayBuffer());
+  var tokBytes = new Uint8Array(await tokFile.arrayBuffer());
+  return genLoadLocalBytes(packBytes, tokBytes, { source: 'local files ' + packFile.name + ' + ' + tokFile.name });
+}
+function genInitFromMemfs(packName, tokName){
+  var E = genBridge();
+  if (!E || typeof E.genInit !== 'function') return { ok: false, error: 'generation bridge unavailable' };
+  var r = E.genInit(packName, tokName);
+  if (r.ok) {
+    genPack = { bound: true, packName: packName, tokName: tokName, source: 'memfs' };
+    renderChatStatus();
+  }
+  return r;
+}
+/* Stream one generation through the bridge primitives. The stub
+ * bridge used in tests implements the same primitives, so this loop
+ * is the single code path for stub and real engine alike. If the
+ * bridge only offers genGenerate, that is used instead. */
+async function runGeneration(prompt, seed, onDelta){
+  var E = genBridge();
+  var opts = { seed: seed, maxTokens: GEN_OPTS.maxTokens, temperatureMilli: GEN_OPTS.temperatureMilli,
+               topK: GEN_OPTS.topK, topPMilli: GEN_OPTS.topPMilli };
+  if (typeof E.genBegin === 'function' && typeof E.genNext === 'function' && typeof E.genOutputText === 'function') {
+    var begun = E.genBegin(prompt, opts);
+    if (!begun.ok) return begun;
+    var text = '', tokens = 0;
+    for (;;) {
+      var step = E.genNext();
+      if (!step.ok) return step;
+      if (step.done) break;
+      tokens++;
+      var out = E.genOutputText();
+      if (!out.ok) return out;
+      text = out.text;
+      if (typeof onDelta === 'function') onDelta(text);
+      await new Promise(function(r){ setTimeout(r, 0); });
+    }
+    var fin = E.genOutputText();
+    if (fin.ok) text = fin.text;
+    return { ok: true, text: text, tokens: tokens, seed: seed };
+  }
+  if (typeof E.genGenerate === 'function') return E.genGenerate(prompt, opts, onDelta);
+  return { ok: false, error: 'generation bridge has no usable generation surface' };
+}
+/* The shared reply dispatch for the sky chat and JD in the room.
+ * Model path first when ready; any absence or error falls back to
+ * the scripted reply, badged scripted. Returns a promise that
+ * resolves when the reply message is final (tests await it). */
+function dispatchBeingReply(userText, kind){
+  if (!genReady()) {
+    beingSay(replyFor(userText, kind), 'scripted');
+    lastChatPromise = Promise.resolve({ provenance: 'scripted' });
+    return lastChatPromise;
+  }
+  var seed = nextGenSeed();
+  var prompt = buildGenPrompt(userText);
+  journalAppend('chat', 'Generation attempt: seed ' + seed + ' (fixed base ' + GEN_SEED_BASE
+    + ' plus per-conversation counter ' + (state.genCount - 1) + '), Qwen2.5 chat template, max tokens '
+    + GEN_OPTS.maxTokens + '. The reply, if it completes, is model output; on any error the scripted fallback answers, badged scripted.');
+  xlog('gen_chat', { seed: seed, seedBase: GEN_SEED_BASE, counter: state.genCount - 1, prompt: prompt });
+  var msg = addMessage('being', '', 'model');
+  showCaption('');
+  lastChatPromise = (async function(){
+    try {
+      var r = await runGeneration(prompt, seed, function(text){
+        msg.text = text;
+        renderChat();
+        showCaption(text);
+      });
+      if (!r.ok || !r.text || !String(r.text).trim()) throw new Error(r.ok ? 'generation produced no text' : (r.error || 'generation failed'));
+      msg.text = String(r.text).trim();
+      msg.provenance = 'model';
+      renderChat();
+      showCaption(msg.text);
+      journalAppend('chat', 'Model reply (seed ' + seed + '): "' + msg.text.slice(0, 240) + '"');
+      xlog('gen_chat_done', { seed: seed, tokens: r.tokens || null, provenance: 'model' });
+      scheduleSave();
+      return { provenance: 'model', text: msg.text, seed: seed };
+    } catch (e) {
+      var fallback = replyFor(userText, kind);
+      msg.text = fallback;
+      msg.provenance = 'scripted';
+      renderChat();
+      showCaption(fallback);
+      journalAppend('chat', 'Generation failed (' + (e && e.message ? e.message : e)
+        + '); the scripted fallback answered instead, badged scripted (seed was ' + seed + ').');
+      xlog('gen_chat_fallback', { seed: seed, error: String(e && e.message ? e.message : e), provenance: 'scripted' });
+      scheduleSave();
+      return { provenance: 'scripted', text: fallback, seed: seed };
+    }
+  })();
+  return lastChatPromise;
+}
 function sendChat(rawText, kind){
   var text = (rawText || '').trim();
-  if (!text) return;
+  if (!text) return lastChatPromise;
   addMessage('user', text);
   state.chatCount += 1;
   nudge({Interest: 6, Amusement: 4});
   if (state.chatCount === 1) journalAppend('chat', 'First chat with ' + state.beingName + '. The conversation begins.');
-  beingSay(replyFor(text, kind));
+  var p = dispatchBeingReply(text, kind);
   scheduleSave();
+  return p;
 }
 function feedBeing(){
   addMessage('user', 'Fed ' + state.beingName + ' a tensor snack');
@@ -4331,12 +4533,12 @@ function visitorSay(id, rawText){
   state.chatCount += 1;
   nudge({Interest: 5, Amusement: 3});
   journalAppend('jd', v.name + ' (in the room) said: "' + text + '" (origin: ' + v.origin + '). '
-    + 'The being\u2019s reply is the scripted chat layer, as labelled there.');
+    + 'The being\u2019s reply follows the chat provenance rules: model output when generation is ready, otherwise the scripted chat layer, as labelled there.');
   xlog('jd_say', {visitor: id, origin: v.origin, text: text});
   roomLog(v.name + ', standing in the room, said: "' + text + '"');
   beingAttendJD();
   catReactToJD('voice');
-  beingSay(replyFor(text, null));
+  dispatchBeingReply(text, null);
   scheduleSave();
 }
 

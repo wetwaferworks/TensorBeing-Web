@@ -106,7 +106,8 @@
     in the being's home, not its deity. The panels and buttons (the sky view) remain
     available at all times: those are the lab instruments, and the experiment
     needs them. The knock is for visiting. The being's replies to him are the same
-    scripted chat layer, labelled as such, until generation lands. The spawn
+    chat layer with its provenance labelled on each reply (model output when
+    generation is ready, scripted otherwise). The spawn
     mechanism is built generically, with room in its registry for a second
     embodied visitor (Elfie) to be added by configuration later; she has not been
     given a body in the room yet, and this page does not pretend otherwise.</p>
@@ -174,11 +175,12 @@
     separate workstreams, built and tested in their own directories in this repository;
     they are not yet wired into this page, so their rows below stay labelled
     <span class="badge scaffold">scaffold</span>. Pack seating is not wired into this
-    page either (the converter's seats below are the JavaScript demo's), and token
-    generation still refuses upstream: the engine's <span class="mono">interpret</span>
-    op says plainly that the transformer forward is not ported to wasm yet. Chat replies
-    are scripted and labelled scripted, and the converter demo runs on synthetic tensors
-    and says so at every step.</p>
+    page either (the converter's seats below are the JavaScript demo's). Chat is
+    wired to the engine generation bridge: when a pack is bound and generation is
+    ready, replies are labelled model output; otherwise they fall back to the
+    scripted layer, labelled scripted. The generation exports themselves land at
+    integration, so until then the fallback is what runs. The converter demo runs
+    on synthetic tensors and says so at every step.</p>
     <p><b>Weights policy:</b> no weights are hosted here and none are uploaded anywhere.
     For now, weights live on your own machine. Hosted weights for a first visit are a
     <span class="badge reserved">reserved</span> option, not the current design. The full
@@ -693,7 +695,7 @@
 
     <!-- Panel: Chat -->
     <section class="panel chatpanel" aria-labelledby="h-chat">
-      <h2 class="display" id="h-chat">Chat <span class="badge demo">scripted</span></h2>
+      <h2 class="display" id="h-chat">Chat <span class="badge real">model output when a pack is bound</span> <span class="badge demo">scripted fallback</span></h2>
       <div class="chatbox">
         <div class="chatlog" id="chatLog" aria-live="polite"></div>
         <div class="statusbar" id="chatStatus">STATUS: warming up</div>
@@ -707,11 +709,15 @@
         <button class="chip" type="button" id="feedBtn">Feed a tensor snack</button>
         <button class="chip" type="button" id="feelBtn">How do you feel?</button>
       </div>
-      <p class="dim small" style="margin-top:12px">Replies are scripted and state-aware,
-      exactly as labelled. The wasm engine session is live in this page now (see Reflect),
-      but it does not generate chat: its <span class="mono">interpret</span> op refuses
-      until the transformer forward is ported. The native tools already produce real
-      replies off real weights; the browser generation is the port, not a new invention.</p>
+      <p class="dim small" style="margin-top:12px">Provenance is labelled on every
+      reply. When a generation pack is bound in the engine and generation is ready,
+      the reply comes from the engine and is labelled
+      <span class="badge real">model output</span>. In every other case... no pack,
+      generation exports absent, or a generation error... the reply falls back to
+      the scripted, state-aware layer and is labelled
+      <span class="badge demo">scripted</span>. Scripted text is never presented as
+      model output. Until the generation exports land in engine.wasm, this page is
+      in the fallback state and says so in the chat status line.</p>
     </section>
 
     <div class="jdbar" id="jdBar" hidden>
