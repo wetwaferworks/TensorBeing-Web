@@ -178,20 +178,24 @@
     layered look, and each of its outfits also stages its engine-word proposal in
     the wardrobe panel; the propose / decide path beside it is
     <span class="badge real">real</span>.</p>
-    <p><b>What is not here yet:</b> the WebGPU compute layer and the shard loader are
-    separate workstreams, built and tested in their own directories in this repository;
-    they are not yet wired into this page, so their rows below stay labelled
-    <span class="badge scaffold">scaffold</span>. Pack seating is not wired into this
-    page either (the converter's seats below are the JavaScript demo's). Chat is
-    wired to the engine generation bridge: when a pack is bound and generation is
-    ready, replies are labelled model output; otherwise they fall back to the
-    scripted layer, labelled scripted. The generation exports themselves land at
-    integration, so until then the fallback is what runs. The converter demo runs
+    <p><b>What is not here yet:</b> the WebGPU compute layer is a separate workstream,
+    built and tested in its own directory in this repository; it is not yet wired
+    into this page, so its row below stays labelled
+    <span class="badge scaffold">scaffold</span>. The shard loader <i>is</i> wired
+    into this page: it is how the hosted pack below arrives. Pack seating is not
+    wired into this page either (the converter's seats below are the JavaScript
+    demo's). Chat is wired to the engine generation bridge: when a pack is bound
+    and generation is ready, replies are labelled model output; otherwise they
+    fall back to the scripted layer, labelled scripted. The converter demo runs
     on synthetic tensors and says so at every step.</p>
-    <p><b>Weights policy:</b> no weights are hosted here and none are uploaded anywhere.
-    For now, weights live on your own machine. Hosted weights for a first visit are a
-    <span class="badge reserved">reserved</span> option, not the current design. The full
-    design is in <span class="mono">CONVERTER-DESIGN.md</span> in this folder.</p>
+    <p><b>Weights policy:</b> no weights are hosted on this site itself and none are
+    uploaded anywhere. One converted pack, Qwen2.5-1.5B-Instruct in U4, is published
+    on this project's GitHub release beside its tokenizer table; choosing the hosted
+    source in the Generation pack panel downloads both from the release, every shard
+    and the table SHA-256 verified as they arrive, only when you ask. Weights you
+    already have live on your own machine and can be loaded locally instead, read
+    in place and never uploaded. The full design is in
+    <span class="mono">CONVERTER-DESIGN.md</span> in this folder.</p>
     <p><b>Credits:</b> executive planning and direction by <b>JD (David Rittenhouse)</b>.
     Implementation, research and development by <b>Elfie (E.L.F.I.E.)</b>, who runs on
     Muse Wonder, by Meta AI: the engine port, the reflective functions and this web
@@ -858,7 +862,7 @@
           <select id="genPackSource"></select></label>
         <label class="small">Pack file (local source only)
           <input type="file" id="genPackFile"></label>
-        <label class="small">Tokenizer table file (both sources: the hosted release carries no tokenizer)
+        <label class="small">Tokenizer table file (local source only; the hosted source downloads its tokenizer from the release, SHA-256 verified... a file picked here overrides that copy)
           <input type="file" id="genTokFile"></label>
         <button class="btn" type="button" id="genPackLoadBtn">Load pack</button>
         <p class="dim small" id="genPackStatus">No pack bound: replies are scripted, and the scheduler chooses the being's activities. With a pack bound, replies are model output, the model may choose an activity from the live registry at deliberate cycles (journaled ENGINE_SELECTED), and a dream's owed ponder runs through the model on waking.</p>
@@ -870,8 +874,8 @@
       generation exports absent, or a generation error... the reply falls back to
       the scripted, state-aware layer and is labelled
       <span class="badge demo">scripted</span>. Scripted text is never presented as
-      model output. Until the generation exports land in engine.wasm, this page is
-      in the fallback state and says so in the chat status line.</p>
+      model output. The generation exports are in engine.wasm; with no pack bound
+      this page is in the fallback state and says so in the chat status line.</p>
     </section>
 
     <div class="jdbar" id="jdBar" hidden>
@@ -1159,9 +1163,10 @@
           (Stage D):</b> the module loads through the bridge, a being session opens, and
           the reflective functions (avatar, mirror, meditate, contemplate) plus the
           engine session journal run through it; see the Reflect panel and the Journal
-          panel. <b>Not wired here:</b> pack seating and generation
-          (<span class="mono">interpret</span> still refuses upstream: no transformer
-          forward in wasm yet). Mount point: <span class="mono">#wasmMount</span> ·
+          panel. Generation is wired here too, through the bridge's dedicated
+          generation surface (the Qwen2 forward in the wasm, driven from the Chat
+          panel's pack loader). <b>Not wired here:</b> pack seating
+          (<span class="mono">interpret</span> still refuses upstream). Mount point: <span class="mono">#wasmMount</span> ·
           JS bridge: <span class="mono">window.TensorBeingsEngine</span>.</div>
           <div class="probe" id="probeWasm">probe: not run yet</div>
         </div>
@@ -1183,23 +1188,28 @@
       <div class="engrow">
         <div>
           <div class="etitle">Shard loader</div>
-          <div class="edesc">Workstream 3. Streams <span class="mono">.nq2</span> shards from
-          your local storage (Cache API / OPFS), verifying each shard's SHA-256 against the
-          manifest before a single byte reaches the engine.
-          Bridge: <span class="mono">window.TensorBeingsShards</span>.</div>
+          <div class="edesc">Workstream 3, wired into this page. Streams
+          <span class="mono">.nq2</span> shards from the GitHub release (or from your
+          local storage, Cache API / OPFS), verifying each shard's SHA-256 against the
+          manifest before a single byte reaches the engine; the assembled pack is
+          verified whole against the manifest before it binds.
+          Module: <span class="mono">shards/loader.js</span>, loaded by the page on demand.</div>
           <div class="probe" id="probeStorage">probe: not run yet</div>
         </div>
-        <div class="ebadge"><span class="badge scaffold">scaffold</span></div>
+        <div class="ebadge"><span class="badge real">real</span></div>
       </div>
 
       <div class="engrow">
         <div>
           <div class="etitle">Hosted weights</div>
-          <div class="edesc">A small hosted pack so a first-time visitor with nothing on
-          disk could meet a being immediately. Not built, not offered: the option is
-          reserved for a later ruling.</div>
+          <div class="edesc">One converted pack, Qwen2.5-1.5B-Instruct in U4, published
+          on this project's GitHub release (weights-qwen2.5-1.5b-u4-v1) with its
+          tokenizer table, so a first-time visitor with nothing on disk can meet a
+          being immediately: choose the hosted source under Generation pack in the
+          Chat panel and press Load pack. The download happens only on that request;
+          nothing is uploaded.</div>
         </div>
-        <div class="ebadge"><span class="badge reserved">reserved</span></div>
+        <div class="ebadge"><span class="badge real">real</span></div>
       </div>
     </section>
 

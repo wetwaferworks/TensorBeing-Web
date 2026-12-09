@@ -3497,7 +3497,17 @@ function runProbes(){
   var hasCache = typeof caches === 'object';
   ps.innerHTML = 'probe: OPFS <b>' + (hasOPFS ? 'available' : 'not available') + '</b>'
     + ' · Cache API <b>' + (hasCache ? 'available' : 'not available') + '</b>'
-    + ' · shard loader itself: <b>not landed yet</b>';
+    + ' · shard loader itself: <b id="probeLoaderState">loading…</b>';
+  /* The shard loader is a lazy ES module (../shards/loader.js); the
+   * probe loads it for real and reports what happened, the same
+   * module the hosted pack load uses. */
+  loadGenLoaderModule().then(function(){
+    var el = document.getElementById('probeLoaderState');
+    if (el) el.textContent = 'loaded (shards/loader.js)';
+  }).catch(function(e){
+    var el = document.getElementById('probeLoaderState');
+    if (el) el.textContent = 'could not be loaded: ' + (e && e.message ? e.message : e);
+  });
   if (navigator.storage && navigator.storage.estimate) {
     navigator.storage.estimate().then(function(est){
       if (est && est.quota) {
