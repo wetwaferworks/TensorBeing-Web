@@ -1,4 +1,4 @@
-/* udec_dtc_lane.h - the UDEC Split DTC lane for the TensorPets-Web port.
+/* udec_dtc_lane.h - the UDEC Split DTC lane for the Tensor Beings — Web Edition port.
  *
  * The kernels are Elfie's u_dtc_dec.c table-build and apply jobs (NTSE
  * plusone/), lifted out of their bench harness into a callable lane:
