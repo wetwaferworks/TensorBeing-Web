@@ -80,8 +80,8 @@ check(app.journalOf('art').some((e) => e.text.includes('painted') && e.text.incl
   'journal: the painting is journaled in the page journal with its origin');
 check(first.hung === null && ctx.state.artHung.every((s) => s === null) && ctx.unhungArt().length === 1,
   'paint: a visitor\u2019s invitation never hangs the piece; it waits in the gallery');
-check(app.el('easelArtG').innerHTML.includes('rect'),
-  'render: the easel shows the fresh piece, still wet');
+check(ctx.house.easelArtId === first.art.id,
+  'render: the easel shows the fresh piece, still wet (house.easelArtId, the canvas scene\'s easel record)');
 check(app.el('artGallery').children.length === 1
   && app.el('artGallery').children[0].textContent.includes(first.art.title),
   'render: the gallery lists the piece under its title');
@@ -94,8 +94,8 @@ const hungEv = lastX('art_hung');
 check(hungEv && hungEv.data.slot === 1 && hungEv.data.artworkId === 'art-1'
   && hungEv.data.origin === 'being-deliberate',
   'log: art_hung carries the slot, the artwork id and the being-deliberate origin');
-check(app.el('wallArt0G').innerHTML.includes('rect') && !app.el('wallArt1G').innerHTML.includes('rect'),
-  'render: slot 1\u2019s frame shows the piece; slot 2 is still bare');
+check(ctx.house.slotArtIds[0] === 'art-1' && ctx.house.slotArtIds[1] === null,
+  'render: slot 1\u2019s frame shows the piece; slot 2 is still bare (house.slotArtIds, pushed to the engine via setSlotArt)');
 
 /* ---- a deliberate cycle chooses painting, and hangs its own work ---- */
 ctx.lastDoneAt = {};
@@ -165,14 +165,14 @@ check(app.el('artOverlay').hidden === true, 'overlay: it closes again');
 /* ---- the bed: defaults, a change, and persistence ---- */
 check(ctx.state.bed.blanket === '#7A4FD0' && ctx.state.bed.pillow === '#FFF4E0',
   'bed: the defaults are the colors the bed was first drawn with');
-check(app.el('bedBlanket').getAttribute('fill') === '#7A4FD0'
-  && app.el('bedPillow').getAttribute('fill') === '#FFF4E0',
-  'bed: the bed in the home wears the saved colors');
+check(ctx.house.bedColors.blanket === '#7A4FD0'
+  && ctx.house.bedColors.pillow === '#FFF4E0',
+  'bed: the bed in the home wears the saved colors (house.bedColors, the bed piece\'s arg)');
 check(app.el('blanketSwatches').children.length === 8 && app.el('pillowSwatches').children.length === 8,
   'bed: eight blanket swatches and eight pillow swatches stand ready');
 ctx.setBedColor('blanket', '#B03A5B', 'visitor');
-check(ctx.state.bed.blanket === '#B03A5B' && app.el('bedBlanket').getAttribute('fill') === '#B03A5B'
-  && app.el('bedBlanketShade').getAttribute('fill') !== '#B03A5B',
+check(ctx.state.bed.blanket === '#B03A5B' && ctx.house.bedColors.blanket === '#B03A5B'
+  && ctx.house.bedColors.shade !== '#B03A5B',
   'bed: a new blanket color lands on the bed at once, shading and all');
 const bedEv = lastX('bed_colors');
 check(bedEv && bedEv.data.slot === 'blanket' && bedEv.data.color === '#B03A5B' && bedEv.data.origin === 'visitor',
@@ -185,7 +185,7 @@ const savedState = ctx.localStorage.getItem('tensorpets-web-state-v1');
 const savedJournal = ctx.localStorage.getItem('tensorpets-web-journal-v1');
 const app2 = await loadApp({ storage: { 'tensorpets-web-state-v1': savedState, 'tensorpets-web-journal-v1': savedJournal } });
 check(app2.ctx.state.bed.blanket === '#B03A5B' && app2.ctx.state.bed.pillow === '#FFF4E0'
-  && app2.el('bedBlanket').getAttribute('fill') === '#B03A5B',
+  && app2.ctx.house.bedColors.blanket === '#B03A5B',
   'bed: the colors persist across the state save / load, and the reloaded bed wears them');
 check(app2.ctx.state.art.length === ctx.state.art.length
   && app2.ctx.state.artHung.includes('art-1'),

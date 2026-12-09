@@ -68,6 +68,14 @@ const ALL = [
   ['phase6', 'phase6-smoke.mjs'],
   ['live-int', 'live-int-smoke.mjs'],
   ['knowledge-eval', 'knowledge-eval-smoke.mjs'],
+  ['station-parity', 'station-parity-smoke.mjs'],
+  ['gallery-unification', 'gallery-unification-smoke.mjs'],
+  ['art-a', 'art-a-smoke.mjs'],
+  ['art-b', 'art-b-smoke.mjs'],
+  ['house-engine', 'house-engine-smoke.mjs'],
+  ['art-a-contract', 'art-a-contract-smoke.mjs'],
+  ['art-b-contract', 'art-b-contract-smoke.mjs'],
+  ['house-engine-contract', 'house-engine-contract-smoke.mjs'],
 ];
 const wanted = process.argv.slice(2);
 const suite = wanted.length ? ALL.filter(([name]) => wanted.includes(name)) : ALL;

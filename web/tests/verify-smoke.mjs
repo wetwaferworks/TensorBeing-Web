@@ -101,9 +101,9 @@ check(ctx.originClassFor('definitely-not-a-real-origin', 'ponder') === null,
   check(s.schemaVersion === 2 && s.xlog[0].data.originClass === 'VISITOR_SUGGESTED' && s.xlog[0].data.customField === 'keep-me'
     && s.art[0].originClass === 'VISITOR_SUGGESTED' && s.art[0].customArtField === 7 && s.art[0].origin === 'being-visitor-occasion',
     'migration: v1 events and art gain classes additively; every original and custom field survives');
-  check(s.artHung.length === 14 && s.artHung[0] === 'art-keep' && s.artHungAt[0] === 4242
+  check(s.artHung.length === 15 && s.artHung[0] === 'art-keep' && s.artHungAt[0] === 4242
     && s.artHung.slice(2).every((x) => x === null),
-    'migration: the 2-slot gallery pads to 14 with the hanging and its hang time preserved in slot 1');
+    'migration: the 2-slot gallery pads to the unified 15 with the hanging and its hang time preserved in slot 1');
   check(s.xlog[1].data.originClass === null && s.xlog[1].data.note === 'unknown origin',
     'migration: an event whose origin is unknown gains originClass null (recorded, not guessed) and keeps its fields');
   check(s.xlog[2].data.originClass === 'SYSTEM_REQUIRED',
@@ -114,10 +114,10 @@ check(ctx.originClassFor('definitely-not-a-real-origin', 'ponder') === null,
   v1big.artHung = Array.from({ length: 20 }, (_, i) => 'art-' + i);
   v1big.artHungAt = Array.from({ length: 20 }, (_, i) => i);
   const a3 = await loadApp({ storage: { 'tensorpets-web-state-v1': JSON.stringify(v1big) } });
-  check(a3.ctx.state.artHung.length === 14 && a3.ctx.state.artHung[13] === 'art-13'
-    && Array.isArray(a3.ctx.state.artOverflowArchive) && a3.ctx.state.artOverflowArchive.length === 6
-    && a3.ctx.state.artOverflowArchive[5].artId === 'art-19' && a3.ctx.state.artOverflowArchive[5].hungAt === 19,
-    'migration: F-3 FIXED (Phase 6, Crew G): a v1 save with more than 14 hangings keeps slots 1 to 14 and archives slots 15 to 20, with hang times, in artOverflowArchive; nothing is dropped');
+  check(a3.ctx.state.artHung.length === 15 && a3.ctx.state.artHung[13] === 'art-13'
+    && Array.isArray(a3.ctx.state.artOverflowArchive) && a3.ctx.state.artOverflowArchive.length === 5
+    && a3.ctx.state.artOverflowArchive[4].artId === 'art-19' && a3.ctx.state.artOverflowArchive[4].hungAt === 19,
+    'migration: F-3 FIXED (Phase 6, Crew G): a v1 save with more than 15 hangings keeps slots 1 to 15 and archives slots 16 to 20, with hang times, in artOverflowArchive; nothing is dropped');
 
   /* v2 round trip: furniture placement records and studio-adjacent state. */
   const furn = JSON.parse(JSON.stringify(ctx.ensureFurniture()));
@@ -329,10 +329,10 @@ const redirectResp = (loc) => ({ ok: false, status: 302, headers: { get: (n) => 
   const doc = readFileSync(path.join(WEB_DIR, 'GALLERY-RECONCILIATION.md'), 'utf8');
   const scenePerRoom = {};
   ctx.GALLERY_SLOTS.forEach((s) => { scenePerRoom[s.room] = (scenePerRoom[s.room] || 0) + 1; });
-  check(ctx.GALLERY_SLOTS.length === 14 && scenePerRoom.living === 2 && scenePerRoom.bedroom === 2 && scenePerRoom.study === 2
+  check(ctx.GALLERY_SLOTS.length === 15 && scenePerRoom.living === 3 && scenePerRoom.bedroom === 2 && scenePerRoom.study === 2
     && scenePerRoom.art === 4 && scenePerRoom.kitchen === 2 && scenePerRoom.meditation === 2
-    && doc.includes('14 wall slots + 2 easel props'),
-    'gallery doc: the scene registry is 14 wall slots (living 2, bedroom 2, study 2, art 4, kitchen 2, meditation 2), as the reconciliation doc states');
+    && doc.includes('UNIFICATION: DONE'),
+    'gallery doc: the scene registry is the unified 15 (living 3, bedroom 2, study 2, art 4, kitchen 2, meditation 2), as the reconciliation doc\'s DONE section states');
   const engPerRoom = {};
   A.SLOT_TABLE.forEach((s) => { engPerRoom[s.room] = (engPerRoom[s.room] || 0) + 1; });
   check(A.SLOT_TABLE.length === 15 && engPerRoom['living-room'] === 3 && engPerRoom.studio === 4
@@ -343,9 +343,10 @@ const redirectResp = (loc) => ({ ok: false, status: 302, headers: { get: (n) => 
   const jsIds = A.SLOT_TABLE.map((s) => s.id).sort();
   check(JSON.stringify(cIds) === JSON.stringify(jsIds),
     'gallery doc: the C SLOT_TABLE and the JS SLOT_TABLE carry the identical 15 slot ids (' + jsIds.join(', ') + ')');
-  const easelFurn = ctx.DEFAULT_FURNITURE_PLACEMENTS.filter((f) => f.kind === 'display-easel');
-  check(easelFurn.length === 2 && easelFurn.every((f) => f.room === 'art' && f.display === true),
-    'gallery doc: the scene side really does carry its 2 studio display easels as furniture placement records, outside its slot table, as the doc states');
+  const easelFurn = ctx.DEFAULT_FURNITURE_PLACEMENTS.filter((f) => f.kind === 'gallery-slot' && f.slotKind === 'display-easel');
+  check(easelFurn.length === 2 && easelFurn.every((f) => f.room === 'art' && f.display === true)
+    && !ctx.DEFAULT_FURNITURE_PLACEMENTS.some((f) => f.kind === 'display-easel'),
+    'gallery doc: the scene side carries its 2 studio display easels as gallery slot records inside the unified table (the prop records folded in), as the doc\'s DONE section states');
 }
 
 /* ================= 7. baseline integrity ================= */
