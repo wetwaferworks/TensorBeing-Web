@@ -156,31 +156,138 @@ function originClassFor(origin, eventType){
   return null;
 }
 
-/* ================= Gallery display slots (JD's per-room ruling, 2026-12-08) =================
- * Every room carries two to three artwork display slots; the Art
- * Studio carries four; the house total is 14. Slot ids are keyed to
- * rooms so Crew D's gallery registry and Crew A's presentation work
- * consume the same table. rect is the art area in room SVG coords;
- * the frame drawn around it in index.html is rect grown by a few px.
- * This table is the SEED source: on first init (and on migration)
- * the slots also land in state.furniture as placement records. */
-var GALLERY_SLOTS = [
-  { id:'living-1',     room:'living',     rect:{x:405, y:19,  w:32, h:30} },
-  { id:'living-2',     room:'living',     rect:{x:405, y:71,  w:32, h:30} },
-  { id:'bedroom-1',    room:'bedroom',    rect:{x:124, y:20,  w:26, h:24} },
-  { id:'bedroom-2',    room:'bedroom',    rect:{x:90,  y:160, w:26, h:24} },
-  { id:'study-1',      room:'study',      rect:{x:600, y:20,  w:30, h:28} },
-  { id:'study-2',      room:'study',      rect:{x:600, y:145, w:30, h:28} },
-  { id:'art-1',        room:'art',        rect:{x:132, y:310, w:30, h:28} },
-  { id:'art-2',        room:'art',        rect:{x:170, y:310, w:30, h:28} },
-  { id:'art-3',        room:'art',        rect:{x:132, y:348, w:30, h:28} },
-  { id:'art-4',        room:'art',        rect:{x:170, y:348, w:30, h:28} },
-  { id:'meditation-1', room:'meditation', rect:{x:602, y:278, w:30, h:26} },
-  { id:'meditation-2', room:'meditation', rect:{x:602, y:314, w:30, h:26} },
-  { id:'kitchen-1',    room:'kitchen',    rect:{x:530, y:388, w:28, h:24} },
-  { id:'kitchen-2',    room:'kitchen',    rect:{x:575, y:388, w:28, h:24} }
+/* ================= Gallery display slots: the unified registry =================
+ * UNIFIED (Pixel House Engine integration, 2026-12-09; see
+ * GALLERY-RECONCILIATION.md): artstudio.js's SLOT_TABLE , the page
+ * mirror of art.c's SLOT_TABLE (15 slots, PCHIE_ART_SLOTS=15, slot
+ * numbers sealed as u8; engine C unchanged) , is the single page
+ * source. GALLERY_SLOTS is a DERIVATION from that table, in the
+ * same order, so scene index + 1 == engine slot number. Room keys
+ * map living-room -> living and studio -> art (the floor plan's
+ * keys); kind is preserved ('wall' | 'display-easel'). Each entry
+ * carries a pixel rect in the 640x480 house plan: wall slots sit
+ * on their room's north wall strip; the two easels stand at the
+ * Art Studio's display-easel floor positions. Final counts:
+ * Living Room 3, Bedroom 2, Study 2, Art Studio 4 (2 wall + 2
+ * easels), Kitchen 2, Meditation Space 2 = 15.
+ * artstudio.js loads before app.js in index.html; the FALLBACK
+ * rows below are an exact mirror used only when the studio module
+ * has not loaded (the headless harness loads app.js alone), and
+ * the gallery battery proves the mirror and the derivation agree
+ * with the real table. */
+var GALLERY_SLOT_FALLBACK = [
+  { id: 'living-room-1', room: 'living-room', kind: 'wall', x: 18, y: 22 },
+  { id: 'living-room-2', room: 'living-room', kind: 'wall', x: 46, y: 18 },
+  { id: 'living-room-3', room: 'living-room', kind: 'wall', x: 74, y: 22 },
+  { id: 'bedroom-1', room: 'bedroom', kind: 'wall', x: 24, y: 20 },
+  { id: 'bedroom-2', room: 'bedroom', kind: 'wall', x: 62, y: 20 },
+  { id: 'study-1', room: 'study', kind: 'wall', x: 28, y: 20 },
+  { id: 'study-2', room: 'study', kind: 'wall', x: 66, y: 20 },
+  { id: 'studio-1', room: 'studio', kind: 'wall', x: 16, y: 20 },
+  { id: 'studio-2', room: 'studio', kind: 'wall', x: 40, y: 20 },
+  { id: 'studio-easel-1', room: 'studio', kind: 'display-easel', x: 62, y: 46 },
+  { id: 'studio-easel-2', room: 'studio', kind: 'display-easel', x: 84, y: 46 },
+  { id: 'kitchen-1', room: 'kitchen', kind: 'wall', x: 30, y: 20 },
+  { id: 'kitchen-2', room: 'kitchen', kind: 'wall', x: 64, y: 20 },
+  { id: 'meditation-1', room: 'meditation', kind: 'wall', x: 30, y: 20 },
+  { id: 'meditation-2', room: 'meditation', kind: 'wall', x: 64, y: 20 }
 ];
+var GALLERY_ROOM_KEYS = { 'living-room': 'living', 'studio': 'art' };
+/* Room pixel rects in the house plan: the ROOMS percentage rects
+ * scaled by (6.4, 4.8). Spelled out here because ROOMS is defined
+ * further down the file; the house battery checks they agree. */
+var GALLERY_ROOM_PIXELS = {
+  bedroom:    { x: 0,   y: 0,   w: 215, h: 300 },
+  living:     { x: 215, y: 0,   w: 215, h: 480 },
+  study:      { x: 430, y: 0,   w: 210, h: 270 },
+  art:        { x: 0,   y: 300, w: 215, h: 180 },
+  meditation: { x: 430, y: 270, w: 210, h: 110 },
+  kitchen:    { x: 430, y: 380, w: 210, h: 100 }
+};
+function gallerySlotTable(){
+  return (typeof SLOT_TABLE !== 'undefined' && Array.isArray(SLOT_TABLE)) ? SLOT_TABLE : GALLERY_SLOT_FALLBACK;
+}
+function deriveGallerySlots(){
+  return gallerySlotTable().map(function(s){
+    var room = GALLERY_ROOM_KEYS[s.room] || s.room;
+    var rp = GALLERY_ROOM_PIXELS[room];
+    var w = s.kind === 'display-easel' ? 34 : 30;
+    var h = s.kind === 'display-easel' ? 40 : 28;
+    var cx = rp.x + Math.round((s.x / 100) * rp.w);
+    var x = Math.max(rp.x + 2, Math.min(rp.x + rp.w - w - 2, cx - Math.round(w / 2)));
+    var y = s.kind === 'display-easel'
+      ? Math.max(rp.y + 2, Math.min(rp.y + rp.h - h - 2, rp.y + Math.round((s.y / 100) * rp.h) - Math.round(h / 2)))
+      : rp.y + 6; /* the north wall strip */
+    return { id: s.id, room: room, kind: s.kind, rect: { x: x, y: y, w: w, h: h } };
+  });
+}
+var GALLERY_SLOTS = deriveGallerySlots();
 var GALLERY_SLOT_COUNT = GALLERY_SLOTS.length;
+/* ---- Gallery unification migration (old 14-slot order -> unified 15) ----
+ * Saves written before the unification index artHung / artHungAt
+ * and the furniture slot records by the OLD 14-slot order. The
+ * remap is by slot IDENTITY, never by position: old living-1 ->
+ * living-room-1, living-2 -> living-room-2, bedroom-1/2, study-1/2
+ * unchanged, art-1 -> studio-1, art-2 -> studio-2, art-3 ->
+ * studio-easel-1, art-4 -> studio-easel-2, meditation-1/2 and
+ * kitchen-1/2 unchanged; living-room-3 is new and starts empty.
+ * Entries beyond the old 14 keep their index so the v1 migration's
+ * overflow archive still sees them. Furniture gallery records are
+ * regenerated from the unified table (the two prop-easel-display
+ * records fold in as the easel slots' own records). Runs once per
+ * save, from loadPersisted's migration path, gated by the
+ * galleryUnified flag (fresh states are born unified). */
+var OLD_GALLERY_SLOT_IDS = [
+  'living-1', 'living-2', 'bedroom-1', 'bedroom-2', 'study-1', 'study-2',
+  'art-1', 'art-2', 'art-3', 'art-4', 'meditation-1', 'meditation-2',
+  'kitchen-1', 'kitchen-2'
+];
+var OLD_TO_NEW_SLOT_ID = {
+  'living-1': 'living-room-1', 'living-2': 'living-room-2',
+  'bedroom-1': 'bedroom-1', 'bedroom-2': 'bedroom-2',
+  'study-1': 'study-1', 'study-2': 'study-2',
+  'art-1': 'studio-1', 'art-2': 'studio-2',
+  'art-3': 'studio-easel-1', 'art-4': 'studio-easel-2',
+  'meditation-1': 'meditation-1', 'meditation-2': 'meditation-2',
+  'kitchen-1': 'kitchen-1', 'kitchen-2': 'kitchen-2'
+};
+function gallerySlotRecord(sl, i){
+  return { id: 'slot-' + sl.id, kind: 'gallery-slot', room: sl.room, slot: i,
+           slotKind: sl.kind, display: sl.kind === 'display-easel' ? true : undefined,
+           rect: { x: sl.rect.x, y: sl.rect.y, w: sl.rect.w, h: sl.rect.h },
+           x: sl.rect.x + Math.round(sl.rect.w / 2), y: sl.rect.y + Math.round(sl.rect.h / 2) };
+}
+function unifyGalleryState(s){
+  if (Array.isArray(s.artHung)) {
+    var oldH = s.artHung, oldT = Array.isArray(s.artHungAt) ? s.artHungAt : [];
+    var n = Math.max(GALLERY_SLOT_COUNT, oldH.length);
+    var nh = [], nt = [];
+    for (var i = 0; i < n; i++) { nh.push(null); nt.push(0); }
+    OLD_GALLERY_SLOT_IDS.forEach(function(oldId, oi){
+      var ni = -1;
+      for (var j = 0; j < GALLERY_SLOTS.length; j++) if (GALLERY_SLOTS[j].id === OLD_TO_NEW_SLOT_ID[oldId]) ni = j;
+      if (ni >= 0) { nh[ni] = oldH[oi] != null ? oldH[oi] : null; nt[ni] = typeof oldT[oi] === 'number' ? oldT[oi] : 0; }
+    });
+    for (var k = OLD_GALLERY_SLOT_IDS.length; k < oldH.length; k++) {
+      nh[k] = oldH[k] != null ? oldH[k] : null;
+      nt[k] = typeof oldT[k] === 'number' ? oldT[k] : 0;
+    }
+    s.artHung = nh; s.artHungAt = nt;
+  }
+  if (Array.isArray(s.furniture)) {
+    var kept = s.furniture.filter(function(f){
+      return f && f.kind !== 'gallery-slot' && f.kind !== 'display-easel';
+    });
+    var at = -1;
+    s.furniture.forEach(function(f, i){ if (at < 0 && f && (f.kind === 'gallery-slot' || f.kind === 'display-easel')) at = i; });
+    var recs = GALLERY_SLOTS.map(gallerySlotRecord);
+    if (at < 0) kept = kept.concat(recs);
+    else kept = kept.slice(0, at).concat(recs).concat(kept.slice(at));
+    s.furniture = kept;
+  }
+  s.galleryUnified = true;
+  return s;
+}
 function galleryNulls(){ var a = []; for (var i = 0; i < GALLERY_SLOT_COUNT; i++) a.push(null); return a; }
 function galleryZeros(){ var a = []; for (var i = 0; i < GALLERY_SLOT_COUNT; i++) a.push(0); return a; }
 var JOURNAL_KEY = 'tensorpets-web-journal-v1';
@@ -240,7 +347,12 @@ function defaultState(){
      * yet"; ensureFurniture() seeds DEFAULT_FURNITURE_PLACEMENTS on
      * first init and the v2 migration seeds it for older saves. The
      * scene renders its props and slots from these records. */
-    furniture: null
+    furniture: null,
+    /* Gallery unification marker: fresh states are born on the
+     * unified 15-slot registry; saves predating it lack the flag
+     * (or carry false) and are remapped by unifyGalleryState() on
+     * load. */
+    galleryUnified: true
   };
 }
 var state = defaultState();
@@ -381,6 +493,7 @@ function salvageState(parsed){
   take('artOverflowArchive', arr);
   take('artCount', num);
   take('furniture', function(v){ return v === null || Array.isArray(v); });
+  take('galleryUnified', function(v){ return typeof v === 'boolean'; });
   /* Unknown fields are the visitor's too: preserve them as stored,
    * exactly as the migration preserves custom fields. */
   Object.keys(parsed).forEach(function(k){
@@ -418,12 +531,16 @@ function loadPersisted(){
             + '. This is a recovery of the stored save, not a fresh start.' };
       }
       if (fromVersion < STATE_SCHEMA_VERSION) migrateStateV1toV2(state);
+      /* Gallery unification: a save that predates it (no flag, or
+       * the flag false) has its hangings and furniture slot records
+       * remapped from the old 14-slot order by slot identity. */
+      if (!('galleryUnified' in parsed) || parsed.galleryUnified === false) unifyGalleryState(state);
       if (state.migrationArchiveCount) {
         if (!loadRecovery) loadRecovery = { kind: 'migration', kept: [], dropped: [], notice: '' };
         loadRecovery.migrationArchiveCount = state.migrationArchiveCount;
         loadRecovery.notice = (loadRecovery.notice ? loadRecovery.notice + ' ' : '')
           + 'The schema migration archived ' + state.migrationArchiveCount
-          + ' gallery hanging(s) beyond the 14 slots into artOverflowArchive instead of dropping them.';
+          + ' gallery hanging(s) beyond the ' + GALLERY_SLOT_COUNT + ' slots into artOverflowArchive instead of dropping them.';
         delete state.migrationArchiveCount;
       }
       if (!state.wardrobe || typeof state.wardrobe !== 'object') state.wardrobe = defaultWardrobe();
@@ -4612,11 +4729,7 @@ var DEFAULT_FURNITURE_PLACEMENTS = [
   stationPlacement('cattoys', 'living', {x:64, y:87}),
   stationPlacement('catbowl', 'kitchen', {x:75, y:88}),
   stationPlacement('catlitter', 'art', {x:16, y:89})
-].concat(GALLERY_SLOTS.map(function(sl, i){
-  return { id:'slot-' + sl.id, kind:'gallery-slot', room: sl.room, slot: i,
-           rect: {x: sl.rect.x, y: sl.rect.y, w: sl.rect.w, h: sl.rect.h},
-           x: sl.rect.x + Math.round(sl.rect.w / 2), y: sl.rect.y + Math.round(sl.rect.h / 2) };
-})).concat([
+].concat(GALLERY_SLOTS.map(gallerySlotRecord)).concat([
   { id:'prop-sofa',    kind:'sofa',         room:'living',     x:300, y:285 },
   { id:'prop-chair',   kind:'chair',        room:'living',     x:392, y:285 },
   { id:'prop-bookshelf', kind:'bookshelf',  room:'study',      x:464, y:153 },
@@ -4624,8 +4737,9 @@ var DEFAULT_FURNITURE_PLACEMENTS = [
   { id:'prop-pantry',  kind:'pantry',       room:'kitchen',    x:620, y:408, affordance:'pantry' },
   { id:'prop-stove',   kind:'stove',        room:'kitchen',    x:545, y:398, affordance:'stove' },
   { id:'prop-table',   kind:'table',        room:'kitchen',    x:600, y:460, affordance:'table' },
-  { id:'prop-easel-display-1', kind:'display-easel', room:'art', x:165, y:415, display:true },
-  { id:'prop-easel-display-2', kind:'display-easel', room:'art', x:165, y:458, display:true },
+  /* The two display easels are no longer separate prop records:
+   * they folded into the gallery as the studio-easel-1/2 slot
+   * records above (gallery unification). */
   { id:'prop-plant-meditation', kind:'plant', room:'meditation', x:455, y:362 }
 ]);
 function ensureFurniture(){
