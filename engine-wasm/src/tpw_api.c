@@ -975,6 +975,8 @@ static const char *tpw_pick_kind(const pchie_art_slot_info *i) { return i->kind;
 int tpw_being_art_slot_name(int slot, char *out, size_t cap) { return tpw_art_slot_str(tpw_pick_name, slot, out, cap, "tpw_being_art_slot_name"); }
 int tpw_being_art_slot_room(int slot, char *out, size_t cap) { return tpw_art_slot_str(tpw_pick_room, slot, out, cap, "tpw_being_art_slot_room"); }
 int tpw_being_art_slot_kind(int slot, char *out, size_t cap) { return tpw_art_slot_str(tpw_pick_kind, slot, out, cap, "tpw_being_art_slot_kind"); }
+int tpw_being_art_slot_x(int slot) { const pchie_art_slot_info *i = pchie_art_slot_info_get(slot); return i ? i->pos_x : -1; }
+int tpw_being_art_slot_y(int slot) { const pchie_art_slot_info *i = pchie_art_slot_info_get(slot); return i ? i->pos_y : -1; }
 int tpw_being_art_replay(int id) {
     if (tpw_art_ready("tpw_being_art_replay") != 0) return -1;
     bool match = false;

@@ -50,14 +50,14 @@ struct pchie_art_studio {
  * slots and two display easels), kitchen 2, meditation space 2.
  * Total 15. Data only: adjust counts here, nowhere else. */
 static const pchie_art_slot_info SLOT_TABLE[PCHIE_ART_SLOTS] = {
-    {"living-room-1", "living-room", "wall"}, {"living-room-2", "living-room", "wall"},
-    {"living-room-3", "living-room", "wall"}, {"bedroom-1", "bedroom", "wall"},
-    {"bedroom-2", "bedroom", "wall"},         {"study-1", "study", "wall"},
-    {"study-2", "study", "wall"},             {"studio-1", "studio", "wall"},
-    {"studio-2", "studio", "wall"},           {"studio-easel-1", "studio", "display-easel"},
-    {"studio-easel-2", "studio", "display-easel"}, {"kitchen-1", "kitchen", "wall"},
-    {"kitchen-2", "kitchen", "wall"},         {"meditation-1", "meditation", "wall"},
-    {"meditation-2", "meditation", "wall"}};
+    {"living-room-1", "living-room", "wall", 18, 22}, {"living-room-2", "living-room", "wall", 46, 18},
+    {"living-room-3", "living-room", "wall", 74, 22}, {"bedroom-1", "bedroom", "wall", 24, 20},
+    {"bedroom-2", "bedroom", "wall", 62, 20},         {"study-1", "study", "wall", 28, 20},
+    {"study-2", "study", "wall", 66, 20},             {"studio-1", "studio", "wall", 16, 20},
+    {"studio-2", "studio", "wall", 40, 20},           {"studio-easel-1", "studio", "display-easel", 62, 46},
+    {"studio-easel-2", "studio", "display-easel", 84, 46}, {"kitchen-1", "kitchen", "wall", 30, 20},
+    {"kitchen-2", "kitchen", "wall", 64, 20},         {"meditation-1", "meditation", "wall", 30, 20},
+    {"meditation-2", "meditation", "wall", 64, 20}};
 const pchie_art_slot_info *pchie_art_slot_info_get(int slot) {
     return slot >= 1 && slot <= PCHIE_ART_SLOTS ? &SLOT_TABLE[slot - 1] : NULL;
 }

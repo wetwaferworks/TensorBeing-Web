@@ -208,10 +208,19 @@ const pchie_artwork_record *pchie_art_record_by_id(const pchie_art_studio *s, ui
  * changing any logic. Studio slots of kind "display-easel" are display
  * easels: furniture the gallery can target, distinct from the working
  * easel where painting happens. */
+/* A slot is a PLACEMENT RECORD owned by resident state (JD's roadmap
+ * note, 2026-12-08): stable id, kind, room and position, the same shape
+ * Crew B models room furniture in, so furniture placement persists as
+ * resident state (directive section 13). Position is the slot's anchor
+ * on the room's percentage grid; the values here are the registry's
+ * starting placement, adjustable as data at integration. No shopping
+ * or refurnishing behavior is built on this shape in this phase. */
 typedef struct {
-    const char *name; /* e.g. "living-room-1", "studio-easel-1" */
+    const char *name; /* the stable id, e.g. "living-room-1", "studio-easel-1" */
     const char *room; /* e.g. "living-room", "studio" */
     const char *kind; /* "wall" or "display-easel" */
+    int pos_x;        /* room percentage grid anchor */
+    int pos_y;
 } pchie_art_slot_info;
 const pchie_art_slot_info *pchie_art_slot_info_get(int slot); /* 1..PCHIE_ART_SLOTS, else NULL */
 

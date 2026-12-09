@@ -15,7 +15,8 @@
  * colors, and the ten starter outfits), logcopy (the scrolling
  * session log: full history, scroll behavior, and the copy buttons
  * for the narration log and the experiment log, http fallback
- * included). They are slow on purpose
+ * included), studio (the Art Studio: deterministic op canvas,
+ * undo/redo, symbolic inspect, records, replay, the 15-slot gallery). They are slow on purpose
  * where the page is slow: ponder and rest beats run at their real
  * lengths.
  */
@@ -31,6 +32,7 @@ const ALL = [
   ['dream', 'dream-smoke.mjs'],
   ['home', 'home-smoke.mjs'],
   ['logcopy', 'logcopy-smoke.mjs'],
+  ['studio', 'studio-smoke.mjs'],
 ];
 const wanted = process.argv.slice(2);
 const suite = wanted.length ? ALL.filter(([name]) => wanted.includes(name)) : ALL;
