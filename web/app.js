@@ -5586,7 +5586,13 @@ function buildDreamPonderPrompt(rec){
   var chain = rec.fragments.length
     ? rec.fragments.map(function(f){ return f.gist; }).join(' \u2192 ')
     : '(the dream window was empty)';
-  function clean(t){ return String(t || '').replace(/<\|im_(start|end)\|>/g, '').slice(0, 900); }
+  /* The chain is the ponder's argument, the dream's own output: it is
+   * carried whole, however long it runs. Only the chat-template
+   * markers are stripped from it; a length cap here would silently
+   * drop the dream's later fragments before the ponder ever saw
+   * them (Phase 4 audit, Lane C4, 2026-12-09: the earlier 900-char
+   * slice did exactly that, and the dream battery now pins it). */
+  function clean(t){ return String(t || '').replace(/<\|im_(start|end)\|>/g, ''); }
   return '<|im_start|>system\nYou are ' + state.beingName + ', a small friendly Tensor Being. '
     + context.text.replace(/\n/g, ' ') + '<|im_end|>\n'
     + '<|im_start|>user\nYou have just woken from a dream (' + rec.id + '). In the dream, these moments from your home recombined, in this order: '
