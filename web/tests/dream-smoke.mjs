@@ -38,6 +38,17 @@ const wakeIdx = src.indexOf('engineWakeCall();');
 const ponderIdx = src.indexOf('Waking ponder (JD');
 check(wakeIdx > 0 && ponderIdx > wakeIdx, 'seam: the engine wake call precedes the waking-ponder block');
 
+/* ---- Phase 4 audit pins (Lane C4, 2026-12-09): source seams for the
+ * seven-step sequence. These pin the shape of the code the behavioral
+ * sections below then exercise. Protocol evidence only: the stub
+ * bridges in this battery prove the page-layer protocol, not a real
+ * model demonstration. ---- */
+check((src.match(/runDream\(session, cfg\);/g) || []).length === 1
+  && src.includes("if (!session.dream && cfg.mode !== 'DREAM-00'"),
+  'phase4 A: runDream has exactly one call site, guarded by !session.dream, so at most one dream can run per sleep and the final dream is that dream');
+check(src.includes('var dream = session.dream;'),
+  'phase4 B: the wake captures the sleep session\u2019s own dream object, the very record runDream produced, before the session is released');
+
 const app = await loadApp();
 const { ctx } = app;
 app.pinEmotions();
@@ -205,6 +216,9 @@ check(outcome00.includes('DREAM-00 ran') && outcome00.includes('no dream cycle r
   'DREAM-00: the sleep reports itself as the control (rest, no dream inference)');
 check(!xlog('dream').some((e) => e.data.sleepId === sess00) && xlog('ponder').length === pondersBefore,
   'DREAM-00: no dream is recorded and no ponder is forced on waking');
+check(!xlog('dream_pondered').some((e) => e.data.sleepId === sess00)
+  && !xlog('dream_ponder_model').some((e) => e.data.sleepId === sess00),
+  'phase4 E: the DREAM-00 sleep makes no ponder claim of any kind (no dream_pondered, no dream_ponder_model, not even a not-run record)');
 ctx.state.dreamCfg = { mode: 'DREAM-03', alpha: 0.35, window: 150 };
 
 /* ---- the sky Wake control: the one interruption a sleep accepts ---- */
@@ -219,6 +233,148 @@ check(outcomeW.includes('woken early') && lastX('wake_request') && lastX('wake_r
 check(ctx.sleepState === 'awake' && !ctx.sleepSession, 'wake control: the being is awake and ordinary life resumes');
 ctx.SLEEP_DURATION_MS = 3000;
 ctx.SLEEP_DREAM_AT_MS = 800;
+
+/* ---- Phase 4 audit (Lane C4): the full-form waking ponder, pinned
+ * with a stub generation bridge (protocol evidence, not a real model
+ * demonstration). The stub implements the engine.js generation
+ * contract exactly as the phase5 battery's stub does. ---- */
+function makeGenStub(words) {
+  const stub = {
+    _state: 0, _idx: 0, _text: '', words: words || ['stub ponder text'],
+    calls: [], prompt: null, seed: null, memfs: {},
+    genAvailable() { return true; },
+    genMissingExports() { return []; },
+    genState() { return this._state; },
+    memfsAdd(name, bytes) { this.memfs[name] = bytes; return { ok: true, name, bytes: bytes.length }; },
+    genInit(pack, tok) { this.calls.push(['genInit', pack, tok]); this._state = 1; return { ok: true, state: 1 }; },
+    genBegin(prompt, o) {
+      this.calls.push(['genBegin']);
+      this.prompt = prompt; this.seed = o && o.seed; this._idx = 0; this._text = ''; this._state = 2;
+      return { ok: true, state: 2, seed: this.seed };
+    },
+    genNext() {
+      if (this._idx >= this.words.length) { this._state = 3; return { ok: true, token: -1, done: true, state: 3 }; }
+      this._text += this.words[this._idx];
+      const tok = 100 + this._idx;
+      this._idx++;
+      return { ok: true, token: tok, done: false, state: 2 };
+    },
+    genOutputText() { return { ok: true, text: this._text, length: this._text.length }; },
+  };
+  return stub;
+}
+function gistsInOrder(prompt, fragments) {
+  let last = -1;
+  for (const f of fragments) {
+    const i = prompt.indexOf(f.gist);
+    if (i < 0 || i < last) return false;
+    last = i;
+  }
+  return true;
+}
+{
+  const appP = await loadApp();
+  const ctxP = appP.ctx;
+  appP.pinEmotions();
+
+  /* C, unit level: the prompt builder must carry the dream's OWN
+   * output, the full ordered fragment chain, however long it runs.
+   * A synthetic record with long gists forces a chain well past any
+   * short cap: every gist must survive, in order, with the dream id. */
+  const longFrags = [];
+  for (let i = 0; i < 8; i++) longFrags.push({ seq: 100 + i, type: 'reading', cls: 'reading',
+    gist: 'phase4-fragment-' + i + ' ' + 'y'.repeat(160) });
+  const synthPrompt = ctxP.buildDreamPonderPrompt({ id: 'dream-phase4-synth', fragments: longFrags });
+  check(gistsInOrder(synthPrompt, longFrags) && synthPrompt.includes('dream-phase4-synth'),
+    'phase4 C: buildDreamPonderPrompt carries EVERY fragment gist of the dream, in order, plus the dream id (no truncation of the chain)');
+
+  /* A real dreamt sleep with a pack bound (the stub). A marker event
+   * goes into the log first so the dream has a uniquely identifiable
+   * fragment for the classification pin below. */
+  const stubP = makeGenStub(['The dream felt like ', 'rain on warm tensors.']);
+  ctxP.window.TensorBeingsEngine = stubP;
+  await ctxP.genLoadLocalBytes(new Uint8Array([1]), new Uint8Array([2]), {});
+  ctxP.state.dreamCfg = { mode: 'DREAM-01', alpha: 0.35, window: 150 };
+  ctxP.xlog('jd_say', { text: 'an ordinary remark before sleep' });
+  ctxP.xlog('jd_say', { text: 'ZEBRAQUARTZ marker remark, said just before sleep, remembered' });
+  ctxP.SLEEP_DURATION_MS = 3000; ctxP.SLEEP_DREAM_AT_MS = 800; ctxP.SLEEP_POLL_MS = 100; ctxP.WAKE_BEAT_MS = 60;
+  await ctxP.startSleep('visitor', 90210);
+  const dreamP = ctxP.lastDream;
+  check(!!dreamP && appP.xlogOf('dream').filter((e) => e.data.sleepId === dreamP.sleepId).length === 1,
+    'phase4 A: exactly one dream event for this sleep, and lastDream is its record');
+  check(!!dreamP && JSON.stringify(appP.xlogOf('dream')[0].data.fragments) === JSON.stringify(dreamP.fragments)
+    && JSON.stringify(appP.xlogOf('dream')[0].data.fragmentSeqs) === JSON.stringify(dreamP.fragmentSeqs),
+    'phase4 B: the dream event in the experiment log carries the identical fragment chain the cycle produced (nothing dropped, truncated or replaced)');
+  check(!!stubP.prompt && gistsInOrder(stubP.prompt, dreamP.fragments) && stubP.prompt.includes(dreamP.id),
+    'phase4 C: the waking ponder\u2019s GENERATE prompt carries every fragment gist of that sleep\u2019s dream, in order, plus the dream id');
+  const ponderEvP = appP.xlogOf('ponder').filter((e) => e.data.dreamId === dreamP.id);
+  check(ponderEvP.length === 1 && ponderEvP[0].data.subject.includes(dreamP.id),
+    'phase4 C: the citation-only ponder\u2019s subject cites the same dream id');
+  const seqP = ctxP.state.xlog.map((e) => e.type)
+    .filter((t) => ['sleep', 'dream', 'wake', 'ponder', 'dream_pondered', 'dream_ponder_model'].includes(t));
+  check(JSON.stringify(seqP) === JSON.stringify(['sleep', 'dream', 'wake', 'ponder', 'dream_pondered', 'dream_ponder_model']),
+    'phase4 D: experiment log order for a dreamt sleep with a pack bound is sleep, dream, wake, ponder, dream_pondered, dream_ponder_model');
+  check(dreamP.fragments.some((f) => f.gist.includes('ZEBRAQUARTZ')),
+    'phase4 F setup: the marker remark really is one of the dream\u2019s fragments');
+  const genCtxP = ctxP.buildGenContext('dream-ponder');
+  check(!genCtxP.text.includes('ZEBRAQUARTZ')
+    && genCtxP.memoryRefs.every((r) => !r.startsWith('dream')),
+    'phase4 F: dream material never enters buildGenContext\u2019s decided memory references or its text (the dream is not decided memory)');
+  await appP.flushJournal();
+  const modelJournalP = appP.journalOf('ponder').find((e) => e.text.includes('MODEL_INFERENCE'));
+  check(!!modelJournalP && modelJournalP.text.includes('classified as a Ponder over a Dream')
+    && modelJournalP.text.includes('neither is an Experience'),
+    'phase4 F: the page journal\u2019s model ponder entry classifies the material as a Ponder over a Dream, never an Experience');
+  ctxP.state.dreamCfg = { mode: 'DREAM-03', alpha: 0.35, window: 150 };
+}
+
+/* ---- Phase 4 E: a sleep the visitor ends before the dream point
+ * produces no ponder and no ponder claim of any kind ---- */
+{
+  const appW = await loadApp();
+  const ctxW = appW.ctx;
+  appW.pinEmotions();
+  ctxW.SLEEP_DURATION_MS = 30000; ctxW.SLEEP_DREAM_AT_MS = 60000; ctxW.SLEEP_POLL_MS = 100; ctxW.WAKE_BEAT_MS = 60;
+  const longSleepW = ctxW.startSleep('visitor', 5150);
+  for (let i = 0; i < 60 && ctxW.sleepState !== 'sleeping'; i++) await sleep(50);
+  ctxW.wakeBeingVisitor();
+  const outcomeW2 = await longSleepW;
+  await appW.flushJournal();
+  check(outcomeW2.includes('woken early') && appW.xlogOf('dream').length === 0
+    && appW.xlogOf('ponder').length === 0 && appW.xlogOf('dream_pondered').length === 0
+    && appW.xlogOf('dream_ponder_model').length === 0 && appW.journalOf('ponder').length === 0,
+    'phase4 E: a visitor-woken sleep with no dream produces NO waking ponder and no ponder claim of any kind');
+}
+
+/* ---- Phase 4 B: what preservation survives a reload. The saved page
+ * state (experiment log) and the saved page journal are captured
+ * exactly as saveNow wrote them, and a fresh page loads from them. ---- */
+{
+  const appR = await loadApp();
+  const ctxR = appR.ctx;
+  appR.pinEmotions();
+  ctxR.state.dreamCfg = { mode: 'DREAM-01', alpha: 0.35, window: 150 };
+  ctxR.xlog('jd_say', { text: 'a remark the reload test will dream about, kept whole' });
+  ctxR.xlog('reading', { action: 'read', title: 'A Reloadable Title' });
+  ctxR.SLEEP_DURATION_MS = 2500; ctxR.SLEEP_DREAM_AT_MS = 600; ctxR.SLEEP_POLL_MS = 100; ctxR.WAKE_BEAT_MS = 60;
+  await ctxR.startSleep('visitor', 60606);
+  await appR.flushJournal();
+  const dreamR = ctxR.lastDream;
+  const savedState = ctxR.localStorage.getItem('tensorpets-web-state-v1');
+  const savedJournal = ctxR.localStorage.getItem('tensorpets-web-journal-v1');
+  const appR2 = await loadApp({ storage: {
+    'tensorpets-web-state-v1': savedState,
+    'tensorpets-web-journal-v1': savedJournal,
+  }});
+  const reloadedDream = appR2.xlogOf('dream').find((e) => e.data.dreamId === dreamR.id);
+  check(!!reloadedDream && JSON.stringify(reloadedDream.data.fragments) === JSON.stringify(dreamR.fragments)
+    && JSON.stringify(reloadedDream.data.fragmentSeqs) === JSON.stringify(dreamR.fragmentSeqs),
+    'phase4 B: across a reload, the persisted experiment log preserves the dream\u2019s full fragment chain byte for byte');
+  check(appR2.journalOf('dream').some((e) => e.text.includes(dreamR.id))
+    && appR2.journalOf('wake').some((e) => e.text.includes('A dream occurred: ' + dreamR.id))
+    && appR2.journalOf('ponder').some((e) => e.text.includes(dreamR.id)),
+    'phase4 B: across a reload, the persisted page journal preserves the dream entry, the wake entry naming it, and the waking ponder citing it');
+}
 
 /* ---- the engine, present: the port's linkage (substitute battery, integrated) ---- */
 function mockEngine() {
@@ -252,5 +408,18 @@ const dreamCalls = mock.calls.filter((c) => c === 'dream').length;
 check(ctx.engineDreamCall({ id: 'sleep-x', seed: 1, dream: null }, { mode: 'DREAM-00', alpha: 0.35, baseCount: 6 }) === null
   && mock.calls.filter((c) => c === 'dream').length === dreamCalls,
   'engine: DREAM-00 never calls the engine dream');
+
+/* ---- Phase 4 D: the engine-side ordering, at the page seam. The
+ * mock bridge stands in for the engine journal: its call order is
+ * the order the page asked the engine to seal, SLEEP (28) then
+ * DREAM (29) then WAKE (30), and the wake's own return carries the
+ * PONDER_OWED citation (31) for the same dream. The engine journal's
+ * internal seal order is engine-side and is covered by the engine's
+ * own verification, not by this page battery. ---- */
+check(mock.calls.indexOf('sleep') >= 0 && mock.calls.indexOf('sleep') < mock.calls.indexOf('dream')
+  && mock.calls.indexOf('dream') < mock.calls.indexOf('wake'),
+  'phase4 D: the page drives the engine in seal order: sleep (28) before dream (29) before wake (30)');
+check(eSleep.seq < eDream.seq && eDream.seq < eWake.seq && eWake.data.ponderOwed === true,
+  'phase4 D: the experiment log\u2019s engine echoes stand in the same order, and the wake echo carries the PONDER_OWED citation (31)');
 
 process.exit(check.finish() ? 0 : 1);
