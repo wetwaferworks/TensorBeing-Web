@@ -78,8 +78,23 @@ var REFLECT_EVENT_NAMES = {
   30: 'WAKE (dream act, event 30)',
   31: 'PONDER_OWED (wake-ponder citation, event 31)',
   32: 'BODY_STATE (body transition, event 32)',
-  33: 'BODY_BOOTSTRAP (body bootstrap, event 33)'
+  33: 'BODY_BOOTSTRAP (body bootstrap, event 33)',
+  /* Art studio codes 48..55 are a PROVISIONAL block (art.h), taken to
+   * avoid the generation campaign's allocation after 33 and flagged
+   * [PROVISIONAL, pending Elfie ratification] in PORT-INVENTORY.md. */
+  48: 'ART_CREATE (art canvas, event 48, PROVISIONAL)',
+  49: 'ART_OP (art drawing op, event 49, PROVISIONAL)',
+  50: 'ART_UNDO (art undo, event 50, PROVISIONAL)',
+  51: 'ART_REDO (art redo, event 51, PROVISIONAL)',
+  52: 'ART_SAVE (artwork record, event 52, PROVISIONAL)',
+  53: 'ART_DISPLAY (art display, event 53, PROVISIONAL)',
+  54: 'ART_REMOVE (art remove display, event 54, PROVISIONAL)',
+  55: 'ART_ARCHIVE (art archive, event 55, PROVISIONAL)'
 };
+
+/* Artwork origins (art.h): provenance on every record, never relabeled. */
+var ART_ORIGINS = { procedural: 0, visitor: 1, engineOp: 2 };
+var ART_ORIGIN_NAMES = ['procedural', 'visitor', 'engine-op'];
 
 /* The body schema's numeric vocabularies (body.h), for callers that
  * drive the step/apply verbs. The NAMES always come back from the
@@ -658,6 +673,185 @@ function createEngineBridge(opts) {
       return { ok: true, text: text, tokens: tokens, seed: begun.seed, state: this.genState() };
     },
 
+
+    /* ---- art studio ---- */
+    /* The session's studio (native art module): a deterministic
+     * pixel-art canvas whose pixels are a pure function of its ordered
+     * op list. No canvas exists until artCreate. Every drawing call
+     * seals its event (48..55, PROVISIONAL) in the engine; reads seal
+     * nothing. Inspection is SYMBOLIC (dimensions, palette, per-row
+     * color runs, named shapes), never a claim of visual perception. */
+    artCreate: function (w, h) {
+      var bad = needSession('tpw_being_art_create'); if (bad) return bad;
+      if (ex.tpw_being_art_create(w | 0, h | 0) !== 0) return fail('tpw_being_art_create');
+      return { ok: true, width: ex.tpw_being_art_width(), height: ex.tpw_being_art_height() };
+    },
+    artSelect: function (color) {
+      var bad = needSession('tpw_being_art_select'); if (bad) return bad;
+      if (ex.tpw_being_art_select(color | 0) !== 0) return fail('tpw_being_art_select');
+      return { ok: true, color: ex.tpw_being_art_current_color() };
+    },
+    artPixel: function (x, y) {
+      var bad = needSession('tpw_being_art_pixel'); if (bad) return bad;
+      if (ex.tpw_being_art_pixel(x | 0, y | 0) !== 0) return fail('tpw_being_art_pixel');
+      return { ok: true };
+    },
+    artLine: function (x0, y0, x1, y1) {
+      var bad = needSession('tpw_being_art_line'); if (bad) return bad;
+      if (ex.tpw_being_art_line(x0 | 0, y0 | 0, x1 | 0, y1 | 0) !== 0) return fail('tpw_being_art_line');
+      return { ok: true };
+    },
+    artRect: function (x0, y0, x1, y1, filled) {
+      var bad = needSession('tpw_being_art_rect'); if (bad) return bad;
+      if (ex.tpw_being_art_rect(x0 | 0, y0 | 0, x1 | 0, y1 | 0, filled ? 1 : 0) !== 0) return fail('tpw_being_art_rect');
+      return { ok: true };
+    },
+    artCircle: function (cx, cy, r, filled) {
+      var bad = needSession('tpw_being_art_circle'); if (bad) return bad;
+      if (ex.tpw_being_art_circle(cx | 0, cy | 0, r | 0, filled ? 1 : 0) !== 0) return fail('tpw_being_art_circle');
+      return { ok: true };
+    },
+    artFill: function (x, y) {
+      var bad = needSession('tpw_being_art_fill'); if (bad) return bad;
+      if (ex.tpw_being_art_fill(x | 0, y | 0) !== 0) return fail('tpw_being_art_fill');
+      return { ok: true };
+    },
+    artErase: function (x, y) {
+      var bad = needSession('tpw_being_art_erase'); if (bad) return bad;
+      if (ex.tpw_being_art_erase(x | 0, y | 0) !== 0) return fail('tpw_being_art_erase');
+      return { ok: true };
+    },
+    artUndo: function () {
+      var bad = needSession('tpw_being_art_undo'); if (bad) return bad;
+      if (ex.tpw_being_art_undo() !== 0) return fail('tpw_being_art_undo');
+      return { ok: true, ops: ex.tpw_being_art_op_count() };
+    },
+    artRedo: function () {
+      var bad = needSession('tpw_being_art_redo'); if (bad) return bad;
+      if (ex.tpw_being_art_redo() !== 0) return fail('tpw_being_art_redo');
+      return { ok: true, ops: ex.tpw_being_art_op_count() };
+    },
+    artPixelAt: function (x, y) {
+      if (!ex || !sessionOpen) return -1;
+      return ex.tpw_being_art_pixel_at(x | 0, y | 0);
+    },
+    artOpCount: function () {
+      if (!ex || !sessionOpen) return -1;
+      return ex.tpw_being_art_op_count();
+    },
+    artHash: function () {
+      var bad = needSession('tpw_being_art_hash'); if (bad) return bad;
+      var p = ex.tpw_alloc(32);
+      try {
+        if (ex.tpw_being_art_hash(p) !== 0) return fail('tpw_being_art_hash');
+        return { ok: true, hash: hex(readBytes(p, 32)) };
+      } finally { ex.tpw_free(p); }
+    },
+    /* The symbolic inspection text, exactly as the engine formats it. */
+    artInspect: function () {
+      var bad = needSession('tpw_being_art_inspect'); if (bad) return bad;
+      var p = ex.tpw_alloc(16384);
+      try {
+        var need = ex.tpw_being_art_inspect(p, 16384);
+        if (need < 0) return fail('tpw_being_art_inspect');
+        return { ok: true, text: readStr(p), truncated: need >= 16384 };
+      } finally { ex.tpw_free(p); }
+    },
+    /* origin: ART_ORIGINS value. tsMs: caller-supplied creation time
+     * (the engine reads no clock). */
+    artSave: function (resident, title, description, origin, tsMs) {
+      var bad = needSession('tpw_being_art_save'); if (bad) return bad;
+      var ts = tsMs || 0;
+      var lo = ts >>> 0, hi = Math.floor(ts / 4294967296) >>> 0;
+      var rc = withStr(resident, function (rp) {
+        return withStr(title || '', function (tp) {
+          return withStr(description || '', function (dp) {
+            return ex.tpw_being_art_save(rp, tp, dp, origin | 0, lo, hi);
+          });
+        });
+      });
+      if (rc !== 0) return fail('tpw_being_art_save');
+      return { ok: true, id: ex.tpw_being_art_last_id() };
+    },
+    artName: function (id, title) {
+      var bad = needSession('tpw_being_art_name'); if (bad) return bad;
+      var rc = withStr(title, function (tp) { return ex.tpw_being_art_name(id | 0, tp); });
+      if (rc !== 0) return fail('tpw_being_art_name');
+      return { ok: true };
+    },
+    artRecordCount: function () {
+      if (!ex || !sessionOpen) return -1;
+      return ex.tpw_being_art_record_count();
+    },
+    artRecord: function (id) {
+      var bad = needSession('tpw_being_art_record'); if (bad) return bad;
+      if (ex.tpw_being_art_record(id | 0) !== 0) return fail('tpw_being_art_record');
+      function strOf(fn) {
+        var p = ex.tpw_alloc(128);
+        try { return ex[fn](p, 128) === 0 ? readStr(p) : null; }
+        finally { ex.tpw_free(p); }
+      }
+      var hp = ex.tpw_alloc(32);
+      try {
+        if (ex.tpw_being_art_record_hash(hp) !== 0) return fail('tpw_being_art_record_hash');
+        var origin = ex.tpw_being_art_record_origin();
+        return {
+          ok: true, id: id | 0,
+          title: strOf('tpw_being_art_record_title'),
+          resident: strOf('tpw_being_art_record_resident'),
+          origin: origin, originName: ART_ORIGIN_NAMES[origin] || String(origin),
+          revision: ex.tpw_being_art_record_revision(),
+          displaySlot: ex.tpw_being_art_record_slot(),
+          archived: ex.tpw_being_art_record_archived() === 1,
+          hash: hex(readBytes(hp, 32))
+        };
+      } finally { ex.tpw_free(hp); }
+    },
+    artDisplay: function (id, slot) {
+      var bad = needSession('tpw_being_art_display'); if (bad) return bad;
+      if (ex.tpw_being_art_display(id | 0, slot | 0) !== 0) return fail('tpw_being_art_display');
+      return { ok: true };
+    },
+    artRemoveDisplay: function (slot) {
+      var bad = needSession('tpw_being_art_remove_display'); if (bad) return bad;
+      if (ex.tpw_being_art_remove_display(slot | 0) !== 0) return fail('tpw_being_art_remove_display');
+      return { ok: true };
+    },
+    artArchive: function (id) {
+      var bad = needSession('tpw_being_art_archive'); if (bad) return bad;
+      if (ex.tpw_being_art_archive(id | 0) !== 0) return fail('tpw_being_art_archive');
+      return { ok: true };
+    },
+    artSlotArtwork: function (slot) {
+      if (!ex || !sessionOpen) return -1;
+      return ex.tpw_being_art_slot_artwork(slot | 0);
+    },
+    /* The slot registry as data, read from the engine's own table:
+     * [{slot, name, room, kind}] for slots 1..artSlotCount. */
+    artSlots: function () {
+      var bad = needSession('tpw_being_art_slot_count'); if (bad) return bad;
+      function strOf(fn, slot) {
+        var p = ex.tpw_alloc(64);
+        try { return ex[fn](slot, p, 64) === 0 ? readStr(p) : null; }
+        finally { ex.tpw_free(p); }
+      }
+      var out = [];
+      var n = ex.tpw_being_art_slot_count();
+      for (var i = 1; i <= n; i++) {
+        out.push({ slot: i, name: strOf('tpw_being_art_slot_name', i),
+                   room: strOf('tpw_being_art_slot_room', i), kind: strOf('tpw_being_art_slot_kind', i),
+                   x: ex.tpw_being_art_slot_x(i), y: ex.tpw_being_art_slot_y(i) });
+      }
+      return { ok: true, slots: out };
+    },
+    /* Replay a saved record's ops onto the canvas; 1 when the
+     * resulting canvas hash equals the record's stored hash. */
+    artReplay: function (id) {
+      var bad = needSession('tpw_being_art_replay'); if (bad) return bad;
+      var rc = ex.tpw_being_art_replay(id | 0);
+      if (rc < 0) return fail('tpw_being_art_replay');
+      return { ok: true, hashMatches: rc === 1 };
+    },
     /* ---- the engine session journal (NOT the page's JS journal) ---- */
     /* Writes the session journal JSONL inside the module's memory file
      * system and reads it back through tpw_memfs_size/tpw_memfs_read,
@@ -727,7 +921,9 @@ var api = {
   BODY_CLIP: BODY_CLIP,
   GEN_STATE_NAMES: GEN_STATE_NAMES,
   GEN_EXPORTS: GEN_EXPORTS,
-  GEN_DEFAULTS: GEN_DEFAULTS
+  GEN_DEFAULTS: GEN_DEFAULTS,
+  ART_ORIGINS: ART_ORIGINS,
+  ART_ORIGIN_NAMES: ART_ORIGIN_NAMES
 };
 
 if (typeof module !== 'undefined' && module.exports) module.exports = api;

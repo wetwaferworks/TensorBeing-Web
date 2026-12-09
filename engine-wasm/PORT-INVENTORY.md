@@ -397,3 +397,52 @@ not:
    (UDEC8 + UDEC12 are).
 5. Multi-vector DTC batching at the API surface (the lane already runs
    nb <= 8 vectors per pass internally; the export is single-vector today).
+
+## The art studio port (Crew D, Phase 2, 2026-12-08)
+
+New module, written for this port (not vendored): `src/pchie/art.c` +
+`src/pchie/include/pchie_c/art.h`, the deterministic pixel-art canvas of
+Gizmo's directive section 5. 32x32 initial canvas (structure supports
+64x64), 16-entry configurable palette, bounded op budget (1024 ops),
+ordered drawing operations (select, pixel, line, rectangle, circle,
+fill, erase), undo/redo by op replay, symbolic inspection (per-row
+color runs plus named shapes; labeled SYMBOLIC, never visual), SHA-256
+content hash over dimensions + palette + ordered ops (identical op
+sequences hash identically natively and in wasm; the JS mirror in
+`web/artstudio.js` produces the same hash for the same ops), artwork
+records (id, resident id, title, caller-supplied creation timestamp,
+dimensions, palette, ordered ops, content hash, description, origin,
+revision, display location), and an eight-plus gallery registry.
+
+Event codes: codes 1..33 were allocated at baseline and the generation
+campaign allocates next after 33, so this module takes codes 48..55 as
+a **[PROVISIONAL, pending Elfie ratification]** block, recorded here
+explicitly: 48 ART_CREATE, 49 ART_OP, 50 ART_UNDO, 51 ART_REDO,
+52 ART_SAVE, 53 ART_DISPLAY, 54 ART_REMOVE, 55 ART_ARCHIVE. No code
+under 48 is taken. If ratification moves the block, only art.h's enum
+and the two name tables (web/engine.js, web/artstudio.js) change.
+
+The slot registry is a data table (SLOT_TABLE in art.c, mirrored in
+web/artstudio.js): 15 placement records owned by resident state
+(stable id, room, kind, position on the room percentage grid), per
+JD's gallery distribution ruling (2026-12-08): living room 3, bedroom
+2, study 2, studio 4 (two wall slots plus two display easels, distinct
+from the working easel), kitchen 2, meditation space 2. The
+directive's eight slots are the floor, not the target. Per-room counts
+adjust in the table only. The placement-record shape (stable id, kind,
+room, position) matches the shape Crew B models room furniture in,
+per JD's roadmap note (2026-12-08); no shopping or refurnishing
+behavior is built on it in this phase.
+
+Wired like the body port: the studio holder is session-held in
+tpw_api.c, bound to the session journal, so its acts seal into the
+same session log. API: `tpw_being_art_create`, `art_select`,
+`art_pixel`, `art_line`, `art_rect`, `art_circle`, `art_fill`,
+`art_erase`, `art_undo`, `art_redo`, `art_pixel_at`, `art_op_count`,
+`art_current_color`, `art_hash`, `art_inspect`, `art_save`,
+`art_last_id`, `art_name`, `art_record_count`, `art_record` (+ title /
+resident / origin / revision / slot / archived / hash getters),
+`art_display`, `art_remove_display`, `art_archive`, `art_slot_artwork`,
+`art_replay`, and the slot registry getters (`art_slot_count`,
+`art_slot_name`, `art_slot_room`, `art_slot_kind`, `art_slot_x`,
+`art_slot_y`). Self-test session 7 adds 18 art check() calls (141 total), ALL PASS.

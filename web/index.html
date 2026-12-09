@@ -1156,6 +1156,19 @@
       </div>
     </div>
 
+
+    <!-- Panel: The Art Studio (Phase 2, Crew D): the native op canvas.
+         The visitor surface in artstudio.js is a demonstration surface:
+         visitor-authored work, badged as such, a separate class from
+         the procedural easel art above and from engine-op work. -->
+    <section class="panel" id="artStudioPanel" aria-labelledby="h-artstudio" style="grid-column:1/-1">
+      <h2 class="display" id="h-artstudio">The Art Studio <span class="badge demo">visitor demonstration</span></h2>
+      <p class="dim small">A deterministic pixel canvas (32 by 32, ordered drawing operations,
+        symbolic inspection, content hash) built on the engine's native art operations.
+        Painting here makes <b>visitor-authored</b> work. The being's own engine-op work and
+        the easel's procedural work are separate classes, labeled by origin on every record.</p>
+      <div id="artStudioMount"></div>
+    </section>
     <!-- Panel: Computer Desk (books + articles + games, one station) -->
     <section class="panel" id="deskPanel" aria-labelledby="h-desk" style="grid-column:1/-1">
       <h2 class="display" id="h-desk">Computer Desk</h2>
@@ -1371,5 +1384,6 @@
 <script src="procgen.js"></script>
 <script src="knowledge.js"></script>
 <script src="app.js"></script>
+<script src="artstudio.js"></script>
 </body>
 </html>

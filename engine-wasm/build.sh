@@ -50,7 +50,7 @@ compile shim/tpw_rt.c
 compile_libm shim/tpw_libm.c
 
 # vendored sources (byte-identical copies; see PORT-INVENTORY.md)
-for f in sha256 common chain pillars metacognate nq2_stream being_seat being_session being_engine_setup interleave_text reflect dream body being_gen; do
+for f in sha256 common chain pillars metacognate nq2_stream being_seat being_session being_engine_setup interleave_text reflect dream body being_gen art; do
     compile "src/pchie/$f.c"
 done
 
@@ -94,6 +94,15 @@ tpw_being_body_eye_name tpw_being_body_mouth_name tpw_being_body_head_name tpw_b
 tpw_being_body_arm_name tpw_being_body_indicator_name
 tpw_being_gen_init tpw_being_gen_begin tpw_being_gen_next tpw_being_gen_output_text tpw_being_gen_state
 tpw_being_gen_stop_reason tpw_being_gen_output_count tpw_being_gen_output_id tpw_being_gen_close
+tpw_being_art_create tpw_being_art_width tpw_being_art_height tpw_being_art_op_count tpw_being_art_current_color
+tpw_being_art_pixel_at tpw_being_art_select tpw_being_art_pixel tpw_being_art_line tpw_being_art_rect
+tpw_being_art_circle tpw_being_art_fill tpw_being_art_erase tpw_being_art_undo tpw_being_art_redo
+tpw_being_art_hash tpw_being_art_inspect tpw_being_art_save tpw_being_art_last_id tpw_being_art_name
+tpw_being_art_record_count tpw_being_art_record tpw_being_art_record_title tpw_being_art_record_resident
+tpw_being_art_record_origin tpw_being_art_record_revision tpw_being_art_record_slot tpw_being_art_record_archived
+tpw_being_art_record_hash tpw_being_art_display tpw_being_art_remove_display tpw_being_art_archive
+tpw_being_art_slot_artwork tpw_being_art_replay tpw_being_art_slot_count tpw_being_art_slot_name
+tpw_being_art_slot_room tpw_being_art_slot_kind tpw_being_art_slot_x tpw_being_art_slot_y
 tpw_test_make_udec_pack tpw_test_make_uniform_pack tpw_selftest
 exp log sin cos tanh pow atan2 sqrt floor"
 EXARGS=""

@@ -95,6 +95,7 @@
 #include "pchie_c/gen.h"
 #include "gen/qwen_fwd.h"
 #include "gen/qwen_tok.h"
+#include "pchie_c/art.h"
 
 #define TPW_DEFAULT_SEAT_FAMILY 32   /* UDEC */
 #define TPW_DEFAULT_SEAT_BITS 8      /* UDEC8; UDEC12 is the step-up */
@@ -311,6 +312,8 @@ static void tpw_dream_reset(void);
 /* The body holder likewise (defined with its API, further down). It
  * binds to the avatar above, so it is bound after the reflective one. */
 static int tpw_body_bind(void);
+static int tpw_art_bind(void);
+static void tpw_art_reset(void);
 static void tpw_body_reset(void);
 /* The mirror (in the reflective section, above the body's) reads the
  * body holder through this accessor. */
@@ -354,6 +357,7 @@ int tpw_being_open(const char *self_dir, const char *persona) {
     if (tpw_dream_bind() != 0) return -1;
     if (tpw_body_bind() != 0) return -1;
     tpw_gen_bind();
+    if (tpw_art_bind() != 0) return -1;
     if (self_dir && *self_dir) {
         if (!pchie_being_session_load_self(&g_sess, self_dir, persona ? persona : "", &err)) {
             set_err(err.msg);
@@ -367,6 +371,7 @@ void tpw_being_close(void) {
     tpw_reflect_reset();
     tpw_dream_reset();
     tpw_body_reset();
+    tpw_art_reset();
     if (g_being_open) pchie_being_session_close(&g_sess);
     g_being_open = 0;
 }
@@ -1118,6 +1123,134 @@ int tpw_being_gen_output_id(int i) {
     return ids[i];
 }
 void tpw_being_gen_close(void) { tpw_gen_reset(); }
+
+/* ---------------- art studio API ----------------
+ * The studio holder is session-held exactly like the body: created on
+ * tpw_being_open and bound to the session's journal, so canvas acts seal
+ * events 48..55 ([PROVISIONAL] block, art.h) into the same session log.
+ * No canvas exists until tpw_being_art_create; drawing before that
+ * fails closed. Reads (pixel, hash, inspect, records) seal nothing. */
+static pchie_art_studio *g_art;
+static pchie_artwork_record g_art_rec_snap;
+static int g_art_rec_valid;
+static uint64_t g_art_last_id;
+
+static void tpw_art_reset(void) {
+    if (g_art) pchie_art_studio_free(g_art);
+    g_art = NULL; g_art_rec_valid = 0; g_art_last_id = 0;
+}
+static int tpw_art_bind(void) {
+    tpw_art_reset();
+    g_art = pchie_art_studio_new();
+    if (!g_art) { set_err("art: out of memory (studio holder)"); return -1; }
+    pchie_art_studio_bind_journal(g_art, &g_sess.sys.journal);
+    return 0;
+}
+static int tpw_art_ready(const char *who) {
+    if (!g_being_open || !g_art) { char b[128]; snprintf(b, sizeof b, "%s: no session", who); set_err(b); return -1; }
+    return 0;
+}
+#define TPW_ART_CALL(who, expr) do { if (tpw_art_ready(who) != 0) return -1; pchie_err e; pchie_err_clear(&e); if (!(expr)) { set_err(e.msg); return -1; } return 0; } while (0)
+int tpw_being_art_create(int w, int h) { TPW_ART_CALL("tpw_being_art_create", pchie_art_create(g_art, w, h, NULL, 0, &e)); }
+int tpw_being_art_width(void) { return g_art ? pchie_art_width(g_art) : -1; }
+int tpw_being_art_height(void) { return g_art ? pchie_art_height(g_art) : -1; }
+int tpw_being_art_op_count(void) { return g_art ? (int)pchie_art_op_count(g_art) : -1; }
+int tpw_being_art_current_color(void) { return g_art ? pchie_art_current_color(g_art) : -1; }
+int tpw_being_art_pixel_at(int x, int y) { return g_art ? pchie_art_pixel_at(g_art, x, y) : -1; }
+int tpw_being_art_select(int color) { TPW_ART_CALL("tpw_being_art_select", pchie_art_select(g_art, color, &e)); }
+int tpw_being_art_pixel(int x, int y) { TPW_ART_CALL("tpw_being_art_pixel", pchie_art_pixel(g_art, x, y, &e)); }
+int tpw_being_art_line(int x0, int y0, int x1, int y1) { TPW_ART_CALL("tpw_being_art_line", pchie_art_line(g_art, x0, y0, x1, y1, &e)); }
+int tpw_being_art_rect(int x0, int y0, int x1, int y1, int filled) { TPW_ART_CALL("tpw_being_art_rect", pchie_art_rect(g_art, x0, y0, x1, y1, filled != 0, &e)); }
+int tpw_being_art_circle(int cx, int cy, int r, int filled) { TPW_ART_CALL("tpw_being_art_circle", pchie_art_circle(g_art, cx, cy, r, filled != 0, &e)); }
+int tpw_being_art_fill(int x, int y) { TPW_ART_CALL("tpw_being_art_fill", pchie_art_fill(g_art, x, y, &e)); }
+int tpw_being_art_erase(int x, int y) { TPW_ART_CALL("tpw_being_art_erase", pchie_art_erase(g_art, x, y, &e)); }
+int tpw_being_art_undo(void) { TPW_ART_CALL("tpw_being_art_undo", pchie_art_undo(g_art, &e)); }
+int tpw_being_art_redo(void) { TPW_ART_CALL("tpw_being_art_redo", pchie_art_redo(g_art, &e)); }
+int tpw_being_art_hash(uint8_t *out) {
+    if (tpw_art_ready("tpw_being_art_hash") != 0) return -1;
+    if (!out || !pchie_art_canvas_hash(g_art, out)) { set_err("tpw_being_art_hash: no canvas"); return -1; }
+    return 0;
+}
+/* Symbolic inspection text into out (NUL-terminated, truncated at cap);
+ * returns the full length the text needs, or -1. */
+int tpw_being_art_inspect(char *out, size_t cap) {
+    if (tpw_art_ready("tpw_being_art_inspect") != 0) return -1;
+    pchie_buf b; pchie_buf_init(&b);
+    pchie_err e; pchie_err_clear(&e);
+    if (!pchie_art_inspect(g_art, &b, &e)) { pchie_buf_free(&b); set_err(e.msg); return -1; }
+    int need = (int)b.len;
+    if (out && cap) { size_t n = b.len < cap - 1 ? b.len : cap - 1; memcpy(out, b.data, n); out[n] = 0; }
+    pchie_buf_free(&b);
+    return need;
+}
+int tpw_being_art_save(const char *resident, const char *title, const char *desc, int origin,
+                       uint32_t ts_lo, uint32_t ts_hi) {
+    if (tpw_art_ready("tpw_being_art_save") != 0) return -1;
+    uint64_t id = 0;
+    pchie_err e; pchie_err_clear(&e);
+    uint64_t ts = (uint64_t)ts_lo | ((uint64_t)ts_hi << 32);
+    if (!pchie_art_save(g_art, resident, title, desc, origin, ts, &id, &e)) { set_err(e.msg); return -1; }
+    g_art_last_id = id;
+    return 0;
+}
+int tpw_being_art_last_id(void) { return g_art ? (int)g_art_last_id : -1; }
+int tpw_being_art_name(int id, const char *title) { TPW_ART_CALL("tpw_being_art_name", pchie_art_name(g_art, (uint64_t)id, title, &e)); }
+int tpw_being_art_record_count(void) { return g_art ? (int)pchie_art_record_count(g_art) : -1; }
+int tpw_being_art_record(int id) {
+    if (tpw_art_ready("tpw_being_art_record") != 0) return -1;
+    const pchie_artwork_record *r = pchie_art_record_by_id(g_art, (uint64_t)id);
+    if (!r) { set_err("tpw_being_art_record: no artwork with that id"); return -1; }
+    g_art_rec_snap = *r; g_art_rec_valid = 1;
+    return 0;
+}
+static int tpw_art_rec_ready(const char *who) {
+    if (!g_art_rec_valid) { char b[128]; snprintf(b, sizeof b, "%s: no artwork record read", who); set_err(b); return -1; }
+    return 0;
+}
+int tpw_being_art_record_title(char *out, size_t cap) {
+    if (tpw_art_rec_ready("tpw_being_art_record_title") != 0) return -1;
+    if (!out || !cap) { set_err("tpw_being_art_record_title: no buffer"); return -1; }
+    snprintf(out, cap, "%s", g_art_rec_snap.title); return 0;
+}
+int tpw_being_art_record_resident(char *out, size_t cap) {
+    if (tpw_art_rec_ready("tpw_being_art_record_resident") != 0) return -1;
+    if (!out || !cap) { set_err("tpw_being_art_record_resident: no buffer"); return -1; }
+    snprintf(out, cap, "%s", g_art_rec_snap.resident_id); return 0;
+}
+int tpw_being_art_record_origin(void) { return g_art_rec_valid ? g_art_rec_snap.origin : -1; }
+int tpw_being_art_record_revision(void) { return g_art_rec_valid ? (int)g_art_rec_snap.revision : -1; }
+int tpw_being_art_record_slot(void) { return g_art_rec_valid ? g_art_rec_snap.display_slot : -1; }
+int tpw_being_art_record_archived(void) { return g_art_rec_valid ? (g_art_rec_snap.archived ? 1 : 0) : -1; }
+int tpw_being_art_record_hash(uint8_t *out) {
+    if (tpw_art_rec_ready("tpw_being_art_record_hash") != 0) return -1;
+    if (!out) { set_err("tpw_being_art_record_hash: no buffer"); return -1; }
+    memcpy(out, g_art_rec_snap.content_hash, 32); return 0;
+}
+int tpw_being_art_display(int id, int slot) { TPW_ART_CALL("tpw_being_art_display", pchie_art_display(g_art, (uint64_t)id, slot, &e)); }
+int tpw_being_art_remove_display(int slot) { TPW_ART_CALL("tpw_being_art_remove_display", pchie_art_remove_display(g_art, slot, &e)); }
+int tpw_being_art_archive(int id) { TPW_ART_CALL("tpw_being_art_archive", pchie_art_archive(g_art, (uint64_t)id, &e)); }
+int tpw_being_art_slot_artwork(int slot) { return g_art ? (int)pchie_art_slot_artwork(g_art, slot) : -1; }
+int tpw_being_art_slot_count(void) { return PCHIE_ART_SLOTS; }
+static int tpw_art_slot_str(const char *(*pick)(const pchie_art_slot_info *), int slot, char *out, size_t cap, const char *who) {
+    const pchie_art_slot_info *info = pchie_art_slot_info_get(slot);
+    if (!info || !out || !cap) { char b[128]; snprintf(b, sizeof b, "%s: bad slot or buffer", who); set_err(b); return -1; }
+    snprintf(out, cap, "%s", pick(info)); return 0;
+}
+static const char *tpw_pick_name(const pchie_art_slot_info *i) { return i->name; }
+static const char *tpw_pick_room(const pchie_art_slot_info *i) { return i->room; }
+static const char *tpw_pick_kind(const pchie_art_slot_info *i) { return i->kind; }
+int tpw_being_art_slot_name(int slot, char *out, size_t cap) { return tpw_art_slot_str(tpw_pick_name, slot, out, cap, "tpw_being_art_slot_name"); }
+int tpw_being_art_slot_room(int slot, char *out, size_t cap) { return tpw_art_slot_str(tpw_pick_room, slot, out, cap, "tpw_being_art_slot_room"); }
+int tpw_being_art_slot_kind(int slot, char *out, size_t cap) { return tpw_art_slot_str(tpw_pick_kind, slot, out, cap, "tpw_being_art_slot_kind"); }
+int tpw_being_art_slot_x(int slot) { const pchie_art_slot_info *i = pchie_art_slot_info_get(slot); return i ? i->pos_x : -1; }
+int tpw_being_art_slot_y(int slot) { const pchie_art_slot_info *i = pchie_art_slot_info_get(slot); return i ? i->pos_y : -1; }
+int tpw_being_art_replay(int id) {
+    if (tpw_art_ready("tpw_being_art_replay") != 0) return -1;
+    bool match = false;
+    pchie_err e; pchie_err_clear(&e);
+    if (!pchie_art_replay(g_art, (uint64_t)id, &match, &e)) { set_err(e.msg); return -1; }
+    return match ? 1 : 0;
+}
 
 /* ---------------- synthetic pack writers (tests + demos) ---------------- */
 /* One shared container writer for both families: the on-disk layout is the
@@ -1879,6 +2012,79 @@ int tpw_selftest(void) {
             check(ok, "the decided appearance: form, the mirror's own digest, outfit split from the record");
         }
         check(tpw_being_verify() == 1, "journal verifies after the body battery");
+    }
+    tpw_being_close();
+
+
+    /* ---- being session 7: the art studio battery ----
+     * Determinism (same ops, same hash), undo/redo, symbolic inspect,
+     * save + record hash, gallery display/remove, archive, replay. */
+    check(tpw_being_open("selftest-self7", "A small test being.") == 0, "seventh being session open + load_self");
+    {
+        uint8_t h1[32], h2[32], hr[32];
+        check(tpw_being_art_pixel(1, 1) != 0, "art: drawing before a canvas exists fails closed");
+        check(tpw_being_art_create(32, 32) == 0 && tpw_being_art_width() == 32 && tpw_being_art_height() == 32,
+              "art: a 32x32 canvas is created (event 48)");
+        check(tpw_being_art_create(65, 32) != 0, "art: a 65-wide canvas refuses (bounded dimensions)");
+        check(tpw_being_art_select(2) == 0 && tpw_being_art_pixel(3, 3) == 0 &&
+              tpw_being_art_line(0, 0, 10, 0) == 0 && tpw_being_art_rect(5, 5, 12, 9, 1) == 0 &&
+              tpw_being_art_circle(20, 20, 4, 0) == 0 && tpw_being_art_op_count() == 5,
+              "art: select, pixel, line, rect and circle ops apply in order (event 49)");
+        check(tpw_being_art_pixel_at(3, 3) == 2 && tpw_being_art_pixel_at(10, 0) == 2 &&
+              tpw_being_art_pixel_at(7, 7) == 2 && tpw_being_art_pixel_at(31, 31) == 0,
+              "art: pixels land where the ops put them");
+        check(tpw_being_art_pixel(99, 0) != 0 && tpw_being_art_op_count() == 5,
+              "art: an out-of-bounds pixel refuses and records no op");
+        check(tpw_being_art_hash(h1) == 0, "art: the canvas content hash computes");
+        check(tpw_being_art_erase(3, 3) == 0 && tpw_being_art_pixel_at(3, 3) == 0 &&
+              tpw_being_art_undo() == 0 && tpw_being_art_pixel_at(3, 3) == 2 &&
+              tpw_being_art_hash(h2) == 0 && memcmp(h1, h2, 32) == 0,
+              "art: erase then undo restores the pixel and the hash (events 49, 50)");
+        check(tpw_being_art_redo() == 0 && tpw_being_art_pixel_at(3, 3) == 0 &&
+              tpw_being_art_undo() == 0 && tpw_being_art_pixel_at(3, 3) == 2,
+              "art: redo reapplies, undo reverses again (event 51)");
+        {
+            char txt[8192];
+            int need = tpw_being_art_inspect(txt, sizeof txt);
+            check(need > 0 && strstr(txt, "INSPECT SYMBOLIC 1") && strstr(txt, "SIZE 32 32") &&
+                  strstr(txt, "SHAPE line") && strstr(txt, "SHAPE circle") && strstr(txt, "ROW 0"),
+                  "art: inspect returns the symbolic structured form (runs and named shapes)");
+        }
+        check(tpw_being_art_save("qweno", "First Study", "", 2, 1000, 0) == 0 && tpw_being_art_last_id() == 1 &&
+              tpw_being_art_record_count() == 1 && tpw_being_art_record(1) == 0 &&
+              tpw_being_art_record_origin() == 2 && tpw_being_art_record_revision() == 1 &&
+              tpw_being_art_record_hash(hr) == 0 && memcmp(h1, hr, 32) == 0,
+              "art: save seals a record (event 52) whose content hash equals the canvas hash");
+        check(tpw_being_art_display(1, 3) == 0 && tpw_being_art_slot_artwork(3) == 1 &&
+              tpw_being_art_display(1, 4) != 0,
+              "art: display hangs the work in slot 3 (event 53); a second hang refuses");
+        check(tpw_being_art_remove_display(3) == 0 && tpw_being_art_slot_artwork(3) == 0,
+              "art: remove takes the work down (event 54)");
+        check(tpw_being_art_replay(1) == 1 && tpw_being_art_hash(h2) == 0 && memcmp(h1, h2, 32) == 0,
+              "art: replay of the saved ops reproduces the identical canvas and hash");
+        {
+            char nm[64], rm[64], kd[64];
+            int studio = 0, easels = 0, per_room_ok = 1;
+            const char *rooms[6] = {"living-room", "bedroom", "study", "studio", "kitchen", "meditation"};
+            int counts[6] = {0, 0, 0, 0, 0, 0};
+            for (int sl = 1; sl <= tpw_being_art_slot_count(); sl++) {
+                if (tpw_being_art_slot_room(sl, rm, sizeof rm) != 0) { per_room_ok = 0; break; }
+                for (int ri = 0; ri < 6; ri++) if (strcmp(rm, rooms[ri]) == 0) counts[ri]++;
+                if (strcmp(rm, "studio") == 0) {
+                    studio++;
+                    if (tpw_being_art_slot_kind(sl, kd, sizeof kd) == 0 && strcmp(kd, "display-easel") == 0) easels++;
+                }
+            }
+            for (int ri = 0; ri < 6; ri++) if (counts[ri] < 2) per_room_ok = 0;
+            check(tpw_being_art_slot_count() == 15 && per_room_ok && studio == 4 && easels == 2 &&
+                  tpw_being_art_slot_name(1, nm, sizeof nm) == 0 && strcmp(nm, "living-room-1") == 0 &&
+                  tpw_being_art_slot_name(16, nm, sizeof nm) != 0,
+                  "art: the slot registry is data: 15 slots, every room 2+, studio 4 with 2 display easels");
+        }
+        check(tpw_being_art_archive(1) == 0 && tpw_being_art_record(1) == 0 &&
+              tpw_being_art_record_archived() == 1 && tpw_being_art_display(1, 2) != 0,
+              "art: archive seals (event 55); an archived work cannot be displayed");
+        check(tpw_being_verify() == 1, "journal verifies after the art studio battery");
     }
     tpw_being_close();
 
