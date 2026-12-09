@@ -62,6 +62,10 @@ const load = await bridge.load(wasm);
 check(load.ok, 'engine.wasm instantiated through the bridge (' +
   (load.ok ? load.exports + ' exports, ' + load.wasmBytes + ' bytes, being session open' : load.error) + ')');
 check(bridge.loaded(), 'bridge reports a live session');
+check(typeof bridge.wasmMemoryBytes === 'function' && bridge.wasmMemoryBytes() > 0
+  && bridge.wasmMemoryBytes() % 65536 === 0,
+  'wasmMemoryBytes reports the live module memory after load (' + bridge.wasmMemoryBytes() + ' bytes, a whole number of 64 KiB pages)');
+check(E.create({}).wasmMemoryBytes() === 0, 'wasmMemoryBytes is 0 on an unloaded bridge, not an invented size');
 
 /* ---- generation bridge surface (staged: exports land at integration) ---- */
 check(typeof bridge.genAvailable === 'function' && typeof bridge.genInit === 'function'
