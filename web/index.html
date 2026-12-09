@@ -1349,6 +1349,35 @@
       </div>
     </section>
 
+    <!-- Panel: Continuity (Phase 6, Crew G): snapshots, restore, budgets -->
+    <section class="panel" id="continuityPanel" aria-labelledby="h-continuity" style="grid-column:1/-1">
+      <h2 class="display" id="h-continuity">Continuity: Snapshots and Restore <span class="badge real">versioned · checksummed</span></h2>
+      <div id="saveRecoveryNotice" class="probe" hidden></div>
+      <p class="dim small">A snapshot is an explicit, named, checksummed copy of everything the residence
+      persists: the page state and journal, the knowledge stores, the reading intentions and the studio
+      records. Creating one changes nothing live. Restoring one happens only when you press a restore
+      button here or import a snapshot file and restore it, and the journal records it as a
+      <b>restoration</b>, naming the snapshot and when it was made... never as a fresh start. A snapshot
+      whose checksum does not match is refused, plainly, and nothing is restored. Before a restore, the
+      current state is itself snapshotted into a free slot when one is available, so a mistaken restore
+      can be undone. At most 8 snapshots are kept in this browser; the list refuses a new one when full
+      rather than quietly dropping an older snapshot.</p>
+      <div class="dlrow" style="align-items:center">
+        <input type="text" id="snapshotNameInput" maxlength="80" placeholder="Name this snapshot..." autocomplete="off">
+        <button class="btn ghost" type="button" id="snapshotCreateBtn">Take a snapshot</button>
+        <button class="btn ghost" type="button" id="snapshotExportBtn">Export the newest snapshot as a file</button>
+        <label class="btn ghost" for="snapshotImportFile">Import a snapshot file</label>
+        <input type="file" id="snapshotImportFile" accept="application/json" hidden>
+      </div>
+      <div class="probe" id="snapshotStatus">No snapshot action taken yet this visit.</div>
+      <div id="snapshotSlotList"></div>
+      <p class="dim small" id="genBudgetStatus">Generation budget for this session: not counted yet.</p>
+      <p class="dim small">Offline: with the network unavailable the residence runs on what it already
+      holds. Broker requests fail fast and the journal notes the outage once, cached records stay
+      browsable in the Study, and procedural exercises remain available. Nothing here hangs waiting
+      for a dead network, and nothing offline is presented as a live search.</p>
+    </section>
+
     <!-- Panel: The Being's Art (the easel, the two wall frames, the gallery) -->
     <section class="panel" id="artPanel" aria-labelledby="h-art" style="grid-column:1/-1">
       <h2 class="display" id="h-art">The Being's Art <span class="badge demo">procedural · environment-made</span></h2>

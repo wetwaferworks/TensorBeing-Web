@@ -233,6 +233,7 @@ function defaultState(){
     art:[],
     artHung: galleryNulls(),
     artHungAt: galleryZeros(),
+    artOverflowArchive:[],
     artCount:0,
     /* Furniture and decoration placement records (JD's roadmap note,
      * 2026-12-08): the home is data-first. Null here means "not seeded
@@ -268,48 +269,182 @@ function migrateStateV1toV2(s){
   });
   if (!Array.isArray(s.artHung)) s.artHung = galleryNulls();
   while (s.artHung.length < GALLERY_SLOT_COUNT) s.artHung.push(null);
-  if (s.artHung.length > GALLERY_SLOT_COUNT) s.artHung.length = GALLERY_SLOT_COUNT;
   if (!Array.isArray(s.artHungAt)) s.artHungAt = galleryZeros();
   while (s.artHungAt.length < GALLERY_SLOT_COUNT) s.artHungAt.push(0);
-  if (s.artHungAt.length > GALLERY_SLOT_COUNT) s.artHungAt.length = GALLERY_SLOT_COUNT;
+  /* F-3 fix (Phase 6, Crew G): hangings beyond the 14 slots are NOT
+   * dropped. They move, with their hang times, into artOverflowArchive
+   * on the migrated state, so the migration stays lossless even for a
+   * crafted save the v1 page could never have written. The migration
+   * summary in the load-recovery record names the archived count. */
+  if (s.artHung.length > GALLERY_SLOT_COUNT || s.artHungAt.length > GALLERY_SLOT_COUNT) {
+    if (!Array.isArray(s.artOverflowArchive)) s.artOverflowArchive = [];
+    var nSlots = Math.max(s.artHung.length, s.artHungAt.length);
+    for (var oi = GALLERY_SLOT_COUNT; oi < nSlots; oi++) {
+      if (s.artHung[oi] != null || s.artHungAt[oi]) {
+        s.artOverflowArchive.push({ artId: s.artHung[oi] != null ? s.artHung[oi] : null,
+          hungAt: typeof s.artHungAt[oi] === 'number' ? s.artHungAt[oi] : 0, slot: oi });
+      }
+    }
+    s.artHung.length = GALLERY_SLOT_COUNT;
+    s.artHungAt.length = GALLERY_SLOT_COUNT;
+    s.migrationArchiveCount = s.artOverflowArchive.length;
+  }
   if (!Array.isArray(s.furniture) || !s.furniture.length) s.furniture = null; /* seeded by ensureFurniture */
   s.schemaVersion = STATE_SCHEMA_VERSION;
   return s;
 }
-function loadPersisted(){
+/* ================= Load, quarantine and salvage (F-4 fix) =================
+ * Phase 6, Crew G, directive section 13. The load path Crew F found
+ * in F-4 failed two ways: a corrupt save was silently overwritten
+ * during load itself (the genesis append calls saveNow), and a
+ * partial save was ignored wholesale. The rules now:
+ *  - An unparseable or non-object save is QUARANTINED byte for byte
+ *    under QUARANTINE_KEY (a versioned key of its own; if that slot
+ *    is already occupied, the next free numbered slot is used, so a
+ *    quarantine is never overwritten by a later session either).
+ *    The page starts clean only after the quarantine write succeeds;
+ *    if storage refuses the quarantine, the corrupt bytes are left
+ *    exactly where they were and the session runs in memory rather
+ *    than destroying them.
+ *  - A partial save is salvaged FIELD BY FIELD: every field that
+ *    validates is kept (beingName at minimum), every invalid field
+ *    falls back to its default individually, and unknown fields are
+ *    preserved as stored. The salvage is recorded in loadRecovery
+ *    and journaled at init as a recovery, never as a fresh start.
+ *  - loadRecovery also carries the visitor-facing notice text; init
+ *    renders it into #saveRecoveryNotice and journals it once. */
+var QUARANTINE_KEY = 'tensorpets-web-state-quarantine-v1';
+var loadRecovery = null;
+var protectCorruptSave = false; /* set when quarantine itself failed: saves pause rather than destroy the damaged bytes */
+function quarantineCorruptSave(raw, why){
+  var slot = QUARANTINE_KEY, n = 1;
   try {
-    var raw = localStorage.getItem(STATE_KEY);
-    if (raw) {
-      var parsed = JSON.parse(raw);
-      if (parsed && typeof parsed === 'object' && parsed.emotions) {
-        var fromVersion = (typeof parsed.schemaVersion === 'number') ? parsed.schemaVersion : 1;
-        state = Object.assign(defaultState(), parsed);
-        if (fromVersion < STATE_SCHEMA_VERSION) migrateStateV1toV2(state);
-        if (!state.wardrobe || typeof state.wardrobe !== 'object') state.wardrobe = defaultWardrobe();
-        ['hair','shirt','pants','shoes','hat'].forEach(function(k){
-          if (typeof state.wardrobe[k] !== 'string') state.wardrobe[k] = defaultWardrobe()[k];
-        });
-        if (!state.cat || typeof state.cat.hunger !== 'number') state.cat = defaultCat();
-        if (typeof state.cat.nameSince !== 'number') state.cat.nameSince = Date.now();
-        if (typeof state.cat.renames !== 'number') state.cat.renames = 0;
-        if (!Array.isArray(state.xlog)) state.xlog = [];
-        if (typeof state.genCount !== 'number') state.genCount = 0;
-        state.messages.forEach(function(m){ if (m.from === 'being' && !m.provenance) m.provenance = 'scripted'; });
-        if (!state.bed || typeof state.bed.blanket !== 'string' || typeof state.bed.pillow !== 'string')
-          state.bed = defaultBed();
-        if (!Array.isArray(state.art)) state.art = [];
-        if (typeof state.artCount !== 'number') state.artCount = state.art.length;
-        var maxId = 1;
-        state.messages.forEach(function(m){ if (m.id > maxId) maxId = m.id; });
-        /* States saved before the Tensor Beings rename (2026-12-08) carry
-           chat messages from 'pet'; the sender is 'being' now. */
-        state.messages.forEach(function(m){ if (m.from === 'pet') m.from = 'being'; });
-        nextMsgId = maxId + 1;
+    while (localStorage.getItem(slot) !== null) { n += 1; slot = QUARANTINE_KEY + '-' + n; }
+    localStorage.setItem(slot, raw);
+  } catch (e) { return null; }
+  return slot;
+}
+function isPlainObject(v){ return !!v && typeof v === 'object' && !Array.isArray(v); }
+function salvageState(parsed){
+  var d = defaultState();
+  var out = defaultState();
+  var kept = [], dropped = [];
+  function take(field, valid, transform){
+    if (!(field in parsed)) return;
+    var v = parsed[field];
+    if (valid(v)) { out[field] = transform ? transform(v) : v; kept.push(field); }
+    else dropped.push(field);
+  }
+  var str = function(v){ return typeof v === 'string'; };
+  var num = function(v){ return typeof v === 'number' && isFinite(v); };
+  var arr = function(v){ return Array.isArray(v); };
+  var obj = function(v){ return isPlainObject(v); };
+  take('schemaVersion', num);
+  take('beingName', function(v){ return typeof v === 'string' && v.trim().length > 0; },
+    function(v){ return v.slice(0, 64); });
+  take('color', str); take('accessory', str); take('shape', str);
+  take('wardrobe', obj);
+  take('emotions', function(v){
+    if (!isPlainObject(v)) return false;
+    return Object.keys(v).some(function(k){ return typeof v[k] === 'number' && isFinite(v[k]); });
+  }, function(v){
+    var e = {};
+    Object.keys(d.emotions).forEach(function(k){
+      e[k] = (typeof v[k] === 'number' && isFinite(v[k])) ? clamp255(v[k]) : d.emotions[k];
+    });
+    return e;
+  });
+  take('pillars', obj, function(v){
+    var p2 = JSON.parse(JSON.stringify(d.pillars));
+    Object.keys(p2).forEach(function(k){ if (typeof v[k] === 'string') p2[k] = v[k]; });
+    return p2;
+  });
+  take('messages', arr, function(v){
+    return v.filter(function(m){ return isPlainObject(m) && typeof m.text === 'string'; })
+      .map(function(m){ var c = Object.assign({}, m); if (c.from === 'pet') c.from = 'being';
+        if (c.from === 'being' && !c.provenance) c.provenance = 'scripted'; return c; });
+  });
+  take('chatCount', num); take('genCount', num);
+  take('shelf', arr);
+  take('cat', function(v){ return isPlainObject(v) && typeof v.hunger === 'number'; });
+  take('xlog', arr);
+  take('dreamCfg', obj, function(v){
+    var c = Object.assign({}, d.dreamCfg);
+    if (typeof v.mode === 'string') c.mode = v.mode;
+    if (num(v.alpha)) c.alpha = v.alpha;
+    if (num(v.window)) c.window = v.window;
+    return c;
+  });
+  take('sleepCount', num); take('dreamCount', num);
+  take('bed', function(v){ return isPlainObject(v) && typeof v.blanket === 'string' && typeof v.pillow === 'string'; });
+  take('art', arr); take('artHung', arr); take('artHungAt', arr);
+  take('artOverflowArchive', arr);
+  take('artCount', num);
+  take('furniture', function(v){ return v === null || Array.isArray(v); });
+  /* Unknown fields are the visitor's too: preserve them as stored,
+   * exactly as the migration preserves custom fields. */
+  Object.keys(parsed).forEach(function(k){
+    if (!(k in out)) { out[k] = parsed[k]; kept.push(k); }
+  });
+  return { state: out, kept: kept, dropped: dropped };
+}
+function loadPersisted(){
+  loadRecovery = null;
+  var parsed = null, raw = null, quarantineSlot = null, quarantineFailed = false;
+  try { raw = localStorage.getItem(STATE_KEY); } catch (e) { raw = null; }
+  if (raw) {
+    try { parsed = JSON.parse(raw); } catch (e) { parsed = null; }
+    if (!isPlainObject(parsed)) {
+      quarantineSlot = quarantineCorruptSave(raw, 'unparseable');
+      if (quarantineSlot === null) { quarantineFailed = true; protectCorruptSave = true; }
+      loadRecovery = { kind: 'quarantine', quarantineKey: quarantineSlot, bytes: raw.length,
+        notice: quarantineSlot
+          ? 'A damaged save was found and preserved aside, byte for byte, under the storage key "'
+            + quarantineSlot + '". Nothing was overwritten there. This session started clean; the preserved save can be inspected or restored from that key by hand.'
+          : 'A damaged save was found, but storage refused to preserve it aside, so it was left exactly where it was and this session is running in memory rather than overwriting it.' };
+      parsed = null;
+      state = defaultState();
+    } else {
+      var fromVersion = (typeof parsed.schemaVersion === 'number') ? parsed.schemaVersion : 1;
+      var salv = salvageState(parsed);
+      state = salv.state;
+      var wasComplete = !!parsed.emotions && salv.dropped.length === 0;
+      if (!wasComplete) {
+        loadRecovery = { kind: 'salvage', kept: salv.kept, dropped: salv.dropped,
+          notice: 'A partial save was recovered field by field: ' + salv.kept.length
+            + ' field(s) kept as stored' + (salv.dropped.length
+              ? ', ' + salv.dropped.length + ' invalid field(s) fell back to defaults individually (' + salv.dropped.join(', ') + ')'
+              : '')
+            + '. This is a recovery of the stored save, not a fresh start.' };
       }
+      if (fromVersion < STATE_SCHEMA_VERSION) migrateStateV1toV2(state);
+      if (state.migrationArchiveCount) {
+        if (!loadRecovery) loadRecovery = { kind: 'migration', kept: [], dropped: [], notice: '' };
+        loadRecovery.migrationArchiveCount = state.migrationArchiveCount;
+        loadRecovery.notice = (loadRecovery.notice ? loadRecovery.notice + ' ' : '')
+          + 'The schema migration archived ' + state.migrationArchiveCount
+          + ' gallery hanging(s) beyond the 14 slots into artOverflowArchive instead of dropping them.';
+        delete state.migrationArchiveCount;
+      }
+      if (!state.wardrobe || typeof state.wardrobe !== 'object') state.wardrobe = defaultWardrobe();
+      ['hair','shirt','pants','shoes','hat'].forEach(function(k){
+        if (typeof state.wardrobe[k] !== 'string') state.wardrobe[k] = defaultWardrobe()[k];
+      });
+      if (!state.cat || typeof state.cat.hunger !== 'number') state.cat = defaultCat();
+      if (typeof state.cat.nameSince !== 'number') state.cat.nameSince = Date.now();
+      if (typeof state.cat.renames !== 'number') state.cat.renames = 0;
+      if (!Array.isArray(state.xlog)) state.xlog = [];
+      if (typeof state.genCount !== 'number') state.genCount = 0;
+      var maxId = 1;
+      state.messages.forEach(function(m){ if (m.id > maxId) maxId = m.id; });
+      nextMsgId = maxId + 1;
     }
+  }
+  try {
     var jraw = localStorage.getItem(JOURNAL_KEY);
     if (jraw) { var j = JSON.parse(jraw); if (Array.isArray(j)) journal = j; }
-  } catch (e) { /* storage unavailable: run in memory */ }
+  } catch (e) { /* a damaged journal never blocks the state load */ }
+  return loadRecovery;
 }
 var saveTimer = null;
 function scheduleSave(){
@@ -317,10 +452,224 @@ function scheduleSave(){
   saveTimer = setTimeout(saveNow, 800);
 }
 function saveNow(){
+  if (protectCorruptSave) return; /* the damaged save stays untouched; this session runs in memory */
   try {
     localStorage.setItem(STATE_KEY, JSON.stringify(state));
     localStorage.setItem(JOURNAL_KEY, JSON.stringify(journal));
   } catch (e) { /* run in memory */ }
+}
+
+/* ================= Versioned snapshots and restore (section 13) =================
+ * Phase 6, Crew G. A snapshot is an explicit, named, versioned,
+ * checksummed export of the residence's persisted state: the page
+ * state and page journal, the Knowledge Broker stores, the Library
+ * stores, and the Art Studio store (SNAPSHOT_STORE_KEYS). The format
+ * is a single JSON object:
+ *   { format: 'tensorbeing-residence-snapshot-v1', version: 1,
+ *     id, name, createdAt, pageSchemaVersion,
+ *     stores: { <key>: {encoding:'json', value} | {encoding:'raw', value}
+ *                       | {encoding:'absent'} },
+ *     checksum: <SHA-256 hex over the canonical form of everything
+ *                above except the checksum field itself> }
+ * Canonical form is a stable stringify (object keys sorted at every
+ * depth), so the checksum survives a download / re-upload round trip.
+ * Semantics, all honesty rules from sections 13 and 17:
+ *  - Creating a snapshot never changes live state (it flushes the
+ *    pending save first, so the snapshot holds what the page holds).
+ *  - Restore happens ONLY through the explicit visitor actions in
+ *    the Continuity panel (restore a slot, or import a file and
+ *    restore it). Nothing restores implicitly, ever.
+ *  - A snapshot whose checksum fails is REFUSED, plainly, before a
+ *    single store is touched.
+ *  - Restore writes the snapshot's stores back, then reloads through
+ *    the ordinary load path (loadPersisted), so a snapshot taken
+ *    under an older schema version migrates through
+ *    migrateStateV1toV2 like any older save, never around it.
+ *  - The restoration is then journaled AS a restoration, in both
+ *    ledgers: an xlog 'session' event (origin 'visitor' classes
+ *    VISITOR_SUGGESTED; origin 'system' classes SYSTEM_REQUIRED)
+ *    and a page-journal 'session' entry, each naming the snapshot id
+ *    and its creation time. It is never indistinguishable from a
+ *    fresh initialization: a fresh page writes a genesis entry, a
+ *    restoration writes a restoration entry on top of the restored
+ *    journal.
+ *  - In-browser slots live under SNAPSHOT_SLOTS_KEY (not itself part
+ *    of any snapshot). At most SNAPSHOT_SLOT_MAX slots are kept; the
+ *    slot store REFUSES a new snapshot when full rather than evicting
+ *    an earlier snapshot silently, because a snapshot is decided,
+ *    visitor-made material. Deleting a slot is its own explicit
+ *    visitor action in the panel.
+ *  - Before a restore replaces anything, the pre-restore state is
+ *    itself snapshotted into a slot named 'before-restore ...' when
+ *    a slot is free, so a mistaken restore is recoverable. If no
+ *    slot is free the restore still proceeds (the visitor ordered
+ *    it) but the journal entry says no safety snapshot could be
+ *    taken. Data safety chose the visitor's explicit order, stated
+ *    plainly, over a silent refusal they did not ask for. */
+var SNAPSHOT_FORMAT = 'tensorbeing-residence-snapshot-v1';
+var SNAPSHOT_VERSION = 1;
+var SNAPSHOT_SLOTS_KEY = 'tensorbeing-snapshots-v1';
+var SNAPSHOT_SLOT_MAX = 8;
+var SNAPSHOT_STORE_KEYS = [
+  STATE_KEY, JOURNAL_KEY,
+  'tensorbeing-knowledge-records-v1', 'tensorbeing-knowledge-cache-v1',
+  'tensorbeing-pantry-v1', 'tensorbeing-fridge-v1',
+  'tensorbeing-recipes-v1', 'tensorbeing-processing-v1',
+  'tensorbeing-proposals-v1', 'tensorbeing-knowledge-counter-v1',
+  'tensorbeing-appetite-v1',
+  'tensorbeing-offers-v1', 'tensorbeing-offer-counter-v1',
+  'tensorbeing-reading-intentions-v1', 'tensorbeing-intention-counter-v1',
+  'tensorbeing-artstudio-v1'
+];
+function stableStringify(v){
+  if (v === null || typeof v !== 'object') return JSON.stringify(v);
+  if (Array.isArray(v)) return '[' + v.map(stableStringify).join(',') + ']';
+  return '{' + Object.keys(v).sort().map(function(k){
+    return JSON.stringify(k) + ':' + stableStringify(v[k]);
+  }).join(',') + '}';
+}
+function snapshotCore(snap){
+  var core = {};
+  Object.keys(snap).forEach(function(k){ if (k !== 'checksum') core[k] = snap[k]; });
+  return core;
+}
+async function snapshotChecksum(snap){
+  return sha256hex(stableStringify(snapshotCore(snap)));
+}
+async function createSnapshot(name, origin){
+  saveNow();
+  var stores = {};
+  SNAPSHOT_STORE_KEYS.forEach(function(k){
+    var raw = null;
+    try { raw = localStorage.getItem(k); } catch (e) { raw = null; }
+    if (raw === null) { stores[k] = { encoding: 'absent' }; return; }
+    try { stores[k] = { encoding: 'json', value: JSON.parse(raw) }; }
+    catch (e) { stores[k] = { encoding: 'raw', value: raw }; }
+  });
+  var createdAt = new Date().toISOString();
+  var snap = {
+    format: SNAPSHOT_FORMAT, version: SNAPSHOT_VERSION,
+    id: 'snapshot-' + createdAt.replace(/[^0-9]/g, '').slice(0, 14),
+    name: String(name || 'Untitled snapshot').slice(0, 80),
+    createdAt: createdAt,
+    pageSchemaVersion: STATE_SCHEMA_VERSION,
+    stores: stores
+  };
+  snap.checksum = await snapshotChecksum(snap);
+  if (!snap.checksum) throw new Error('snapshot: SHA-256 is unavailable in this context; a snapshot is not created without a checksum');
+  xlog('session', { action: 'snapshot-created', origin: origin || 'visitor',
+    snapshotId: snap.id, snapshotName: snap.name, createdAt: snap.createdAt,
+    note: 'an explicit snapshot of the residence state; creating it changed no live state' });
+  return snap;
+}
+async function verifySnapshot(snap){
+  if (!snap || typeof snap !== 'object') return { ok: false, error: 'not a snapshot object' };
+  if (snap.format !== SNAPSHOT_FORMAT) return { ok: false, error: 'format is "' + String(snap.format) + '", not ' + SNAPSHOT_FORMAT };
+  if (snap.version !== SNAPSHOT_VERSION) return { ok: false, error: 'snapshot version ' + String(snap.version) + ' is not supported by this page (version ' + SNAPSHOT_VERSION + ')' };
+  if (typeof snap.checksum !== 'string' || !snap.stores || typeof snap.stores !== 'object')
+    return { ok: false, error: 'the snapshot is missing its checksum or its stores' };
+  var actual = await snapshotChecksum(snap);
+  if (actual === null) return { ok: false, error: 'SHA-256 is unavailable in this context; the checksum cannot be verified, so the snapshot is refused' };
+  if (actual !== snap.checksum) return { ok: false, error: 'checksum mismatch: the snapshot content does not match its checksum (' + snap.checksum.slice(0, 12) + '...), so it was refused and nothing was restored' };
+  return { ok: true };
+}
+function listSnapshotSlots(){
+  try {
+    var v = JSON.parse(localStorage.getItem(SNAPSHOT_SLOTS_KEY) || '[]');
+    return Array.isArray(v) ? v : [];
+  } catch (e) { return []; }
+}
+function saveSnapshotSlots(slots){
+  try { localStorage.setItem(SNAPSHOT_SLOTS_KEY, JSON.stringify(slots)); } catch (e) { /* storage full: the caller reports it */ }
+}
+async function storeSnapshotInSlot(name, origin){
+  var slots = listSnapshotSlots();
+  if (slots.length >= SNAPSHOT_SLOT_MAX) {
+    return { ok: false, error: 'the snapshot slot list is full (' + SNAPSHOT_SLOT_MAX + ' snapshots). Export one to a file or delete a slot first; an earlier snapshot is never evicted silently to make room.' };
+  }
+  var snap = await createSnapshot(name, origin);
+  slots.push(snap);
+  saveSnapshotSlots(slots);
+  renderSnapshotPanel();
+  return { ok: true, snapshot: snap };
+}
+async function restoreSnapshot(snap, origin){
+  var verdict = await verifySnapshot(snap);
+  if (!verdict.ok) {
+    xlog('session', { action: 'snapshot-restore-refused', origin: origin || 'visitor',
+      snapshotId: snap && snap.id ? snap.id : null, error: verdict.error,
+      note: 'a refused restore changes nothing' });
+    return { ok: false, error: verdict.error };
+  }
+  var safety = null;
+  if (listSnapshotSlots().length < SNAPSHOT_SLOT_MAX) {
+    try {
+      var made = await storeSnapshotInSlot('before-restore ' + new Date().toISOString(), origin || 'visitor');
+      if (made.ok) safety = made.snapshot.id;
+    } catch (e) { safety = null; }
+  }
+  SNAPSHOT_STORE_KEYS.forEach(function(k){
+    var entry = snap.stores[k];
+    try {
+      if (!entry || entry.encoding === 'absent') localStorage.removeItem(k);
+      else if (entry.encoding === 'raw') localStorage.setItem(k, entry.value);
+      else localStorage.setItem(k, JSON.stringify(entry.value));
+    } catch (e) { /* a refused store write leaves that store as it was; the reload below still runs */ }
+  });
+  journal = [];
+  loadPersisted();
+  if (typeof ensureFurniture === 'function') ensureFurniture();
+  var org = origin || 'visitor';
+  xlog('session', { action: 'snapshot-restored', origin: org,
+    snapshotId: snap.id, snapshotName: snap.name, snapshotCreatedAt: snap.createdAt,
+    safetySnapshotId: safety,
+    note: 'a restoration of snapshot ' + snap.id + ' (created ' + snap.createdAt + '), not a fresh initialization' });
+  journalAppend('session', 'Restoration: snapshot "' + snap.name + '" (' + snap.id + ', created '
+    + snap.createdAt + ') was restored by an explicit visitor action (origin: ' + org + '). '
+    + 'This entry records a restoration, not a fresh initialization.'
+    + (safety ? ' A safety snapshot of the pre-restore state was stored first (' + safety + ').'
+              : ' No safety snapshot could be stored first (the slot list was full or storage refused it).'));
+  saveNow();
+  renderSnapshotPanel();
+  return { ok: true, snapshotId: snap.id, safetySnapshotId: safety };
+}
+function serializeSnapshot(snap){ return JSON.stringify(snap, null, 2); }
+function renderSnapshotPanel(){
+  var list = document.getElementById('snapshotSlotList');
+  if (!list) return;
+  var slots = listSnapshotSlots();
+  list.innerHTML = '';
+  if (!slots.length) {
+    var p = document.createElement('p'); p.className = 'dim small';
+    p.textContent = 'No snapshots stored in this browser yet.';
+    list.appendChild(p);
+    return;
+  }
+  slots.forEach(function(snap, idx){
+    var row = document.createElement('div'); row.className = 'pantryitem';
+    var main = document.createElement('div');
+    var t = document.createElement('div'); t.className = 'stitle3'; t.textContent = snap.name;
+    var m = document.createElement('div'); m.className = 'smeta';
+    m.textContent = snap.id + ' · created ' + snap.createdAt + ' · checksum ' + String(snap.checksum).slice(0, 12) + '...';
+    main.appendChild(t); main.appendChild(m); row.appendChild(main);
+    var rb = document.createElement('button'); rb.type = 'button'; rb.className = 'btn ghost'; rb.textContent = 'Restore this snapshot';
+    rb.addEventListener('click', async function(){
+      var status = document.getElementById('snapshotStatus');
+      var r = await restoreSnapshot(snap, 'visitor');
+      if (status) status.textContent = r.ok
+        ? 'Restored snapshot "' + snap.name + '" (' + snap.id + '). The restoration is journaled as a restoration. Reload the page to repaint every panel from the restored state.'
+        : 'Restore refused: ' + r.error;
+    });
+    row.appendChild(rb);
+    var db = document.createElement('button'); db.type = 'button'; db.className = 'btn ghost'; db.textContent = 'Delete slot';
+    db.addEventListener('click', function(){
+      var cur = listSnapshotSlots(); cur.splice(idx, 1); saveSnapshotSlots(cur); renderSnapshotPanel();
+      var status = document.getElementById('snapshotStatus');
+      if (status) status.textContent = 'Deleted the snapshot slot for "' + snap.name + '" (' + snap.id + '). Deleting a slot is permanent for that copy; exported files are unaffected.';
+    });
+    row.appendChild(db);
+    list.appendChild(row);
+  });
 }
 
 /* ================= SHA-256 + journal (real, as in the prototype) ================= */
@@ -2168,7 +2517,39 @@ function genReady(){
  * counter (state.genCount, persisted with the page state). No
  * timestamp and no Math.random, so a journal entry naming base,
  * counter and seed reproduces the attempt. Journaled at dispatch. */
+/* ================= Session generation budget (section 14) =================
+ * Phase 6, Crew G. Crew E bounded the generation CONTEXT (above);
+ * this bounds the ACTS: at most SESSION_GENERATE_BUDGET GENERATE
+ * acts per page session (a session is one page load; the persisted
+ * genCount odometer is separate and keeps counting across sessions).
+ * The value is a consumer-hardware courtesy, not a safety limit: a
+ * chat reply, a model activity selection and a dream ponder each
+ * cost one act, and 30 acts is far beyond a normal visit's use while
+ * still stopping a stuck loop from generating forever. When the
+ * budget is spent, generation is PAUSED, and the page says so in
+ * those words (section 17): no caller may present the paused state
+ * as active cognition, and every caller falls back honestly (the
+ * scripted reply, badged scripted; the scheduler pick stands).
+ * Concurrency rule (section 14, stated): at most ONE broker or
+ * generation request is in flight at a time; the Knowledge Broker
+ * enforces its half in knowledge.js (LIMITS.maxConcurrentRequests),
+ * and generation here is dispatched serially through the chat and
+ * selection paths, which await each act before starting another. */
+var SESSION_GENERATE_BUDGET = 30;
+var sessionGenCount = 0;
+function genBudgetRemaining(){ return Math.max(0, SESSION_GENERATE_BUDGET - sessionGenCount); }
+function genBudgetExhausted(){ return sessionGenCount >= SESSION_GENERATE_BUDGET; }
+function renderGenBudgetStatus(){
+  var el = document.getElementById('genBudgetStatus');
+  if (!el) return;
+  el.textContent = genBudgetExhausted()
+    ? 'Generation budget reached for this session (' + SESSION_GENERATE_BUDGET + ' GENERATE acts). Generation is paused until the page is reloaded; scripted replies and the scheduler remain available and are badged as what they are.'
+    : 'Generation budget for this session: ' + sessionGenCount + ' of ' + SESSION_GENERATE_BUDGET + ' GENERATE acts used.';
+}
 function nextGenSeed(){
+  if (genBudgetExhausted()) return null;
+  sessionGenCount += 1;
+  renderGenBudgetStatus();
   if (typeof state.genCount !== 'number') state.genCount = 0;
   var seed = GEN_SEED_BASE + state.genCount;
   state.genCount += 1;
@@ -2493,6 +2874,11 @@ async function attemptModelSelection(ranked, cycleNo){
   }
   lastModelSelectAt = now;
   var seed = nextGenSeed();
+  if (seed === null) {
+    xlog('model_selection', { cycle: cycleNo, attempted: false, selected: null,
+      reason: 'generation budget reached', note: 'generation is paused for this session; the scheduler pick stands and no model selection is claimed' });
+    return { attempted: false, selected: null, reason: 'generation budget reached' };
+  }
   var sealRef = { event: 34, kind: 'GENERATE', seed: seed, counter: state.genCount - 1 };
   var prompt = buildSelectionPrompt(ranked);
   var r;
@@ -2549,6 +2935,14 @@ function dispatchBeingReply(userText, kind){
     return lastChatPromise;
   }
   var seed = nextGenSeed();
+  if (seed === null) {
+    beingSay(replyFor(userText, kind), 'scripted');
+    journalAppend('chat', 'Generation budget reached for this session (' + SESSION_GENERATE_BUDGET
+      + ' GENERATE acts): generation is paused, so the scripted fallback answered, badged scripted. No model reply is claimed.');
+    xlog('gen_chat_fallback', { seed: null, reason: 'generation budget reached', provenance: 'scripted' });
+    lastChatPromise = Promise.resolve({ provenance: 'scripted', reason: 'generation budget reached' });
+    return lastChatPromise;
+  }
   var prompt = buildGenPrompt(userText);
   journalAppend('chat', 'Generation attempt: seed ' + seed + ' (fixed base ' + GEN_SEED_BASE
     + ' plus per-conversation counter ' + (state.genCount - 1) + '), Qwen2.5 chat template, max tokens '
@@ -5061,7 +5455,7 @@ async function startSleep(origin, seedBasis){
      * citation-only behavior above stands, and the dream_pondered
      * event says so plainly. A ponder is never faked without the
      * model. */
-    if (genReady()) {
+    if (genReady() && !genBudgetExhausted()) {
       var dpSeed = nextGenSeed();
       var dpSealRef = { event: 34, kind: 'GENERATE', seed: dpSeed, counter: state.genCount - 1 };
       var dpPrompt = buildDreamPonderPrompt(dream);
@@ -5091,7 +5485,8 @@ async function startSleep(origin, seedBasis){
       }
     } else {
       xlog('dream_ponder_model', { dreamId: dream.id, sleepId: session.id, ok: false, ran: false,
-        note: 'no generation pack bound: the owed ponder remains citation-only, as labeled; no model ponder is claimed' });
+        reason: genReady() ? 'generation budget reached: generation is paused for this session' : 'no generation pack bound',
+        note: 'the owed ponder remains citation-only, as labeled; no model ponder is claimed' });
     }
     renderDreamRecord();
     wakingPonder = false;
@@ -7033,6 +7428,49 @@ function init(){
   runProbes();
   initEngine();
   ensureGenesis();
+  if (loadRecovery && loadRecovery.notice) {
+    var recEl = document.getElementById('saveRecoveryNotice');
+    if (recEl) { recEl.hidden = false; recEl.textContent = loadRecovery.notice; }
+    xlog('session', { action: 'load-' + loadRecovery.kind, origin: 'system',
+      quarantineKey: loadRecovery.quarantineKey || null,
+      keptFields: loadRecovery.kept || null, droppedFields: loadRecovery.dropped || null,
+      note: 'a load recovery, journaled as a recovery; not a fresh initialization' });
+    journalAppend('session', 'Recovery at load (' + loadRecovery.kind + '): ' + loadRecovery.notice);
+  }
+  renderGenBudgetStatus();
+  renderSnapshotPanel();
+  var snapBtn = document.getElementById('snapshotCreateBtn');
+  if (snapBtn) snapBtn.addEventListener('click', async function(){
+    var status = document.getElementById('snapshotStatus');
+    var nameEl = document.getElementById('snapshotNameInput');
+    var r = await storeSnapshotInSlot(nameEl && nameEl.value ? nameEl.value : 'Snapshot', 'visitor');
+    if (status) status.textContent = r.ok
+      ? 'Snapshot "' + r.snapshot.name + '" stored (' + r.snapshot.id + ', created ' + r.snapshot.createdAt + ', checksum ' + r.snapshot.checksum.slice(0, 12) + '...).'
+      : 'Snapshot refused: ' + r.error;
+  });
+  var snapExp = document.getElementById('snapshotExportBtn');
+  if (snapExp) snapExp.addEventListener('click', async function(){
+    var status = document.getElementById('snapshotStatus');
+    var slots = listSnapshotSlots();
+    var snap = slots.length ? slots[slots.length - 1] : await createSnapshot('Exported snapshot', 'visitor');
+    download('tensorbeing-' + snap.id + '.json', serializeSnapshot(snap), 'application/json');
+    if (status) status.textContent = 'Exported snapshot "' + snap.name + '" (' + snap.id + ') as a file. Keep it somewhere safe; importing it later restores exactly this state, checksum permitting.';
+  });
+  var snapImp = document.getElementById('snapshotImportFile');
+  if (snapImp) snapImp.addEventListener('change', async function(){
+    var status = document.getElementById('snapshotStatus');
+    var f = snapImp.files && snapImp.files[0];
+    if (!f) return;
+    try {
+      var snap = JSON.parse(await f.text());
+      var r = await restoreSnapshot(snap, 'visitor');
+      if (status) status.textContent = r.ok
+        ? 'Imported and restored snapshot "' + snap.name + '" (' + snap.id + ', created ' + snap.createdAt + '). The restoration is journaled as a restoration. Reload the page to repaint every panel from the restored state.'
+        : 'Import refused: ' + r.error;
+    } catch (e) {
+      if (status) status.textContent = 'Import refused: that file is not readable snapshot JSON (' + (e && e.message ? e.message : e) + '). Nothing was restored.';
+    }
+  });
   setInterval(drift, 25000);
 }
 document.addEventListener('DOMContentLoaded', init);
