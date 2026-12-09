@@ -202,7 +202,11 @@ ctx.window.TensorBeingsEngine = {
   avatarProposeDefault: () => { mockState = 1; return { ok: true }; },
   avatarDecide: () => { mockState = 2; return { ok: true }; },
   avatarState: () => mockState,
-  mirror: () => ({ ok: true, form: 'anthropomorphic default', parts: 14, garments: 3, digest: 'abcdef0123456789' }),
+  mirror: () => ({ ok: true, hasBody: true, hasSelfImage: true,
+    form: 'anthropomorphic default', parts: 14, garments: 3, digest: 'abcdef0123456789',
+    body: { appearanceState: 1, appearance: 'DECIDED', outfit: ['shirt', 'trousers', 'shoes'], accessories: [],
+      position: { x: 50, y: 55 }, facingName: 'down', postureName: 'standing',
+      activityName: 'idle', clipName: 'idle', frame: 0 } }),
   journalExport: () => ({ ok: true, entries: [], verify: { liveChain: 1, fileReplay: { ok: true, records: 0, head: 'abcdef0123' } } }),
 };
 ctx.engineReady = true;

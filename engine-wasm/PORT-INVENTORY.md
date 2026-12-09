@@ -58,7 +58,12 @@ doctrine). Runtime code is pure C. No model weights live in this repo.
   libm spot checks, which fail the run without printing; the first build
   report's "32" understated the original battery, which counts 35). The
   body port (below) adds a sixth self-test session with 17 more check()
-  calls, for 123, likewise ALL PASS.
+  calls, for 123, likewise ALL PASS. The mirror rewire (below) then
+  replaced session 4's two fail-closed mirror checks with the new
+  contract's five (fail-closed only with no session; a bootstrapped
+  body reflects with no avatar; a PROPOSED record adds no self-image
+  layer; after DECIDE both layers, the body wearing shirt/trousers/
+  shoes), for 125, likewise ALL PASS.
 
 ## JD's format rulings, as implemented
 
@@ -202,7 +207,7 @@ Tensorpets, so there is one canonical source):
 | `src/harness/nq2_stream.c` | DIVERGED (marked) | The port's one deliberate divergence: the flag-32 extension (three sites marked `[TPW-DIVERGENCE]`, diff enclosed as `nq2-stream-flag32.diff`); everything else in the file is byte-identical to upstream. See the seat-gap section |
 | `src/harness/pet_seat.c`, `pet_session.c`, `pet_engine_setup.c` | KEEP | The seat/session logic; runs end-to-end in the self-test (seat, verify, journal write, journal replay-verify) |
 | `src/harness/interleave_text.c` | KEEP | `metacognate.c` calls `pchie_it_stream_free`; vendored to satisfy it |
-| `src/harness/reflect.c` + `include/pchie_c/reflect.h` (Stage A @ 9dba1de) | KEEP (vendored byte-identical) | The reflective functions: avatar record, mirror, meditate, contemplate. Depends only on already-vendored `chain`, `common`, `pillars` and `sha256`; no new platform surface (its stdio is the avatar file save/load, served by the memfs shim like the pillars). Wired in Stage C: the session-held avatar is bound to the session's journal (`g_sess.sys.journal`), meditate/contemplate run over the session's pillars and that same journal, so their act seals (events 23/24, and the avatar's 25/26) land in the session log the journal write/verify path already exports. API: `tpw_pet_avatar_propose_default/decide/decide_default/state`, `tpw_pet_mirror` (+ form/parts/garments/digest getters), `tpw_pet_meditate` (+ journal length/window/emotion getters), `tpw_pet_contemplate`, `tpw_pet_contemplate_decide` (the named bypass; upstream always refuses and the boundary passes the refusal through). Fail-closed throughout: plain -1 + `tpw_last_error`, no invented defaults |
+| `src/harness/reflect.c` + `include/pchie_c/reflect.h` (Stage A @ 9dba1de) | KEEP (vendored byte-identical) | The reflective functions: avatar record, mirror, meditate, contemplate. Depends only on already-vendored `chain`, `common`, `pillars` and `sha256`; no new platform surface (its stdio is the avatar file save/load, served by the memfs shim like the pillars). Wired in Stage C: the session-held avatar is bound to the session's journal (`g_sess.sys.journal`), meditate/contemplate run over the session's pillars and that same journal, so their act seals (events 23/24, and the avatar's 25/26) land in the session log the journal write/verify path already exports. API: `tpw_pet_avatar_propose_default/decide/decide_default/state`, `tpw_pet_mirror` (+ form/parts/garments/digest getters; REWIRED 2026-12-08 at the boundary only, the vendored module untouched: the mirror now reflects the session's body and layers the decided record over it, with mirror body getters alongside; see "The mirror rewire" below), `tpw_pet_meditate` (+ journal length/window/emotion getters), `tpw_pet_contemplate`, `tpw_pet_contemplate_decide` (the named bypass; upstream always refuses and the boundary passes the refusal through). Fail-closed throughout: plain -1 + `tpw_last_error`, no invented defaults |
 | `src/harness/dream.c` + `include/pchie_c/dream.h` (rest & dream work @ ecab57e) | KEEP (vendored byte-identical) | The rest & dream functions: rest, sleep, dream, wake as harness operations (Gizmo Addendum v0.3 + JD's wake-ponder amendment). Depends only on already-vendored `chain` and `common` (and `sha256` through chain.h); no stdio, no new platform surface at all. Wired like Stage C: the session-held dreamer is bound to the session's journal (`g_sess.sys.journal`), so its seals (events 27 REST, 28 SLEEP, 29 DREAM, 30 WAKE, 31 PONDER OWED) land in the same session log. The dream's episodic snapshot is built in `tpw_api.c` from the session's captured record log (`g_sess.log`: journal index + payload length per record); record contents are never read at the boundary, and an incomplete capture (the log's oom flag) refuses the dream. API: `tpw_pet_rest`, `tpw_pet_sleep` (+ `tpw_pet_sleep_id`), `tpw_pet_dream` (+ id/sleep-id/fragments/fragment/eligible/termination/generated getters), `tpw_pet_wake` (+ dreamt/ponder-owed/dream-id/sleep-id getters), `tpw_pet_dream_state`, `tpw_pet_dream_set_model`. The wake-ponder citation is reported as OWED, never as executed: ponder is not a native op yet, at either layer. Fail-closed throughout: plain -1 + `tpw_last_error` |
 | `src/harness/body.c` + `include/pchie_c/body.h` (body schema work @ 502b72d) | KEEP (vendored byte-identical) | The modular body schema (Gizmo Modular Body System Brief v0.1, section 7's AvatarState): the harness-held AnimState, its six components, the deterministic expression composer, and the appearance read through the bound avatar record. Depends only on already-vendored `chain`, `common`, `reflect` (the avatar state/record reads) and `sha256` (through reflect.h); no stdio, no new platform surface at all. Wired like Stage C and the dream port: the session-held body is bound at `tpw_pet_open` to the session's avatar (`g_avatar`) and journal (`g_sess.sys.journal`), and `pchie_body_open` seals the BODY_BOOTSTRAP (event 33) exactly once on the first open of a stateless body, never re-sealed (a restored body is marked opened without sealing); `tpw_pet_close` resets the binding with the session. Its transitions seal BODY_STATE (event 32). Event 31 is the dream module's PONDER OWED; the body's codes were ratified natively as 32/33 for that reason. API: `tpw_pet_body_snapshot` (+ `is_open`), the appearance getters (`appearance_state`, `form`, `digest`, `outfit_count`/`outfit`, `accessory_count`/`accessory`), the AnimState getters (position, facing, posture, activity, animation, frame, tick lo/hi, clip tick), the component getters (`component_count`, `comp_present`, `comp_anchor_x/y`, `comp_part`), the composed-expression getters (`expr_top`, `expr_top_value`, `expr_eye/mouth/head/posture_mod/arms/indicator`), the verbs `tpw_pet_body_tick`, `tpw_pet_body_step`, `tpw_pet_body_apply`, `tpw_pet_body_update_expression`, and the ten vocabulary name getters. The page reports the room's activity execution through these verbs (one step per completed journey with the full anchor delta, one apply per pose, one tick per page tick, one alignment apply when the engine loads) and reads the worn outfit from the body's appearance getters; the gaps in that agreement are named in BUILD-REPORT.md. Fail-closed throughout: plain -1 + `tpw_last_error` |
 | `src/harness/glimmer_process.c` | REDESIGN | fork/exec/pipe child-process engine driver (CreateProcess on Windows). A browser tab has no child processes: replaced by the in-process adapter, `src/tpw_adapter.c`, behind the same `pchie_rec_interp_ops` table |
@@ -220,6 +225,67 @@ Tensorpets, so there is one canonical source):
 - The metacognate `compose` op is a deterministic placeholder that joins the
   two readings, labelled as such; the real main-model composer replaces it
   behind the same ops table.
+
+## The mirror rewire (2026-12-08, JD's direction)
+
+[TPW-DIVERGENCE] The divergence is at the port boundary only, in
+`src/tpw_api.c`; no vendored file changed, and no harness event code
+was added or moved (the generation campaign is allocating codes after
+33 concurrently, and the rewire needed none).
+
+Before the rewire, `tpw_being_mirror` was a direct pass-through of
+the native `pchie_reflect_mirror`: a pure read of the DECIDED
+self-image record only, failing closed whenever no record was
+decided, which in practice was every live session, because the body
+and the mirror were never connected. JD's ruling: the mirror should
+feed the being its own body back, so that when it looks, it sees
+itself.
+
+`tpw_being_mirror` now composes the two native pure reads at the
+boundary:
+
+- the BODY layer (always present once a body exists): a fresh
+  `pchie_body_snapshot` of the session's engine-held body, cached for
+  the new getters (`tpw_being_mirror_body_appearance_state`, position,
+  facing, posture, activity, animation, frame, and the outfit /
+  accessory name lists the snapshot carries: the decided record's
+  garment names when the appearance is DECIDED, empty lists while
+  UNDECIDED). A body exists from BODY_BOOTSTRAP (event 33) onward, so
+  a session's mirror always has something true to show.
+- the SELF-IMAGE layer (present only when decided):
+  `pchie_reflect_mirror` itself, called exactly as before; its
+  decided-only semantics are unchanged beneath the boundary. No
+  record, or only a proposed one, leaves the layer absent, reported
+  by `tpw_being_mirror_has_self_image`; the form/parts/garments/
+  digest getters then refuse plainly, as before. The two layers are
+  never merged: the record is the description the being chose, laid
+  over the body it has.
+
+The mirror fails closed (-1, plain error) only when there is no body
+to reflect: no session, or the session's body not open (the
+pre-bootstrap case). Both reads are pure, so the mirror still seals
+nothing and writes nothing; the session-4 byte-identity pins (journal
+head/length and all five pillar files across mirror calls) hold
+unchanged. Any avatar propose/decide invalidates the mirror cache
+(`tpw_mirror_invalidate`), so the getters never serve a stale
+reflection.
+
+Page side, wearing the same shape (the C-first rule): the bridge's
+`mirror()` returns `{ ok, hasBody, hasSelfImage, form?, parts?,
+garments?, digest?, body }` with `body` in `bodySnapshot`'s shape;
+the page narrates what was reflected (garments worn, posture), draws
+the reflection from the room renderer's own composition (front view,
+mirror-reversed) into the room's mirror glass and a Reflect-panel
+mirror view, and a successful look leaves a one-shot appearance
+subject for the being's next directed ponder (what it is wearing;
+or, while UNDECIDED, whether to visit the closet next), badged
+scaffold like the other directed ponders and taking the subject only
+when a ponder runs, under the same one-ponder cap, with a pressing
+cat need still outranking it. Coverage: the engine self-test session
+4 (above), `web/verify-engine.mjs` (both layers, plus a mirror call
+sealing nothing), and `web/tests/mirror-smoke.mjs` (21 checks: the
+narration, the glass and panel surfaces, and the appearance ponder
+taken up, spent, and logged by a deliberate cycle).
 
 ## The platform shim (`shim/`)
 
