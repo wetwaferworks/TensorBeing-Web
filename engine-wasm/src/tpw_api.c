@@ -17,8 +17,12 @@
  *                 above is the default pipeline), tpw_being_verify,
  *                 tpw_being_journal_write/verify
  *   reflect     : tpw_being_avatar_propose_default/decide/decide_default/state,
- *                 tpw_being_mirror (+ form/parts/garments/digest getters over
- *                 the last successful mirror), tpw_being_meditate (+ journal
+ *                 tpw_being_mirror (the rewire of 2026-12-08: the mirror
+ *                 reflects the session's engine-held BODY, a fresh pure
+ *                 snapshot, and lays the decided self-image record over it
+ *                 when one exists; + the self-image getters over the last
+ *                 mirror, the mirror body getters, and the two layer
+ *                 flags), tpw_being_meditate (+ journal
  *                 length/window/emotion getters over the last meditation),
  *                 tpw_being_contemplate, tpw_being_contemplate_decide (the named
  *                 bypass; always refuses, as upstream). The avatar is held
@@ -245,15 +249,30 @@ static int g_being_open;
  * records the session log observes), and freed on tpw_being_close. */
 static pchie_avatar *g_avatar;
 static const pchie_avatar_record *g_mirror_rec;
+/* The last successful mirror's reflected body (the mirror rewire: see
+ * tpw_being_mirror below). g_mirror_valid is 1 only while the cache
+ * describes a completed mirror; g_mirror_has_self says whether that
+ * mirror also carried the decided self-image layer. */
+static pchie_body_state g_mirror_body;
+static int g_mirror_valid;
+static int g_mirror_has_self;
 static pchie_meditation g_med;
 static int g_med_valid;
 static pchie_contemplation g_con;
 static int g_con_valid;
 
+/* The mirror cache describes the LAST mirror only; any avatar verb
+ * that changes what a mirror would show (a proposal, a decision)
+ * invalidates it, so the getters never serve a stale reflection. */
+static void tpw_mirror_invalidate(void) {
+    g_mirror_rec = NULL;
+    g_mirror_valid = 0;
+    g_mirror_has_self = 0;
+}
 static void tpw_reflect_reset(void) {
     if (g_avatar) pchie_avatar_free(g_avatar);
     g_avatar = NULL;
-    g_mirror_rec = NULL;
+    tpw_mirror_invalidate();
     if (g_med_valid) pchie_meditation_free(&g_med);
     g_med_valid = 0;
     if (g_con_valid) pchie_contemplation_free(&g_con);
@@ -276,6 +295,9 @@ static void tpw_dream_reset(void);
  * binds to the avatar above, so it is bound after the reflective one. */
 static int tpw_body_bind(void);
 static void tpw_body_reset(void);
+/* The mirror (in the reflective section, above the body's) reads the
+ * body holder through this accessor. */
+static pchie_body *tpw_body_holder(void);
 
 int tpw_being_open(const char *self_dir, const char *persona) {
     if (g_being_open) { pchie_being_session_close(&g_sess); g_being_open = 0; }
@@ -386,7 +408,7 @@ int tpw_being_avatar_propose_default(void) {
     pchie_avatar_record_default(&rec);
     pchie_err err; pchie_err_clear(&err);
     if (!pchie_avatar_propose(g_avatar, &rec, &err)) { set_err(err.msg); return -1; }
-    g_mirror_rec = NULL;
+    tpw_mirror_invalidate();
     return 0;
 }
 /* Decide the pending proposal (validated at the DECIDED standard and
@@ -395,6 +417,7 @@ int tpw_being_avatar_decide(void) {
     if (tpw_reflect_ready("tpw_being_avatar_decide") != 0) return -1;
     pchie_err err; pchie_err_clear(&err);
     if (!pchie_avatar_decide(g_avatar, &err)) { set_err(err.msg); return -1; }
+    tpw_mirror_invalidate();
     return 0;
 }
 /* The direct decide path: decide the default record in one act (the amend
@@ -405,6 +428,7 @@ int tpw_being_avatar_decide_default(void) {
     pchie_avatar_record_default(&rec);
     pchie_err err; pchie_err_clear(&err);
     if (!pchie_avatar_decide_record(g_avatar, &rec, &err)) { set_err(err.msg); return -1; }
+    tpw_mirror_invalidate();
     return 0;
 }
 /* PCHIE_ENTRY_PROPOSED (0) / PCHIE_ENTRY_DECIDED (1), or -1 when no record
@@ -413,27 +437,94 @@ int tpw_being_avatar_state(void) {
     if (!g_being_open || !g_avatar) return -1;
     return pchie_avatar_state(g_avatar);
 }
-/* Mirror: the pure read. Fails closed (-1, plain error) when nothing is
- * held or only proposed; on success the decided record is cached for the
- * getters below. Seals nothing, writes nothing. */
+/* Mirror (REWIRED, 2026-12-08, JD's direction): the being looks in the
+ * mirror and the mirror feeds its own body back to it. The reflection
+ * has two layers, kept distinct:
+ *   - the BODY layer (always present once a body exists): a fresh pure
+ *     snapshot of the engine-held body (pchie_body_snapshot): position,
+ *     facing, posture, activity, animation, and the appearance the body
+ *     record itself carries (the worn outfit and accessory names when
+ *     a self-image is DECIDED; UNDECIDED with empty lists before that).
+ *     A body exists from BODY_BOOTSTRAP onward, so a session's mirror
+ *     always has something true to show.
+ *   - the SELF-IMAGE layer (present only when decided): the decided
+ *     avatar record, read by the native pchie_reflect_mirror, whose
+ *     decided-only semantics are unchanged beneath this boundary. No
+ *     record, or only a proposed one, leaves this layer absent; that
+ *     absence is reported by tpw_being_mirror_has_self_image, never
+ *     filled with an invented description.
+ * The mirror fails closed (-1, plain error) only when there is no body
+ * to reflect: no session, or the session's body is not open (the
+ * pre-bootstrap case). Both reads are pure: the mirror seals nothing
+ * and writes nothing, exactly as before. On success both layers are
+ * cached for the getters below; an avatar proposal or decision
+ * invalidates the cache (tpw_mirror_invalidate). */
 int tpw_being_mirror(void) {
     if (tpw_reflect_ready("tpw_being_mirror") != 0) return -1;
+    pchie_body *body = tpw_body_holder();
+    if (!body || !pchie_body_is_open(body)) {
+        tpw_mirror_invalidate();
+        set_err("mirror: no body has been bootstrapped in this session; the mirror shows nothing rather than invent a body");
+        return -1;
+    }
+    pchie_body_snapshot(body, &g_mirror_body);
     const pchie_avatar_record *out = NULL;
     pchie_err err; pchie_err_clear(&err);
-    if (!pchie_reflect_mirror(g_avatar, &out, &err)) { g_mirror_rec = NULL; set_err(err.msg); return -1; }
-    g_mirror_rec = out;
+    if (pchie_reflect_mirror(g_avatar, &out, &err)) {
+        g_mirror_rec = out;
+        g_mirror_has_self = 1;
+    } else {
+        g_mirror_rec = NULL;
+        g_mirror_has_self = 0;
+    }
+    g_mirror_valid = 1;
     return 0;
 }
+/* 1 when the last successful mirror carried the decided self-image
+ * layer, 0 when it did not, -1 when no mirror has succeeded yet. */
+int tpw_being_mirror_has_self_image(void) { return g_mirror_valid ? g_mirror_has_self : -1; }
+/* The self-image getters: they serve the last mirror's decided record
+ * and refuse plainly when that mirror held no decided self-image. */
 int tpw_being_mirror_form(char *out, size_t cap) {
-    if (!g_mirror_rec || !out || cap == 0) { set_err("tpw_being_mirror_form: no mirrored record"); return -1; }
+    if (!g_mirror_rec || !out || cap == 0) { set_err("tpw_being_mirror_form: the last mirror held no decided self-image"); return -1; }
     snprintf(out, cap, "%s", g_mirror_rec->form);
     return 0;
 }
 int tpw_being_mirror_parts(void) { return g_mirror_rec ? (int)g_mirror_rec->n_parts : -1; }
 int tpw_being_mirror_garments(void) { return g_mirror_rec ? (int)g_mirror_rec->n_garments : -1; }
 int tpw_being_mirror_digest(uint8_t *out) {
-    if (!g_mirror_rec || !out) { set_err("tpw_being_mirror_digest: no mirrored record"); return -1; }
+    if (!g_mirror_rec || !out) { set_err("tpw_being_mirror_digest: the last mirror held no decided self-image"); return -1; }
     pchie_avatar_record_digest(g_mirror_rec, PCHIE_ENTRY_DECIDED, out);
+    return 0;
+}
+/* The reflected body getters, over the last successful mirror's
+ * snapshot (-1 when no mirror has succeeded yet). The names for these
+ * indices are the body section's own vocabulary getters; nothing here
+ * keeps a second copy of the schema's tables. */
+int tpw_being_mirror_body_appearance_state(void) { return g_mirror_valid ? g_mirror_body.appearance_state : -1; }
+int tpw_being_mirror_body_pos_x(void) { return g_mirror_valid ? (int)g_mirror_body.anim.position_x : -1; }
+int tpw_being_mirror_body_pos_y(void) { return g_mirror_valid ? (int)g_mirror_body.anim.position_y : -1; }
+int tpw_being_mirror_body_facing(void) { return g_mirror_valid ? g_mirror_body.anim.facing : -1; }
+int tpw_being_mirror_body_posture(void) { return g_mirror_valid ? g_mirror_body.anim.posture : -1; }
+int tpw_being_mirror_body_activity(void) { return g_mirror_valid ? g_mirror_body.current_activity : -1; }
+int tpw_being_mirror_body_animation(void) { return g_mirror_valid ? g_mirror_body.anim.animation : -1; }
+int tpw_being_mirror_body_frame(void) { return g_mirror_valid ? g_mirror_body.anim.frame_index : -1; }
+int tpw_being_mirror_body_outfit_count(void) { return g_mirror_valid ? (int)g_mirror_body.n_outfit : -1; }
+int tpw_being_mirror_body_outfit_name(int i, char *out, size_t cap) {
+    if (!g_mirror_valid) { set_err("tpw_being_mirror_body_outfit_name: no successful mirror yet"); return -1; }
+    if (i < 0 || (size_t)i >= g_mirror_body.n_outfit || !out || cap == 0) {
+        set_err("tpw_being_mirror_body_outfit_name: bad index or buffer"); return -1;
+    }
+    snprintf(out, cap, "%s", g_mirror_body.outfit[i]);
+    return 0;
+}
+int tpw_being_mirror_body_accessory_count(void) { return g_mirror_valid ? (int)g_mirror_body.n_accessories : -1; }
+int tpw_being_mirror_body_accessory_name(int i, char *out, size_t cap) {
+    if (!g_mirror_valid) { set_err("tpw_being_mirror_body_accessory_name: no successful mirror yet"); return -1; }
+    if (i < 0 || (size_t)i >= g_mirror_body.n_accessories || !out || cap == 0) {
+        set_err("tpw_being_mirror_body_accessory_name: bad index or buffer"); return -1;
+    }
+    snprintf(out, cap, "%s", g_mirror_body.accessories[i]);
     return 0;
 }
 /* Meditate: assembles from the session pillars via the seal-free sample
@@ -645,6 +736,8 @@ int tpw_being_wake_sleep_id(void) { return g_wake_valid ? (int)g_wake_res.sleep_
 static pchie_body *g_body;
 static pchie_body_state g_body_snap;
 static int g_body_snap_valid;
+
+static pchie_body *tpw_body_holder(void) { return g_body; }
 
 static void tpw_body_reset(void) {
     if (g_body) pchie_body_free(g_body);
@@ -1261,18 +1354,41 @@ int tpw_selftest(void) {
     tpw_being_close();
 
     /* ---- being session 4: the reflective functions battery (Stage C) ----
-     * (a) mirror fails closed with no avatar, and with only a proposed one;
-     * (b) decide, then mirror returns the decided record; (c) meditate
+     * (a) mirror fails closed with no session (no body to reflect);
+     * with a body open it reflects the body even with no avatar held,
+     * and with only a proposed record the self-image layer stays
+     * absent (the rewire of 2026-12-08); (b) decide, then mirror
+     * returns both layers: the body wearing the record's garments,
+     * and the decided record itself; (c) meditate
      * seals exactly one act event and the journal verifies; (d) contemplate
      * yields a PROPOSED pillar entry, not a decision, and the decide bypass
      * fails; (e) pillar files and the journal head are byte-identical
      * across mirror calls, and across meditate calls excepting the act
      * seals (journal length +1 per meditate, pillar files untouched). */
+    check(tpw_being_mirror() != 0 && tpw_last_error()[0],
+          "mirror fails closed with no session: no body to reflect (plain error)");
     check(tpw_being_open("selftest-self4", "A small test being.") == 0, "fourth being session open + load_self");
-    check(tpw_being_mirror() != 0 && tpw_last_error()[0], "mirror fails closed with no avatar (plain error)");
+    {
+        /* The rewire: with a body open and no avatar held at all, the
+         * mirror reflects the body (the bootstrap AnimState, appearance
+         * UNDECIDED, no garments recorded) and the self-image layer is
+         * absent rather than invented. */
+        int ok = tpw_being_mirror() == 0 && tpw_being_mirror_has_self_image() == 0 &&
+                 tpw_being_mirror_body_appearance_state() == PCHIE_BODY_APPEARANCE_UNDECIDED &&
+                 tpw_being_mirror_body_pos_x() == PCHIE_BODY_HOME_X &&
+                 tpw_being_mirror_body_pos_y() == PCHIE_BODY_HOME_Y &&
+                 tpw_being_mirror_body_facing() == PCHIE_FACING_DOWN &&
+                 tpw_being_mirror_body_posture() == PCHIE_POSTURE_STANDING &&
+                 tpw_being_mirror_body_activity() == PCHIE_ACTIVITY_IDLE &&
+                 tpw_being_mirror_body_outfit_count() == 0 &&
+                 tpw_being_mirror_body_accessory_count() == 0 &&
+                 tpw_being_mirror_parts() == -1 && tpw_being_mirror_garments() == -1;
+        check(ok, "mirror with no avatar reflects the bootstrapped body; the self-image layer is absent");
+    }
     check(tpw_being_avatar_propose_default() == 0, "the default self-image is proposed");
     check(tpw_being_avatar_state() == PCHIE_ENTRY_PROPOSED, "avatar state is PROPOSED after the proposal");
-    check(tpw_being_mirror() != 0, "mirror still fails closed when the record is only PROPOSED");
+    check(tpw_being_mirror() == 0 && tpw_being_mirror_has_self_image() == 0,
+          "mirror with only a PROPOSED record still reflects the body; a proposal is not a self-image yet");
     check(tpw_being_avatar_decide() == 0, "the model decides its self-image (event 26 sealed)");
     check(tpw_being_avatar_state() == PCHIE_ENTRY_DECIDED, "avatar state is DECIDED after the decision");
     {
@@ -1285,6 +1401,17 @@ int tpw_selftest(void) {
                  strcmp(form, "anthropomorphic") == 0 && tpw_being_mirror_parts() >= 7 &&
                  tpw_being_mirror_garments() >= 1 && nonzero;
         check(ok, "mirror returns the decided record (form, floor parts, dressed, digest)");
+        /* ...and the body layer of the same mirror wears that record's
+         * garments, read through the body at mirror time. */
+        char g0[64], g1[64], g2[64];
+        int body_ok = mirrored && tpw_being_mirror_has_self_image() == 1 &&
+                      tpw_being_mirror_body_appearance_state() == PCHIE_BODY_APPEARANCE_DECIDED &&
+                      tpw_being_mirror_body_outfit_count() == 3 &&
+                      tpw_being_mirror_body_accessory_count() == 0 &&
+                      tpw_being_mirror_body_outfit_name(0, g0, sizeof g0) == 0 && strcmp(g0, "shirt") == 0 &&
+                      tpw_being_mirror_body_outfit_name(1, g1, sizeof g1) == 0 && strcmp(g1, "trousers") == 0 &&
+                      tpw_being_mirror_body_outfit_name(2, g2, sizeof g2) == 0 && strcmp(g2, "shoes") == 0;
+        check(body_ok, "the same mirror's body layer wears the decided record's garments (shirt, trousers, shoes)");
     }
     {
         /* (e) snapshot the pillar files (saved first, so all five exist),
