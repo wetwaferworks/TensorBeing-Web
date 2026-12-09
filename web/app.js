@@ -2652,7 +2652,7 @@ function replyFor(text, kind){
  * and then calls genInit with those memfs names. No localStorage
  * key, OPFS path or seat tag is renamed or reused for this. */
 var GEN_MODEL = {
-  baseUrl: 'https://github.com/wetwaferworks/TensorPets-Web/releases/download/weights-qwen2.5-1.5b-u4-v1/',
+  baseUrl: 'https://github.com/wetwaferworks/TensorBeing-Web/releases/download/weights-qwen2.5-1.5b-u4-v1/',
   manifest: '5ffe91cf6e137a3d.manifest.json',
   packName: 'being-pack.nq2',
   tokName: 'being-tokenizer.txt',

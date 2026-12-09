@@ -5,9 +5,10 @@ hemispheres are real neural-network weight packs, seated in the PCHIE metacognat
 with everything the being does written into a SHA-256 hash-chain journal the visitor can
 recompute and verify in the page.
 
-This repository (GitHub name `Tensorpets-Web`, kept from before the
-Tensor Beings rename; see web/TERMINOLOGY-AUDIT-2026-12-08.md) is the browser edition of
-Tensor Beings. The native edition (the C tools `pchie_pet` / `pchie_playground` over Bolt
+This repository (GitHub name `TensorBeing-Web`; it carried the name
+`TensorPets-Web` until the repository rename of 2026-12-09, and the product
+itself was Tensorpets before the Tensor Beings rename; see
+web/TERMINOLOGY-AUDIT-2026-12-08.md) is the browser edition of Tensor Beings. The native edition (the C tools `pchie_pet` / `pchie_playground` over Bolt
 PCHIE, plus the single-file HTML prototype) lives in the Tensorpets repository (its own
 pre-rename name). This repo ports that stack to the web: the NTSE engine
 compiled to WebAssembly, a WebGPU compute layer, sharded weight packs the browser streams

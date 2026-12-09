@@ -1,5 +1,5 @@
 #!/bin/sh
-# build.sh - build engine-wasm/build/engine.wasm (the TensorPets-Web engine).
+# build.sh - build engine-wasm/build/engine.wasm (the TensorBeing-Web engine).
 #
 # Stock clang --target=wasm32 + wasm-ld. NO Emscripten anywhere: no emcc, no
 # EM_ASM/EM_JS, no vendor headers or macros (the project's standing rule).
