@@ -21,7 +21,10 @@
  * act), kitchen (the Knowledge Broker, the pantry, and the
  * procedural generator, against a mocked fetch), studio (the Art
  * Studio: deterministic op canvas, undo/redo, symbolic inspect,
- * records, replay, the gallery registry). They are slow on purpose
+ * records, replay, the gallery registry), rooms (the multi-room
+ * residence: doorway navigation, the room-keyed registry, origin
+ * classification, inactivity outcomes, placement records). They
+ * are slow on purpose
  * where the page is slow: ponder and rest beats run at their real
  * lengths.
  */
