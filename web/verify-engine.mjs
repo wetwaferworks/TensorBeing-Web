@@ -6,10 +6,14 @@
  * the bridge, opens a being session, and drives the Stage C reflective API
  * the way the page's Being / Reflect panels do:
  *
- *   avatar state (none held) -> mirror fails closed with the engine's
- *   plain error -> propose the default record (PROPOSED; mirror still
- *   fails closed) -> decide it (event 26) -> mirror returns the decided
- *   record (form, parts, garments, digest) -> meditate reports the
+ *   avatar state (none held) -> mirror reflects the bootstrapped body
+ *   with no self-image layer (the rewire of 2026-12-08: the mirror
+ *   shows the being its own body; it fails closed only with no body)
+ *   -> propose the default record (PROPOSED; the mirror still reflects
+ *   the body and the proposal adds no self-image layer) -> decide it
+ *   (event 26) -> mirror returns both layers: the body wearing the
+ *   record's garments, and the decided record itself (form, parts,
+ *   garments, digest) -> meditate reports the
  *   journal length/window it saw and seals exactly one event-23 act ->
  *   contemplate lands a proposal and seals its event-24 act -> the
  *   contemplate_decide bypass is refused by the engine -> the exported
@@ -61,13 +65,18 @@ check(bridge.loaded(), 'bridge reports a live session');
 
 check(bridge.avatarState() === -1, 'avatar state: no record held (-1) before any proposal');
 const m0 = bridge.mirror();
-check(!m0.ok && /no self-image has been decided/.test(m0.error || ''),
-  'mirror fails closed with no avatar, engine error shown plainly: "' + (m0.error || '') + '"');
+check(m0.ok && m0.hasBody === true && m0.hasSelfImage === false && !('form' in m0) &&
+  m0.body && m0.body.appearance === 'UNDECIDED' && m0.body.outfit.length === 0 &&
+  m0.body.accessories.length === 0 && m0.body.postureName === 'standing' &&
+  m0.body.position.x === 50 && m0.body.position.y === 55,
+  'mirror with no avatar reflects the bootstrapped body (standing at home, appearance ' +
+  'UNDECIDED, nothing worn recorded) and the self-image layer is absent, not invented');
 
 const prop = bridge.avatarProposeDefault();
 check(prop.ok && bridge.avatarState() === 0, 'propose default: record held as PROPOSED (state 0)');
 const m1 = bridge.mirror();
-check(!m1.ok, 'mirror still fails closed while the record is only PROPOSED');
+check(m1.ok && m1.hasSelfImage === false && !('form' in m1),
+  'mirror with only a PROPOSED record still reflects the body; a proposal is not a self-image yet');
 
 const dec = bridge.avatarDecide();
 check(dec.ok && bridge.avatarState() === 1, 'decide: record is DECIDED (state 1), event 26 sealed');
@@ -76,6 +85,18 @@ check(m2.ok && m2.form === 'anthropomorphic' && m2.parts >= 7 && m2.garments >= 
   /^[0-9a-f]{64}$/.test(m2.digest) && !/^0+$/.test(m2.digest),
   'mirror returns the decided record: form "' + (m2.form || '?') + '", ' + m2.parts +
   ' parts, ' + m2.garments + ' garments, digest ' + (m2.digest || '').slice(0, 16) + '…');
+check(m2.hasSelfImage === true && m2.body && m2.body.appearance === 'DECIDED' &&
+  JSON.stringify(m2.body.outfit) === JSON.stringify(['shirt', 'trousers', 'shoes']) &&
+  m2.body.accessories.length === 0,
+  'the same mirror\'s body layer wears the decided record\'s garments: ' +
+  (m2.body ? m2.body.outfit.join(', ') : '?'));
+
+const jm0 = bridge.journalExport();
+bridge.mirror();
+const jm1 = bridge.journalExport();
+check(jm0.ok && jm1.ok && jm1.entries.length === jm0.entries.length,
+  'mirror seals nothing: the journal length is unchanged across a mirror call (' +
+  (jm0.ok ? jm0.entries.length : '?') + ' entries before and after)');
 
 const j0 = bridge.journalExport();
 check(j0.ok, 'engine journal exports after the avatar decision');

@@ -188,25 +188,74 @@ function createEngineBridge(opts) {
       if (ex.tpw_being_avatar_decide_default() !== 0) return fail('tpw_being_avatar_decide_default');
       return { ok: true, state: ex.tpw_being_avatar_state() };
     },
-    /* Mirror is the engine's pure read: on success the decided record's
-     * fields come from its getters; on failure the engine's plain
-     * fail-closed error is returned untouched. */
+    /* Mirror (rewired 2026-12-08, JD's direction; the bridge wears the
+     * C shape exactly): the engine reflects the being's own body back
+     * to it, a pure read that seals nothing and writes nothing. On
+     * success: ok true, hasBody true (a body exists from bootstrap
+     * onward, so a session's mirror always has something true to
+     * show), and body carries the reflected body layer in the same
+     * shape bodySnapshot uses: position, facing, posture, activity,
+     * animation and frame, plus the body's own appearance (the worn
+     * outfit and accessory names when DECIDED; UNDECIDED with empty
+     * lists before). When a self-image has been DECIDED, hasSelfImage
+     * is true and form/parts/garments/digest carry that record
+     * alongside; when not, hasSelfImage is false and those fields are
+     * absent, never invented. ok false only when there is no body to
+     * reflect (no session): the engine's plain fail-closed error is
+     * returned untouched. */
     mirror: function () {
       var bad = needSession('tpw_being_mirror'); if (bad) return bad;
       if (ex.tpw_being_mirror() !== 0) return fail('tpw_being_mirror');
-      var formPtr = ex.tpw_alloc(64);
-      var digPtr = ex.tpw_alloc(32);
-      try {
-        if (ex.tpw_being_mirror_form(formPtr, 64) !== 0) return fail('tpw_being_mirror_form');
-        if (ex.tpw_being_mirror_digest(digPtr) !== 0) return fail('tpw_being_mirror_digest');
-        return {
-          ok: true,
-          form: readStr(formPtr),
-          parts: ex.tpw_being_mirror_parts(),
-          garments: ex.tpw_being_mirror_garments(),
-          digest: hex(readBytes(digPtr, 32))
-        };
-      } finally { ex.tpw_free(formPtr); ex.tpw_free(digPtr); }
+      function nameOf(fn, v) {
+        var p = ex.tpw_alloc(64);
+        try { return ex[fn](v, p, 64) === 0 ? readStr(p) : null; }
+        finally { ex.tpw_free(p); }
+      }
+      function strOf(fn, i) {
+        var p = ex.tpw_alloc(64);
+        try { return ex[fn](i, p, 64) === 0 ? readStr(p) : null; }
+        finally { ex.tpw_free(p); }
+      }
+      var outfit = [], accessories = [];
+      var i, n = ex.tpw_being_mirror_body_outfit_count();
+      for (i = 0; i < n; i++) outfit.push(strOf('tpw_being_mirror_body_outfit_name', i));
+      n = ex.tpw_being_mirror_body_accessory_count();
+      for (i = 0; i < n; i++) accessories.push(strOf('tpw_being_mirror_body_accessory_name', i));
+      var facing = ex.tpw_being_mirror_body_facing();
+      var posture = ex.tpw_being_mirror_body_posture();
+      var activity = ex.tpw_being_mirror_body_activity();
+      var clip = ex.tpw_being_mirror_body_animation();
+      var appearanceState = ex.tpw_being_mirror_body_appearance_state();
+      var out = {
+        ok: true,
+        hasBody: true,
+        hasSelfImage: ex.tpw_being_mirror_has_self_image() === 1,
+        body: {
+          appearanceState: appearanceState, /* 0 UNDECIDED, 1 DECIDED */
+          appearance: appearanceState === 1 ? 'DECIDED' : 'UNDECIDED',
+          outfit: outfit,
+          accessories: accessories,
+          position: { x: ex.tpw_being_mirror_body_pos_x(), y: ex.tpw_being_mirror_body_pos_y() },
+          facing: facing, facingName: nameOf('tpw_being_body_facing_name', facing),
+          posture: posture, postureName: nameOf('tpw_being_body_posture_name', posture),
+          activity: activity, activityName: nameOf('tpw_being_body_activity_name', activity),
+          animation: clip, clipName: nameOf('tpw_being_body_clip_name', clip),
+          frame: ex.tpw_being_mirror_body_frame()
+        }
+      };
+      if (out.hasSelfImage) {
+        var formPtr = ex.tpw_alloc(64);
+        var digPtr = ex.tpw_alloc(32);
+        try {
+          if (ex.tpw_being_mirror_form(formPtr, 64) !== 0) return fail('tpw_being_mirror_form');
+          if (ex.tpw_being_mirror_digest(digPtr) !== 0) return fail('tpw_being_mirror_digest');
+          out.form = readStr(formPtr);
+          out.parts = ex.tpw_being_mirror_parts();
+          out.garments = ex.tpw_being_mirror_garments();
+          out.digest = hex(readBytes(digPtr, 32));
+        } finally { ex.tpw_free(formPtr); ex.tpw_free(digPtr); }
+      }
+      return out;
     },
 
     /* ---- meditate ---- */
