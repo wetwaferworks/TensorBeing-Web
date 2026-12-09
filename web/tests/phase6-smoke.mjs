@@ -1,8 +1,16 @@
-/* Phase 6 battery: Crew G (Continuity and Evaluation), 2026-12-08.
+/* Phase 6 battery: Crew G (Continuity and Evaluation), 2026-12-08;
+ * extended by Crew D for the Executive Integration Directive's
+ * Phase 6 (Verification and Comparative Research).
  * Covers directive section 13 (snapshots, restore, quarantine),
  * section 14 (caps, budgets, concurrency), sections 13/20 (offline
  * operation), section 17 (honest paused and recovery states), and
  * the VERIFICATION-2026-12-08 findings F-3, F-4 and F-5 fixes.
+ * The Crew D sections pin the comparative experiment runner's new
+ * behavior: the pinned experimental clock (identical Deliberate
+ * seeds and journal head hashes across loads), immutable run
+ * records (unique run ids, prior records byte-identical after
+ * later runs, the overwrite-era records preserved as the legacy
+ * run), and cross-process reproducibility of the preserved runs.
  *
  * Run: node web/tests/phase6-smoke.mjs
  */
@@ -245,18 +253,107 @@ const noFetch = async () => { throw new Error('fetch failed: network unreachable
     'budgets: the in-flight request completes normally once released, and the slot frees');
 }
 
-/* ================= experiment scaffold results ================= */
+/* ================= pinned experimental clock ================= */
+{
+  /* Two independent page loads under the same pinned clock and the
+   * same controlled random source must produce the same Deliberate
+   * seed (app.js derives it from Date.now()) and the same journal
+   * head hash. This is the Phase 6 controlled-clock requirement,
+   * pinned at harness level. */
+  const CLOCK = { startMs: Date.UTC(2026, 11, 8, 12, 0, 0), stepMs: 1000 };
+  const mulberry32 = (seed) => {
+    let a = seed >>> 0;
+    return function () {
+      a |= 0; a = (a + 0x6D2B79F5) | 0;
+      let t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  };
+  const runOnce = async () => {
+    const a = await loadApp({ clock: CLOCK, random: mulberry32(20261208) });
+    a.pinEmotions();
+    await a.ctx.deliberate('visitor button');
+    await a.flushJournal();
+    const ev = a.xlogOf('deliberate')[0];
+    return { seed: ev && ev.data.seed, selected: ev && ev.data.selected,
+      head: a.ctx.journal.length ? a.ctx.journal[a.ctx.journal.length - 1].hash : null,
+      clockReads: a.clock.reads() };
+  };
+  const r1 = await runOnce();
+  const r2 = await runOnce();
+  check(typeof r1.seed === 'number' && r1.seed === r2.seed && r1.selected === r2.selected,
+    'clock: two loads under the pinned experimental clock produce identical journaled Deliberate seeds (' + r1.seed + ')');
+  check(r1.head && r1.head === r2.head && r1.clockReads === r2.clockReads,
+    'clock: the journal head hash and the clock read count are identical across the two pinned loads');
+}
+
+/* ================= experiment results: immutable run records ===== */
 {
   const resultsPath = path.join(WEB_DIR, 'tests', 'experiment-results-2026-12-08.md');
-  check(existsSync(resultsPath), 'experiment: the dated results file from the scaffold run exists');
+  check(existsSync(resultsPath), 'experiment: the results file exists');
   if (existsSync(resultsPath)) {
     const text = readFileSync(resultsPath, 'utf8');
     const flat = text.replace(/\s+/g, ' ');
-    check(/scaffold outputs, not success claims/.test(flat) && /[Nn]egative or null results are publishable/.test(flat)
-      && /[Nn]o condition is declared better/.test(flat),
-      'experiment: the results file header carries the section 18.4 discipline (scaffold outputs, not success claims; negative or null results stay; no condition declared better)');
-    check(['"condition": "A"', '"condition": "B"', '"condition": "C"'].every((m) => text.includes(m)),
-      'experiment: the results file holds one metrics record per condition (A, B, C)');
+    check(/Negative and null results shall remain publishable/.test(flat)
+      && /No conclusion concerning consciousness, subjective experience, or cognitive improvement/.test(flat),
+      'experiment: the results header carries the directive discipline, in its words (negative and null results remain publishable; no conclusion about consciousness, subjective experience, or cognitive improvement)');
+    const runIds = [...text.matchAll(/^## Run (\S+)$/gm)].map((m) => m[1]);
+    check(runIds.includes('run-legacy-2026-12-08-overwrite-era'),
+      'experiment: the overwrite-era records are preserved as the legacy run, not destroyed');
+    check(new Set(runIds).size === runIds.length && runIds.length >= 3,
+      'experiment: every run has a unique run identifier (' + runIds.length + ' runs recorded, all ids unique)');
+    const dated = runIds.filter((id) => id.startsWith('run-2026'));
+    check(dated.every((id) => /-seed20261208-[0-9a-f]{8}$/.test(id)),
+      'experiment: run identifiers carry the controlled seed and the starting snapshot checksum prefix');
+    /* The two most recent runs must hold identical A/B/C metrics:
+     * cross-process reproducibility under the pinned clock. */
+    const blocks = text.split(/^## Run /m).slice(1);
+    const metricsOf = (block) => [...block.matchAll(/```json\n(\{[\s\S]*?\})\n```/g)]
+      .map((m) => JSON.parse(m[1])).filter((o) => o.conditionDefinition);
+    const latest = blocks.filter((b) => b.startsWith('run-2026')).slice(-2).map(metricsOf);
+    check(latest.length === 2 && latest.every((recs) => recs.length === 3
+      && recs.map((r) => r.conditionDefinition).join('|')
+        === 'Baseline scheduler|Residential environment|Residential environment with knowledge acquisition'),
+      'experiment: each preserved run holds one metrics record per condition, defined in the directive\'s words (A baseline scheduler, B residential environment, C residential environment with knowledge acquisition)');
+    check(latest.length === 2 && JSON.stringify(latest[0]) === JSON.stringify(latest[1]),
+      'experiment: the two most recent runs are metrically identical (reproducible end to end under the pinned clock and controlled seed)');
+    check(latest.length === 2 && latest[0].every((r) => r.experimentalClock
+      && r.experimentalClock.startMs === Date.UTC(2026, 11, 8, 12, 0, 0)
+      && r.inferenceThroughput === 'not measured: no pack bound in this condition run'),
+      'experiment: records show the pinned experimental clock, and inference throughput is honestly not measured where no pack was bound');
+    check(latest.length === 2 && latest[0].every((r) => r.journalIntegrity.pass
+      && r.restorationStability.restoreOk && r.restorationStability.journaledAsRestorationNotInitialization),
+      'experiment: every condition record shows a verified journal and a restoration journaled as a restoration');
+  }
+}
+{
+  /* Immutability, pinned behaviorally without touching the real
+   * results file: copy the web tree to a temp dir, run the runner
+   * there twice, and require the first run's bytes to survive the
+   * second run untouched (the file only ever grows by appends). */
+  const { mkdtempSync, cpSync, rmSync } = await import('node:fs');
+  const { spawnSync } = await import('node:child_process');
+  const { tmpdir } = await import('node:os');
+  const tmp = mkdtempSync(path.join(tmpdir(), 'p6-runner-'));
+  try {
+    cpSync(WEB_DIR, path.join(tmp, 'web'), { recursive: true });
+    const runnerPath = path.join(tmp, 'web', 'tests', 'experiment-runner.mjs');
+    const resPath = path.join(tmp, 'web', 'tests', 'experiment-results-2026-12-08.md');
+    const runIt = () => spawnSync(process.execPath, [runnerPath], { encoding: 'utf8', timeout: 300000 });
+    const first = runIt();
+    check(first.status === 0, 'experiment: the runner completes in a copied tree (exit 0)');
+    const afterFirst = readFileSync(resPath);
+    const second = runIt();
+    const afterSecond = readFileSync(resPath);
+    check(second.status === 0 && afterSecond.length > afterFirst.length
+      && afterSecond.subarray(0, afterFirst.length).equals(afterFirst),
+      'experiment: a second run appends a new run block and leaves every prior record byte-identical (never overwrites)');
+    const ids = [...afterSecond.toString('utf8').matchAll(/^## Run (\S+)$/gm)].map((m) => m[1]);
+    check(new Set(ids).size === ids.length,
+      'experiment: run identifiers stay unique across repeated runs (' + ids.length + ' runs, all unique)');
+  } finally {
+    rmSync(tmp, { recursive: true, force: true });
   }
 }
 
