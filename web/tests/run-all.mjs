@@ -73,6 +73,7 @@ const ALL = [
   ['art-a', 'art-a-smoke.mjs'],
   ['art-b', 'art-b-smoke.mjs'],
   ['house-engine', 'house-engine-smoke.mjs'],
+  ['house-visual', 'house-visual.mjs'],
   ['art-a-contract', 'art-a-contract-smoke.mjs'],
   ['art-b-contract', 'art-b-contract-smoke.mjs'],
   ['house-engine-contract', 'house-engine-contract-smoke.mjs'],

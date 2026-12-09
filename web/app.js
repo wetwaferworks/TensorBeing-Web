@@ -4875,6 +4875,18 @@ function houseWorld(){
     decals.push(function(k){ A.paintBedroomRug(k, 95, 238); });
     decals.push(function(k){ A.paintRunner(k, 262, 128, 116, 322); });
     decals.push(function(k){ A.paintCushion(k, 505, 316); });
+    /* Miso's bed is a flat pad, not a standing piece: it is painted
+     * here, in the decal layer, at the same spot the piece stood
+     * (263,428), so she lies ON it in the actor pass. As a y-sorted
+     * piece its base (443) sat one pixel south of her ground point
+     * (442) and the pad drew over her whole napping body; the rug
+     * and the meditation cushion are decals for the same reason.
+     * Coordinator integration fix, Pixel House Engine campaign. */
+    decals.push(function(k){
+      var p = A.PIECES && A.PIECES.catBed;
+      if (!p) return;
+      k.ctx.save(); k.ctx.translate(263, 428); p.paint(k); k.ctx.restore();
+    });
     decals.push(function(k){ A.paintDrops(k, 24, 448); });
     decals.push(function(k){ A.paintStaircase(k, 378, 438); });  /* south-east base of the living column; the house continues */
     if (A.paintKitchenRunner && A.paintKitchenRunner.length >= 3)
@@ -4940,6 +4952,7 @@ function houseBuildPieces(){
     if (f.kind === 'station') pieceId = STATION_PIECES[f.station];
     else if (PROP_PIECES[f.kind]) pieceId = PROP_PIECES[f.kind];
     if (!pieceId || !A.PIECES[pieceId]) return;
+    if (pieceId === 'catBed') return;  /* a floor decal now (see houseWorld): she lies on it, it does not stand over her */
     var spot = HOUSE_PIECE_SPOTS[pieceId];
     if (!spot) return;
     var p = A.PIECES[pieceId];
