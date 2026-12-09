@@ -1,0 +1,7 @@
+[0.3s] selection prompt: 692 chars
+[0.4s] bridge loaded ok=true
+[5.4s] pack read: 796049688 bytes
+[6.1s] genInit ok=true state=1
+[903.8s] genBegin (prefill) took 897.7s ok=true
+[1026.3s] token 1 id 220 (this token 122.5s) text=" "
+[1099.7s] token 2 id 1154 (this token 73.4s) text="  ,"
