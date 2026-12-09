@@ -295,9 +295,21 @@
     }
     var records = K.allRecords();
 
+    /* Decline rule (Phase 5 model evaluation): the offer surfaces
+     * consult the knowledge evaluation store's disposition layer.
+     * A record whose current disposition is DECLINE is not offered
+     * again, in any offer type. The record stays stored and
+     * browsable by the visitor (browseLibrary above is untouched):
+     * a decline is a disposition, not a deletion. Domain coverage
+     * below still reads all records, because a domain the residence
+     * holds is a fact about the shelves, not an offer of a target. */
+    var offerable = records.filter(function (r) {
+      return typeof K.dispositionFor !== 'function' || K.dispositionFor(r.ingredient_id) !== 'DECLINE';
+    });
+
     /* (a) recall: a previously encountered topic, once the
      * configured interval has elapsed since its retrieval. */
-    var stale = records.filter(function (r) {
+    var stale = offerable.filter(function (r) {
       var t = Date.parse(r.retrieved_at);
       return !isNaN(t) && (now - t) >= cfg.recallIntervalMs;
     }).sort(function (a, b) { return Date.parse(a.retrieved_at) - Date.parse(b.retrieved_at); })[0];
@@ -314,7 +326,7 @@
      * held ingredients (pantry or fridge) in different domains. */
     var heldIds = {};
     K.listPantry().concat(K.listFridge()).forEach(function (e) { heldIds[e.ingredient_id] = true; });
-    var held = records.filter(function (r) { return heldIds[r.ingredient_id]; });
+    var held = offerable.filter(function (r) { return heldIds[r.ingredient_id]; });
     var pair = null;
     for (var i = 0; i < held.length && !pair; i++) {
       for (var j = i + 1; j < held.length; j++) {
@@ -348,7 +360,7 @@
     /* formal evaluation: a held procedural exercise can be offered
      * as an evaluation. Its answer stays sealed in procgen; the
      * offer names the exercise only. */
-    var exercise = records.filter(function (r) { return r.provider === 'procgen' && r.content_type === 'exercise'; })[0];
+    var exercise = offerable.filter(function (r) { return r.provider === 'procgen' && r.content_type === 'exercise'; })[0];
     if (exercise) {
       tryOffer({
         type: 'formal evaluation', topic: exercise.title, domain: exercise.domain,
@@ -360,7 +372,7 @@
     /* voluntary recreational exploration: a held recreational item
      * (stories, humor, random discoveries) offered as recreation,
      * explicitly voluntary. */
-    var rec5 = records.filter(function (r) {
+    var rec5 = offerable.filter(function (r) {
       return r.classification === 'cookies' || r.content_type === 'random_discovery' || r.content_type === 'story';
     })[0];
     if (rec5) {
