@@ -48,6 +48,96 @@ var REPLIES = {
 var ZERO_HASH = '0000000000000000000000000000000000000000000000000000000000000000';
 var GENESIS_TEXT = 'Journal opened. The Tensor Beings hash chain begins here; this genesis entry points back at a zero hash.';
 var STATE_KEY = 'tensorpets-web-state-v1';
+/* Stored page state carries a schema version. Version 1 is every
+ * save made before the residential expansion (2026-12-08); version 2
+ * adds originClass on stored events and art records, the room-keyed
+ * gallery slot table (14 slots), and the furniture placement records.
+ * Migration is explicit (migrateStateV1toV2 below): nothing stored is
+ * dropped or silently rewritten; the hash-chained page journal is
+ * never touched by migration, because rewriting it would break its
+ * hashes. Its entries keep their original origin strings in text. */
+var STATE_SCHEMA_VERSION = 2;
+
+/* ================= Activity origin classification (directive 4.1) =================
+ * Every journaled activity keeps its existing origin string AND gains
+ * an originClass, one of the six classes in Gizmo's directive:
+ * ENGINE_SELECTED, VISITOR_SUGGESTED, ENVIRONMENT_TRIGGERED,
+ * SCHEDULER_SELECTED, SCRIPTED_DEMO, SYSTEM_REQUIRED.
+ * The mapping (full rationale in web/ORIGIN-CLASSIFICATION.md):
+ *   being-deliberate        -> SCHEDULER_SELECTED
+ *     (every being-deliberate act at this layer was chosen by the
+ *     Deliberate scheduler prototype, which is badged DEMO; it is not
+ *     the engine, so it must never be labelled ENGINE_SELECTED)
+ *   scheduler               -> SCHEDULER_SELECTED (the auto cycles)
+ *   being-visitor           -> VISITOR_SUGGESTED (a visitor click sent
+ *     the being; the visitor suggested, the page performed)
+ *   being-visitor-occasion  -> VISITOR_SUGGESTED (a visitor granted
+ *     the occasion; the choice within it stayed the being's, but the
+ *     occasion itself was visitor-suggested)
+ *   visitor                 -> VISITOR_SUGGESTED
+ *   visitor button          -> VISITOR_SUGGESTED (who pressed; a
+ *     Deliberate cycle it triggers still classes its SELECTION as
+ *     SCHEDULER_SELECTED on the deliberate event itself)
+ *   jd-at-door              -> ENVIRONMENT_TRIGGERED (the knock is an
+ *     event arriving from the environment; the being's ANSWER to it,
+ *     chosen by a Deliberate cycle, is recorded on knock_answered /
+ *     knock_considered with originClass SCHEDULER_SELECTED instead)
+ *   jd-in-room              -> VISITOR_SUGGESTED (JD embodied is a
+ *     visitor in the home; his words and presence are his)
+ *   wander-ambient          -> SCHEDULER_SELECTED (the ambient wander
+ *     clock is a page-layer scheduler, presentation only)
+ *   engine-sealed acts keep their true class: events the wasm engine
+ *     itself seals carry origin 'engine' where they use one, mapped
+ *     to ENGINE_SELECTED; Miso's own acts (cat_* events with no being
+ *     origin) are SCRIPTED_DEMO, because she is a scripted companion.
+ * Unknown origin strings class as null rather than being guessed. */
+var ORIGIN_CLASS_MAP = {
+  'being-deliberate': 'SCHEDULER_SELECTED',
+  'scheduler': 'SCHEDULER_SELECTED',
+  'wander-ambient': 'SCHEDULER_SELECTED',
+  'being-visitor': 'VISITOR_SUGGESTED',
+  'being-visitor-occasion': 'VISITOR_SUGGESTED',
+  'visitor': 'VISITOR_SUGGESTED',
+  'visitor button': 'VISITOR_SUGGESTED',
+  'jd-at-door': 'ENVIRONMENT_TRIGGERED',
+  'jd-in-room': 'VISITOR_SUGGESTED',
+  'engine': 'ENGINE_SELECTED',
+  'system': 'SYSTEM_REQUIRED'
+};
+var ORIGIN_CLASSES = ['ENGINE_SELECTED','VISITOR_SUGGESTED','ENVIRONMENT_TRIGGERED',
+  'SCHEDULER_SELECTED','SCRIPTED_DEMO','SYSTEM_REQUIRED'];
+function originClassFor(origin, eventType){
+  if (Object.prototype.hasOwnProperty.call(ORIGIN_CLASS_MAP, origin)) return ORIGIN_CLASS_MAP[origin];
+  return null;
+}
+
+/* ================= Gallery display slots (JD's per-room ruling, 2026-12-08) =================
+ * Every room carries two to three artwork display slots; the Art
+ * Studio carries four; the house total is 14. Slot ids are keyed to
+ * rooms so Crew D's gallery registry and Crew A's presentation work
+ * consume the same table. rect is the art area in room SVG coords;
+ * the frame drawn around it in index.html is rect grown by a few px.
+ * This table is the SEED source: on first init (and on migration)
+ * the slots also land in state.furniture as placement records. */
+var GALLERY_SLOTS = [
+  { id:'living-1',     room:'living',     rect:{x:405, y:19,  w:32, h:30} },
+  { id:'living-2',     room:'living',     rect:{x:405, y:71,  w:32, h:30} },
+  { id:'bedroom-1',    room:'bedroom',    rect:{x:124, y:20,  w:26, h:24} },
+  { id:'bedroom-2',    room:'bedroom',    rect:{x:90,  y:160, w:26, h:24} },
+  { id:'study-1',      room:'study',      rect:{x:600, y:20,  w:30, h:28} },
+  { id:'study-2',      room:'study',      rect:{x:600, y:145, w:30, h:28} },
+  { id:'art-1',        room:'art',        rect:{x:132, y:310, w:30, h:28} },
+  { id:'art-2',        room:'art',        rect:{x:170, y:310, w:30, h:28} },
+  { id:'art-3',        room:'art',        rect:{x:132, y:348, w:30, h:28} },
+  { id:'art-4',        room:'art',        rect:{x:170, y:348, w:30, h:28} },
+  { id:'meditation-1', room:'meditation', rect:{x:602, y:278, w:30, h:26} },
+  { id:'meditation-2', room:'meditation', rect:{x:602, y:314, w:30, h:26} },
+  { id:'kitchen-1',    room:'kitchen',    rect:{x:530, y:388, w:28, h:24} },
+  { id:'kitchen-2',    room:'kitchen',    rect:{x:575, y:388, w:28, h:24} }
+];
+var GALLERY_SLOT_COUNT = GALLERY_SLOTS.length;
+function galleryNulls(){ var a = []; for (var i = 0; i < GALLERY_SLOT_COUNT; i++) a.push(null); return a; }
+function galleryZeros(){ var a = []; for (var i = 0; i < GALLERY_SLOT_COUNT; i++) a.push(0); return a; }
 var JOURNAL_KEY = 'tensorpets-web-journal-v1';
 
 /* ================= State ================= */
@@ -69,6 +159,7 @@ function defaultCat(){
 }
 function defaultState(){
   return {
+    schemaVersion: STATE_SCHEMA_VERSION,
     beingName:'Qweno', color:'#A970FF', accessory:'none', shape:'orb',
     /* The staged wardrobe selections (Modular Body Brief section 6).
      * They become the WORN layers only when a self-image is decided
@@ -94,22 +185,54 @@ function defaultState(){
      * so a replacement retires the longest-hung piece. */
     bed: defaultBed(),
     art:[],
-    artHung:[null, null],
-    artHungAt:[0, 0],
-    artCount:0
+    artHung: galleryNulls(),
+    artHungAt: galleryZeros(),
+    artCount:0,
+    /* Furniture and decoration placement records (JD's roadmap note,
+     * 2026-12-08): the home is data-first. Null here means "not seeded
+     * yet"; ensureFurniture() seeds DEFAULT_FURNITURE_PLACEMENTS on
+     * first init and the v2 migration seeds it for older saves. The
+     * scene renders its props and slots from these records. */
+    furniture: null
   };
 }
 var state = defaultState();
 var journal = [];
 var nextMsgId = 2;
 
+/* The v1 to v2 migration (see STATE_SCHEMA_VERSION above). It only
+ * ADDS: originClass derived on stored xlog events and art records,
+ * gallery slots padded from 2 to the 14-slot table (existing hangings
+ * keep their slots), and furniture placement records seeded when the
+ * save predates them. Visitor data is never dropped or rewritten. */
+function migrateStateV1toV2(s){
+  if (Array.isArray(s.xlog)) s.xlog.forEach(function(ev){
+    if (ev && ev.data && typeof ev.data.origin === 'string' && !ev.data.originClass)
+      ev.data.originClass = originClassFor(ev.data.origin, ev.type);
+  });
+  if (Array.isArray(s.art)) s.art.forEach(function(a){
+    if (a && typeof a.origin === 'string' && !a.originClass)
+      a.originClass = originClassFor(a.origin, 'art_created');
+  });
+  if (!Array.isArray(s.artHung)) s.artHung = galleryNulls();
+  while (s.artHung.length < GALLERY_SLOT_COUNT) s.artHung.push(null);
+  if (s.artHung.length > GALLERY_SLOT_COUNT) s.artHung.length = GALLERY_SLOT_COUNT;
+  if (!Array.isArray(s.artHungAt)) s.artHungAt = galleryZeros();
+  while (s.artHungAt.length < GALLERY_SLOT_COUNT) s.artHungAt.push(0);
+  if (s.artHungAt.length > GALLERY_SLOT_COUNT) s.artHungAt.length = GALLERY_SLOT_COUNT;
+  if (!Array.isArray(s.furniture) || !s.furniture.length) s.furniture = null; /* seeded by ensureFurniture */
+  s.schemaVersion = STATE_SCHEMA_VERSION;
+  return s;
+}
 function loadPersisted(){
   try {
     var raw = localStorage.getItem(STATE_KEY);
     if (raw) {
       var parsed = JSON.parse(raw);
       if (parsed && typeof parsed === 'object' && parsed.emotions) {
+        var fromVersion = (typeof parsed.schemaVersion === 'number') ? parsed.schemaVersion : 1;
         state = Object.assign(defaultState(), parsed);
+        if (fromVersion < STATE_SCHEMA_VERSION) migrateStateV1toV2(state);
         if (!state.wardrobe || typeof state.wardrobe !== 'object') state.wardrobe = defaultWardrobe();
         ['hair','shirt','pants','shoes','hat'].forEach(function(k){
           if (typeof state.wardrobe[k] !== 'string') state.wardrobe[k] = defaultWardrobe()[k];
@@ -121,8 +244,6 @@ function loadPersisted(){
         if (!state.bed || typeof state.bed.blanket !== 'string' || typeof state.bed.pillow !== 'string')
           state.bed = defaultBed();
         if (!Array.isArray(state.art)) state.art = [];
-        if (!Array.isArray(state.artHung) || state.artHung.length !== 2) state.artHung = [null, null];
-        if (!Array.isArray(state.artHungAt) || state.artHungAt.length !== 2) state.artHungAt = [0, 0];
         if (typeof state.artCount !== 'number') state.artCount = state.art.length;
         var maxId = 1;
         state.messages.forEach(function(m){ if (m.id > maxId) maxId = m.id; });
@@ -237,8 +358,18 @@ function renderJournal(){
 var XLOG_MAX = 2000;
 function xlog(type, data){
   if (!Array.isArray(state.xlog)) state.xlog = [];
+  data = data || {};
+  /* Origin classification (directive 4.1): new events carry both the
+   * existing origin string and its originClass. An explicit
+   * originClass in data wins (the knock's answer, a deliberate
+   * selection); Miso's own cat_* events, which carry no being origin,
+   * are SCRIPTED_DEMO because she is a scripted companion. */
+  if (typeof data.origin === 'string' && !data.originClass)
+    data.originClass = originClassFor(data.origin, type);
+  else if (!data.origin && !data.originClass && type.indexOf('cat_') === 0)
+    data.originClass = 'SCRIPTED_DEMO';
   var ev = { seq: state.xlog.length ? state.xlog[state.xlog.length - 1].seq + 1 : 1,
-             ts: new Date().toISOString(), type: type, data: data || {} };
+             ts: new Date().toISOString(), type: type, data: data };
   state.xlog.push(ev);
   if (state.xlog.length > XLOG_MAX) state.xlog.splice(0, state.xlog.length - XLOG_MAX);
   renderXlogCount();
@@ -527,7 +658,8 @@ function createArtwork(origin, seed){
   var art = { id:'art-' + state.artCount, seed: seed >>> 0,
     palette: { name: painted.paletteName, colors: painted.colors },
     motif: painted.motif, title: painted.motif + ' in ' + painted.paletteName,
-    grid: painted.grid, createdAt: new Date().toISOString(), origin: origin };
+    grid: painted.grid, createdAt: new Date().toISOString(), origin: origin,
+    originClass: originClassFor(origin, 'art_created') };
   if (!Array.isArray(state.art)) state.art = [];
   state.art.push(art);
   xlog('art_created', { artworkId: art.id, seed: art.seed, palette: art.palette.name,
@@ -544,25 +676,34 @@ function createArtwork(origin, seed){
  * {slot (1-based), replaced (artwork id or null)}, or null when both
  * frames are full and replacement was not allowed. */
 function hangArtwork(artId, origin, allowReplace){
-  if (!Array.isArray(state.artHung)) state.artHung = [null, null];
-  if (!Array.isArray(state.artHungAt)) state.artHungAt = [0, 0];
+  if (!Array.isArray(state.artHung) || state.artHung.length !== GALLERY_SLOT_COUNT) {
+    var keepH = Array.isArray(state.artHung) ? state.artHung : [];
+    var keepT = Array.isArray(state.artHungAt) ? state.artHungAt : [];
+    state.artHung = galleryNulls(); state.artHungAt = galleryZeros();
+    keepH.forEach(function(id, i){ if (i < GALLERY_SLOT_COUNT) { state.artHung[i] = id; state.artHungAt[i] = keepT[i] || 0; } });
+  }
   var slot = state.artHung.indexOf(null);
   var replaced = null;
   if (slot < 0) {
     if (!allowReplace) return null;
-    slot = state.artHungAt[1] < state.artHungAt[0] ? 1 : 0;
+    /* Every slot in the home is full: retire the longest-hung piece,
+     * wherever in the house it hangs. */
+    slot = 0;
+    for (var si = 1; si < state.artHungAt.length; si++)
+      if (state.artHungAt[si] < state.artHungAt[slot]) slot = si;
     replaced = state.artHung[slot];
   }
   state.artHung[slot] = artId;
   state.artHungAt[slot] = Date.now();
+  var slotMeta = GALLERY_SLOTS[slot];
   if (replaced) {
-    xlog('art_replaced', { slot: slot + 1, artworkId: artId, replacedArtworkId: replaced, origin: origin });
+    xlog('art_replaced', { slot: slot + 1, slotId: slotMeta.id, room: slotMeta.room, artworkId: artId, replacedArtworkId: replaced, origin: origin });
     journalAppend('art', state.beingName + ' took down "' + titleOfArt(replaced) + '" and hung "'
-      + titleOfArt(artId) + '" in wall slot ' + (slot + 1) + ' in its place (origin: ' + origin + ').');
+      + titleOfArt(artId) + '" in display slot ' + slotMeta.id + ' (' + slotMeta.room + ') in its place (origin: ' + origin + ').');
   } else {
-    xlog('art_hung', { slot: slot + 1, artworkId: artId, origin: origin });
-    journalAppend('art', state.beingName + ' hung "' + titleOfArt(artId) + '" in wall slot '
-      + (slot + 1) + ' (origin: ' + origin + ').');
+    xlog('art_hung', { slot: slot + 1, slotId: slotMeta.id, room: slotMeta.room, artworkId: artId, origin: origin });
+    journalAppend('art', state.beingName + ' hung "' + titleOfArt(artId) + '" in display slot '
+      + slotMeta.id + ' (' + slotMeta.room + ') (origin: ' + origin + ').');
   }
   renderArt();
   scheduleSave();
@@ -588,7 +729,7 @@ function beingHangArt(origin){
   return res;
 }
 /* ---- rendering: the easel miniature, the wall frames, the gallery ---- */
-var WALL_SLOT_RECTS = [ {x:405, y:19, w:32, h:30}, {x:405, y:71, w:32, h:30} ];
+var WALL_SLOT_RECTS = GALLERY_SLOTS.map(function(sl){ return sl.rect; });
 var EASEL_ART_RECT = { x:47, y:201, w:56, h:45 };
 function artSvgCells(art, rect){
   var cw = rect.w / ART_W, ch = rect.h / ART_H, s = '';
@@ -613,7 +754,7 @@ function renderArt(){
   var eg = document.getElementById('easelArtG');
   if (eg) eg.innerHTML = (state.art && state.art.length)
     ? artSvgCells(state.art[state.art.length - 1], EASEL_ART_RECT) : '';
-  for (var i = 0; i < 2; i++) {
+  for (var i = 0; i < GALLERY_SLOT_COUNT; i++) {
     var g = document.getElementById('wallArt' + i + 'G');
     if (!g) continue;
     var id = state.artHung ? state.artHung[i] : null;
@@ -651,7 +792,7 @@ function renderArt(){
     var m = document.createElement('span'); m.className = 'ameta';
     m.textContent = art.motif + ' \u00B7 palette ' + art.palette.name + ' \u00B7 seed ' + art.seed
       + ' \u00B7 ' + new Date(art.createdAt).toLocaleString()
-      + ' \u00B7 ' + (slot >= 0 ? 'on the wall: slot ' + (slot + 1) : 'not hung')
+      + ' \u00B7 ' + (slot >= 0 ? 'on the wall: slot ' + GALLERY_SLOTS[slot].id + ' (' + GALLERY_SLOTS[slot].room + ')' : 'not hung')
       + ' \u00B7 origin: ' + art.origin;
     meta.appendChild(t);
     meta.appendChild(document.createElement('br'));
@@ -2742,21 +2883,197 @@ var ANCHORS = {
   closet:     {x:12.5, y:38},
   mirror:     {x:27.5, y:36},
   computer:   {x:81,   y:33},
-  cushion:    {x:14,   y:79},
-  contemplate:{x:81,   y:80},
-  easel:      {x:13,   y:64},
+  cushion:    {x:82,   y:68},
+  contemplate:{x:81,   y:55},
+  easel:      {x:13,   y:76},
   catbed:     {x:45,   y:88},
   catbowl:    {x:75,   y:88},
   catlitter:  {x:16,   y:89},
   cattoys:    {x:64,   y:87},
-  beingbed:     {x:85,   y:48},
+  beingbed:     {x:13,   y:44},
   /* The front door (where the being goes to answer a knock) and the
    * spot beside JD while he is in the room. ANCHORS.jd is recomputed
    * from his live position each time the being goes to him. */
   door:       {x:39,   y:33},
-  jd:         {x:30,   y:47}
+  jd:         {x:39,   y:47}
 };
 var beingPlace = 'home';
+
+/* ================= The residence: rooms, doorways, placements =================
+ * Phase 1 of the residential expansion (directive sections 3 and 4):
+ * the one room is now a floor plan of six rooms with walls and
+ * doorways, in the SAME presentation style as before (the pixel-art
+ * reskin is a separate study awaiting JD's lock). Room rects are
+ * percentages of the room box, matching ANCHORS. The front door,
+ * sofa/rug area, visitor seating and Miso's corner are the Living
+ * Room; bed, closet/wardrobe and mirror are the Bedroom; computer
+ * desk, contemplation desk and bookshelf are the Study; easel and
+ * gallery wall are the Art Studio; pantry, fridge, stove and table
+ * are the Kitchen (furnishings as affordance placeholders only: the
+ * knowledge/nourishment data layer is Crew C's, and no knowledge
+ * logic lives here); the cushion is the Meditation Space. */
+var ROOMS = {
+  living:     { label:'Living Room',      rect:{x:33.6, y:0,     w:33.6, h:100} },
+  bedroom:    { label:'Bedroom',          rect:{x:0,    y:0,     w:33.6, h:62.5} },
+  study:      { label:'Study',            rect:{x:67.2, y:0,     w:32.8, h:56.25} },
+  art:        { label:'Art Studio',       rect:{x:0,    y:62.5,  w:33.6, h:37.5} },
+  meditation: { label:'Meditation Space', rect:{x:67.2, y:56.25, w:32.8, h:22.9} },
+  kitchen:    { label:'Kitchen',          rect:{x:67.2, y:79.2,  w:32.8, h:20.8} }
+};
+var PLACE_ROOMS = {
+  home:'living', door:'living', jd:'living', catbed:'living', cattoys:'living',
+  closet:'bedroom', mirror:'bedroom', beingbed:'bedroom',
+  computer:'study', contemplate:'study',
+  easel:'art', catlitter:'art',
+  cushion:'meditation',
+  catbowl:'kitchen'
+};
+function roomOfPlace(place){ return PLACE_ROOMS[place] || 'living'; }
+function roomOfPoint(pt){
+  for (var id in ROOMS) {
+    var r = ROOMS[id].rect;
+    if (pt.x >= r.x && pt.x < r.x + r.w && pt.y >= r.y && pt.y < r.y + r.h) return id;
+  }
+  return 'living';
+}
+/* Doorways: the only passages between rooms. Walking routes go
+ * through these points, never through walls. */
+var ROOM_DOORWAYS = [
+  { a:'bedroom',    b:'living',     at:{x:33.6, y:41.7} },
+  { a:'living',     b:'study',      at:{x:67.2, y:41.7} },
+  { a:'bedroom',    b:'art',        at:{x:15.6, y:62.5} },
+  { a:'art',        b:'living',     at:{x:33.6, y:75} },
+  { a:'living',     b:'meditation', at:{x:67.2, y:66.7} },
+  { a:'study',      b:'meditation', at:{x:81.3, y:56.25} },
+  { a:'meditation', b:'kitchen',    at:{x:81.3, y:79.2} },
+  { a:'living',     b:'kitchen',    at:{x:67.2, y:87.5} }
+];
+function doorwayBetween(a, b){
+  for (var i = 0; i < ROOM_DOORWAYS.length; i++) {
+    var d = ROOM_DOORWAYS[i];
+    if ((d.a === a && d.b === b) || (d.a === b && d.b === a)) return d.at;
+  }
+  return null;
+}
+function roomRoute(fromRoom, toRoom){
+  if (fromRoom === toRoom) return [fromRoom];
+  var prev = {}; prev[fromRoom] = null;
+  var queue = [fromRoom];
+  while (queue.length) {
+    var cur = queue.shift();
+    for (var i = 0; i < ROOM_DOORWAYS.length; i++) {
+      var d = ROOM_DOORWAYS[i];
+      var nxt = d.a === cur ? d.b : d.b === cur ? d.a : null;
+      if (nxt && !(nxt in prev)) { prev[nxt] = cur; queue.push(nxt); }
+    }
+    if (prev[toRoom] !== undefined && toRoom in prev) break;
+  }
+  if (!(toRoom in prev)) return [fromRoom, toRoom];
+  var route = [], n = toRoom;
+  while (n) { route.unshift(n); n = prev[n]; }
+  return route;
+}
+/* The waypoint list for a walk: doorway points along the room route,
+ * then the destination anchor. Same room: straight to the anchor. */
+var lastTravelPath = [];
+function computeTravelPath(fromPlace, toPlace){
+  var dest = ANCHORS[toPlace];
+  if (!dest) return [];
+  var fromRoom = fromPlace === 'jd' ? roomOfPoint(ANCHORS[fromPlace]) : roomOfPlace(fromPlace);
+  var toRoom = toPlace === 'jd' ? roomOfPoint(dest) : roomOfPlace(toPlace);
+  var route = roomRoute(fromRoom, toRoom);
+  var pts = [];
+  for (var i = 0; i + 1 < route.length; i++) {
+    var dw = doorwayBetween(route[i], route[i + 1]);
+    if (dw) pts.push({x: dw.x, y: dw.y});
+  }
+  pts.push({x: dest.x, y: dest.y});
+  return pts;
+}
+
+/* ---- Furniture placement records (JD's roadmap note, 2026-12-08) ----
+ * Furniture and decoration are DATA, not hardcoded scene dressing.
+ * Record shape: { id, kind, room, x, y, ... } where x/y are SVG
+ * 640x480 coordinates of the item's anchor point; gallery-slot
+ * records also carry rect and slot (index into GALLERY_SLOTS);
+ * station records carry station (the data-station id); display
+ * easels carry display:true (they hold work, they are not the
+ * working easel). state.furniture is seeded from this table on first
+ * init and by the v2 migration for older saves; the prop layer of
+ * the scene (renderFurniture) renders FROM the records, and the
+ * gallery slots render into the slot the record names. No shopping
+ * or refurnishing behavior is built here: this is the data model
+ * the later roadmap interface will sit on. */
+function stationPlacement(station, room, anchorPct){
+  return { id:'station-' + station, kind:'station', station: station, room: room,
+           x: Math.round(anchorPct.x * 6.4), y: Math.round(anchorPct.y * 4.8) };
+}
+var DEFAULT_FURNITURE_PLACEMENTS = [
+  stationPlacement('closet', 'bedroom', {x:12.5, y:38}),
+  stationPlacement('mirror', 'bedroom', {x:27.5, y:36}),
+  stationPlacement('beingbed', 'bedroom', {x:13, y:44}),
+  stationPlacement('computer', 'study', {x:81, y:33}),
+  stationPlacement('contemplate', 'study', {x:81, y:55}),
+  stationPlacement('easel', 'art', {x:13, y:76}),
+  stationPlacement('cushion', 'meditation', {x:82, y:68}),
+  stationPlacement('catbed', 'living', {x:45, y:88}),
+  stationPlacement('cattoys', 'living', {x:64, y:87}),
+  stationPlacement('catbowl', 'kitchen', {x:75, y:88}),
+  stationPlacement('catlitter', 'art', {x:16, y:89})
+].concat(GALLERY_SLOTS.map(function(sl, i){
+  return { id:'slot-' + sl.id, kind:'gallery-slot', room: sl.room, slot: i,
+           rect: {x: sl.rect.x, y: sl.rect.y, w: sl.rect.w, h: sl.rect.h},
+           x: sl.rect.x + Math.round(sl.rect.w / 2), y: sl.rect.y + Math.round(sl.rect.h / 2) };
+})).concat([
+  { id:'prop-sofa',    kind:'sofa',         room:'living',     x:300, y:285 },
+  { id:'prop-chair',   kind:'chair',        room:'living',     x:392, y:285 },
+  { id:'prop-bookshelf', kind:'bookshelf',  room:'study',      x:464, y:153 },
+  { id:'prop-fridge',  kind:'fridge',       room:'kitchen',    x:455, y:408, affordance:'fridge' },
+  { id:'prop-pantry',  kind:'pantry',       room:'kitchen',    x:620, y:408, affordance:'pantry' },
+  { id:'prop-stove',   kind:'stove',        room:'kitchen',    x:545, y:398, affordance:'stove' },
+  { id:'prop-table',   kind:'table',        room:'kitchen',    x:600, y:460, affordance:'table' },
+  { id:'prop-easel-display-1', kind:'display-easel', room:'art', x:165, y:415, display:true },
+  { id:'prop-easel-display-2', kind:'display-easel', room:'art', x:165, y:458, display:true },
+  { id:'prop-plant-meditation', kind:'plant', room:'meditation', x:455, y:362 }
+]);
+function ensureFurniture(){
+  if (!Array.isArray(state.furniture) || !state.furniture.length) {
+    state.furniture = JSON.parse(JSON.stringify(DEFAULT_FURNITURE_PLACEMENTS));
+    scheduleSave();
+  }
+  return state.furniture;
+}
+function furnitureInRoom(roomId){
+  return ensureFurniture().filter(function(f){ return f.room === roomId; });
+}
+/* Render the prop layer from the placement records: sofa and visitor
+ * chair in the Living Room, bookshelf in the Study, the Kitchen's
+ * affordance placeholders (pantry, fridge, stove, table: shapes only,
+ * Crew C owns their data), the Art Studio's display easels, and a
+ * plant in the Meditation Space. Station furniture and gallery
+ * frames are SVG groups whose positions the same records describe;
+ * the rooms battery checks the two never drift apart. */
+function furnitureShape(f){
+  var x = f.x, y = f.y;
+  switch (f.kind) {
+    case 'sofa': return '<g data-furniture="' + f.id + '"><rect x="' + (x-62) + '" y="' + (y-16) + '" width="124" height="30" rx="9" fill="#5B3FA0"/><rect x="' + (x-62) + '" y="' + (y-26) + '" width="124" height="16" rx="8" fill="#6E45BE"/><rect x="' + (x-8) + '" y="' + (y-24) + '" width="4" height="36" fill="#4A2C80"/></g>';
+    case 'chair': return '<g data-furniture="' + f.id + '"><rect x="' + (x-20) + '" y="' + (y-12) + '" width="40" height="24" rx="7" fill="#7A4FD0"/><rect x="' + (x-20) + '" y="' + (y-22) + '" width="40" height="13" rx="6" fill="#8F63E0"/></g>';
+    case 'bookshelf': return '<g data-furniture="' + f.id + '"><rect x="' + (x-32) + '" y="' + (y-11) + '" width="64" height="22" rx="3" fill="#5A3A22"/><rect x="' + (x-28) + '" y="' + (y-7) + '" width="7" height="14" fill="#FF6B9D"/><rect x="' + (x-19) + '" y="' + (y-7) + '" width="7" height="14" fill="#FFD93C"/><rect x="' + (x-10) + '" y="' + (y-7) + '" width="7" height="14" fill="#7BD88F"/><rect x="' + (x+2) + '" y="' + (y-7) + '" width="7" height="14" fill="#4CC9F0"/><rect x="' + (x+12) + '" y="' + (y-7) + '" width="7" height="14" fill="#FF9A3C"/><rect x="' + (x+21) + '" y="' + (y-7) + '" width="7" height="14" fill="#A970FF"/></g>';
+    case 'fridge': return '<g data-furniture="' + f.id + '"><rect x="' + (x-17) + '" y="' + (y-26) + '" width="34" height="52" rx="4" fill="#B9A6E0"/><line x1="' + (x-17) + '" y1="' + (y-6) + '" x2="' + (x+17) + '" y2="' + (y-6) + '" stroke="#5B3FA0" stroke-width="3"/><rect x="' + (x+9) + '" y="' + (y-22) + '" width="4" height="10" rx="2" fill="#5B3FA0"/></g>';
+    case 'pantry': return '<g data-furniture="' + f.id + '"><rect x="' + (x-15) + '" y="' + (y-26) + '" width="30" height="52" rx="3" fill="#6E452A"/><line x1="' + (x) + '" y1="' + (y-26) + '" x2="' + (x) + '" y2="' + (y+26) + '" stroke="#4A2C15" stroke-width="3"/><circle cx="' + (x-5) + '" cy="' + y + '" r="2.5" fill="#FFD93C"/><circle cx="' + (x+5) + '" cy="' + y + '" r="2.5" fill="#FFD93C"/></g>';
+    case 'stove': return '<g data-furniture="' + f.id + '"><rect x="' + (x-28) + '" y="' + (y-13) + '" width="56" height="26" rx="4" fill="#3D2A63"/><circle cx="' + (x-13) + '" cy="' + y + '" r="7" fill="#170B2C"/><circle cx="' + (x+13) + '" cy="' + y + '" r="7" fill="#170B2C"/><circle cx="' + (x-13) + '" cy="' + y + '" r="3" fill="#E25822"/><circle cx="' + (x+13) + '" cy="' + y + '" r="3" fill="#E25822"/></g>';
+    case 'table': return '<g data-furniture="' + f.id + '"><ellipse cx="' + x + '" cy="' + y + '" rx="38" ry="13" fill="#5A3A22"/><ellipse cx="' + x + '" cy="' + (y-3) + '" rx="34" ry="11" fill="#6E452A"/></g>';
+    case 'display-easel': return '<g data-furniture="' + f.id + '"><path d="M' + x + ' ' + (y-24) + ' L' + (x-16) + ' ' + (y+22) + ' L' + (x-9) + ' ' + (y+22) + ' L' + (x+1) + ' ' + (y-12) + ' L' + (x+11) + ' ' + (y+22) + ' L' + (x+18) + ' ' + (y+22) + ' Z" fill="#6E452A" opacity="0.85"/><rect x="' + (x-15) + '" y="' + (y-22) + '" width="30" height="24" rx="2" fill="#4A3566"/><rect x="' + (x-12) + '" y="' + (y-19) + '" width="24" height="18" fill="#2A1A4A"/></g>';
+    case 'plant': return '<g data-furniture="' + f.id + '"><rect x="' + (x-8) + '" y="' + (y) + '" width="16" height="12" rx="2" fill="#B5651D"/><path d="M' + x + ' ' + y + ' q-10 -14 -16 -15 q3 10 8 14 q-8 -2 -12 2 q8 5 14 2 q-1 6 3 10 q4 -6 3 -13z" fill="#3E9B4F"/></g>';
+    default: return '';
+  }
+}
+function renderFurniture(){
+  var layer = document.getElementById('furnitureLayer');
+  if (!layer) return;
+  layer.innerHTML = ensureFurniture().map(furnitureShape).join('');
+}
+
 var traveling = false;
 var travelTimer = null;
 var lastInteract = Date.now();
@@ -2775,25 +3092,41 @@ function travelTo(place, done){
   var being = document.getElementById('beingInRoom');
   var a = ANCHORS[place];
   if (!being || !a) { if (done) done(); return; }
-  setActivity('Walking to ' + (PLACE_LABELS[place] || place));
+  setActivity('Walking to ' + (PLACE_LABELS[place] || place)
+    + (roomOfPlace(place) !== roomOfPlace(beingPlace) ? ' (' + ROOMS[roomOfPlace(place)].label + ')' : ''));
   /* The body walks: facing from the direction of travel, clip walk.
    * The environment drives this (Brief section 8); no inference is
-   * involved in a single step. */
-  var fromA = ANCHORS[beingPlace] || a;
-  var tdx = a.x - fromA.x, tdy = a.y - fromA.y;
-  if (tdx || tdy) bodyFacing = Math.abs(tdx) > Math.abs(tdy)
-    ? (tdx > 0 ? 'right' : 'left') : (tdy > 0 ? 'down' : 'up');
-  bodySetPose('walk');
-  being.style.left = a.x + '%';
-  being.style.top = a.y + '%';
+   * involved in a single step. The route goes through doorways:
+   * computeTravelPath returns the doorway waypoints between the two
+   * rooms, and the walk visits each in turn within the same total
+   * travel time a single-room walk used to take. */
+  var pts = computeTravelPath(beingPlace, place);
+  lastTravelPath = pts.slice();
+  var total = travelMs();
+  var legMs = Math.max(10, Math.round(total / pts.length));
   traveling = true;
   if (travelTimer) clearTimeout(travelTimer);
-  travelTimer = setTimeout(function(){
-    traveling = false;
-    beingPlace = place;
-    bodySetPose('idle'); /* visitStation, called via done(), sets the place's pose */
-    if (done) done();
-  }, travelMs());
+  var idx = 0;
+  var step = function(){
+    if (idx >= pts.length) {
+      traveling = false;
+      beingPlace = place;
+      bodySetPose('idle'); /* visitStation, called via done(), sets the place's pose */
+      if (done) done();
+      return;
+    }
+    var pt = pts[idx]; idx += 1;
+    var fromA = ANCHORS[beingPlace] || pt;
+    var tdx = pt.x - fromA.x, tdy = pt.y - fromA.y;
+    if (tdx || tdy) bodyFacing = Math.abs(tdx) > Math.abs(tdy)
+      ? (tdx > 0 ? 'right' : 'left') : (tdy > 0 ? 'down' : 'up');
+    bodySetPose('walk');
+    being.style.transitionDuration = legMs + 'ms';
+    being.style.left = pt.x + '%';
+    being.style.top = pt.y + '%';
+    travelTimer = setTimeout(step, legMs);
+  };
+  step();
 }
 function openPop(id, open){
   var z = document.getElementById(id);
@@ -2817,7 +3150,8 @@ function wirePop(id, tabId){
  * the cat care acts; `origin` says who sent the being (a visitor click,
  * or a deliberate cycle), keeping the ledger's provenance distinction. */
 function visitStation(place, viaWander, origin){
-  xlog('station_visit', {place: place, via: viaWander ? 'wander' : 'direct'});
+  xlog('station_visit', {place: place, room: roomOfPlace(place), via: viaWander ? 'wander' : 'direct',
+    origin: origin || (viaWander ? 'wander-ambient' : 'visitor')});
   /* Arrival puts the body in the place's pose, facing its way
    * (Brief section 8's execution flow: navigate, then enter pose). */
   var sb = STATION_BODY[place];
@@ -3031,6 +3365,23 @@ var ACTIVITY_DEFS = {
   hangart: { label:'Hang a painting on the wall', terms:function(){ var n = unhungArt().length; return [
     {v:n * 7, t: n + ' finished painting(s) not on the wall yet'},
     {v:(emo('Pride') - 55) * 0.15, t:'Pride is at ' + emo('Pride')} ]; } },
+  /* Freedom of inactivity (directive 4.2): honest inactivity
+   * outcomes in the same registry, scored by the same rule. Rest and
+   * wander already existed; these four are new. None carries any
+   * distress or penalty mechanic, here or anywhere else in the home:
+   * choosing one is a complete, journaled outcome. */
+  observe: { label:'Observe the room', terms:function(){ return [
+    {v:(emo('Interest') - 100) * 0.10, t:'Interest is at ' + emo('Interest') + '; watching is a way of attending'},
+    {v:(emo('Calmness') - 120) * 0.10, t:'Calmness is at ' + emo('Calmness')} ]; } },
+  sit: { label:'Sit and watch the room', terms:function(){ return [
+    {v:(130 - emo('Calmness')) * 0.12, t:'Calmness is at ' + emo('Calmness') + '; sitting suits a quieter moment'},
+    {v:(emo('Boredom') - 70) * 0.08, t:'Boredom is at ' + emo('Boredom')} ]; } },
+  defer: { label:'Defer deciding for now', terms:function(){ return [
+    {v:(emo('Anxiety') - 55) * 0.12, t:'Anxiety is at ' + emo('Anxiety') + '; a decision can wait'},
+    {v:(emo('Confusion') - 50) * 0.10, t:'Confusion is at ' + emo('Confusion')} ]; } },
+  noaction: { label:'Do nothing in particular', terms:function(){ return [
+    {v:-4, t:'nothing is pressing; doing nothing is a complete choice'},
+    {v:(emo('Satisfaction') - 110) * 0.08, t:'Satisfaction is at ' + emo('Satisfaction')} ]; } },
   wander: { label:'Wander the home', terms:function(){ return [
     {v:(emo('Excitement') - 80) * 0.20, t:'Excitement is at ' + emo('Excitement')},
     {v:(emo('Boredom') - 55) * 0.15, t:'Boredom is at ' + emo('Boredom')} ]; } },
@@ -3097,6 +3448,7 @@ var ACTIVITY_DEFS = {
     {v:24, t:'JD is in the room, a guest in this home'},
     {v:(emo('Interest') - 100) * 0.15, t:'Interest is at ' + emo('Interest')} ]; } }
 };
+var INACTIVITY_IDS = ['observe', 'sit', 'defer', 'noaction'];
 var STATION_ACTIVITY = {
   mirror:'mirror', cushion:'meditate', contemplate:'contemplate',
   computer:'computer', closet:'closet', beingbed:'sleep', easel:'paint',
@@ -3110,18 +3462,26 @@ function buildActivityRegistry(){
   ACTIVITY_REGISTRY = [];
   document.querySelectorAll('.station').forEach(function(g){
     var id = STATION_ACTIVITY[g.getAttribute('data-station')];
-    if (id && !seen[id]) { seen[id] = true; ACTIVITY_REGISTRY.push({id:id, place:g.getAttribute('data-station')}); }
+    if (id && !seen[id]) { seen[id] = true;
+      ACTIVITY_REGISTRY.push({id:id, place:g.getAttribute('data-station'), room:roomOfPlace(g.getAttribute('data-station'))}); }
   });
   /* Renaming the cat has no station of its own; like wander and rest
-   * it is a room-level activity, performed at her bed corner. */
-  ACTIVITY_REGISTRY.push({id:'catrename', place:'catbed'});
-  ACTIVITY_REGISTRY.push({id:'wander', place:'home'});
-  ACTIVITY_REGISTRY.push({id:'rest', place:'home'});
+   * it is a room-level activity, performed at her bed corner. Every
+   * entry carries its room id: the registry is built from the rooms
+   * and their stations. */
+  ACTIVITY_REGISTRY.push({id:'catrename', place:'catbed', room:roomOfPlace('catbed')});
+  ACTIVITY_REGISTRY.push({id:'wander', place:'home', room:roomOfPlace('home')});
+  ACTIVITY_REGISTRY.push({id:'rest', place:'home', room:roomOfPlace('home')});
+  /* The inactivity outcomes live on the Living Room rug, where the
+   * being already rests and wanders from. */
+  INACTIVITY_IDS.forEach(function(id){
+    ACTIVITY_REGISTRY.push({id:id, place:'home', room:'living'});
+  });
   /* JD's presence is a registry fact only while he is actually in the
    * room; buildActivityRegistry() is called again on spawn and on
    * step-out so the registry tracks the room. */
   if (typeof VISITORS !== 'undefined' && VISITORS.jd && VISITORS.jd.state === 'inroom')
-    ACTIVITY_REGISTRY.push({id:'jdvisit', place:'jd'});
+    ACTIVITY_REGISTRY.push({id:'jdvisit', place:'jd', room:roomOfPoint(ANCHORS.jd)});
 }
 
 /* ---- Seeded RNG (mulberry32): the tie-break is reproducible from the
@@ -3157,7 +3517,7 @@ function scoreOne(entry, rng, now){
   }
   var tie = rng() * 6;
   var total = Math.max(0, Math.min(100, 50 + pull + recency + tie));
-  return { id:entry.id, place:entry.place, label:(typeof def.label === 'function' ? def.label() : def.label), pull:pull,
+  return { id:entry.id, place:entry.place, room:entry.room || roomOfPlace(entry.place), label:(typeof def.label === 'function' ? def.label() : def.label), pull:pull,
            recency:recency, tie:tie, total:total, why:why, recText:recText };
 }
 function scoreActivities(rng){
@@ -3189,7 +3549,7 @@ function renderPlan(){
   var head = document.createElement('div');
   head.className = 'plansum';
   head.textContent = 'Cycle #' + plan.n + ' · ' + plan.ts.toLocaleTimeString()
-    + ' · origin: ' + plan.origin + ' · seed ' + plan.seed
+    + ' · origin: ' + plan.origin + ' (class: ' + (plan.originClass || originClassFor(plan.origin, 'deliberate')) + ') · seed ' + plan.seed
     + ' · surveyed ' + plan.registry.length + ' registered activities'
     + ' · selected: ' + (sel ? sel.label : plan.selected);
   box.appendChild(head);
@@ -3309,6 +3669,27 @@ function travelPromise(place){
 }
 async function executeActivity(sel, rng, planSeed){
   var id = sel.id;
+  if (id === 'observe' || id === 'sit') {
+    var okSit = await travelPromise('home');
+    if (!okSit) return 'set aside: you took the being elsewhere before it could settle';
+    setActivity(id === 'observe' ? 'Observing the room' : 'Sitting, watching the room');
+    showCaption(id === 'observe' ? 'Watching the room' : 'Sitting a while');
+    await waitMs(1500);
+    hideCaption();
+    return id === 'observe'
+      ? 'chose to observe: it watched the room quietly for a while, taking in the home as it is (an honest inactivity outcome; no distress, no penalty)'
+      : 'chose to sit and watch the room for a while, doing nothing in particular and in no hurry (an honest inactivity outcome; no distress, no penalty)';
+  }
+  if (id === 'defer') {
+    setActivity('Deferring the decision');
+    await waitMs(800);
+    return 'chose to defer: the decision can wait, and waiting is the outcome (an honest inactivity outcome; no distress, no penalty)';
+  }
+  if (id === 'noaction') {
+    setActivity('Doing nothing in particular');
+    await waitMs(800);
+    return 'chose no action this cycle; the home stayed exactly as it was (an honest inactivity outcome; no distress, no penalty)';
+  }
   if (id === 'catrename') {
     var okRen = await travelPromise('catbed');
     if (!okRen) return 'set aside: you took the being elsewhere before it could rename the cat';
@@ -3358,15 +3739,15 @@ async function executeActivity(sel, rng, planSeed){
     return 'painted "' + paintedD.art.title + '" at the easel (procedural, environment-made; seed '
       + paintedD.art.seed + ')'
       + (paintedD.hung
-        ? '; it hung the new piece in wall slot ' + paintedD.hung.slot + ' as the second half of the visit'
-        : '; both wall frames are full, so the piece waits in the gallery for a hanging decision');
+        ? '; it hung the new piece in display slot ' + GALLERY_SLOTS[paintedD.hung.slot - 1].id + ' as the second half of the visit'
+        : '; every display slot in the home is full, so the piece waits in the gallery for a hanging decision');
   }
   if (id === 'hangart') {
     var okHang = await travelPromise('easel');
     if (!okHang) return 'set aside: you took the being elsewhere before it could hang a painting';
     var hungD = beingHangArt('being-deliberate');
     if (!hungD) return 'reached the easel and found nothing waiting to hang after all';
-    return 'hung "' + hungD.art.title + '" in wall slot ' + hungD.slot
+    return 'hung "' + hungD.art.title + '" in display slot ' + GALLERY_SLOTS[hungD.slot - 1].id
       + (hungD.replaced ? ', taking down "' + titleOfArt(hungD.replaced) + '", the piece that had hung the longest' : '')
       + ' (the hanging was the being\u2019s own choice, scored like everything else)';
   }
@@ -3451,7 +3832,7 @@ async function deliberate(origin){
     ranked.sort(function(a, b){ return b.total - a.total; });
   }
   var sel = ranked[0];
-  var plan = { n:delibCycleNo, ts:new Date(), origin:origin, seed:seed,
+  var plan = { n:delibCycleNo, ts:new Date(), origin:origin, originClass:'SCHEDULER_SELECTED', seed:seed,
     registry:ACTIVITY_REGISTRY.map(function(e){ return e.id; }),
     scores:ranked, selected:sel.id, ponder:null, outcome:null };
   lastPlan = plan;
@@ -3518,17 +3899,17 @@ async function deliberate(origin){
     /* The cycle is also the being's answer (or not) to the knock. Both
      * outcomes are first-class data in the experiment log. */
     if (sel.id === 'door' && VISITORS.jd.state === 'inroom') {
-      xlog('knock_answered', {visitor:'jd', origin:'jd-at-door', cycle: plan.n, cycleOrigin: origin});
+      xlog('knock_answered', {visitor:'jd', origin:'jd-at-door', originClass:'SCHEDULER_SELECTED', cycle: plan.n, cycleOrigin: origin});
     } else if (sel.id !== 'door' && knockPending) {
       plan.outcome += ' (The knock at the door is still waiting; the being chose "' + sel.label + '" first.)';
-      xlog('knock_considered', {visitor:'jd', origin:'jd-at-door', cycle: plan.n, choice: sel.id,
+      xlog('knock_considered', {visitor:'jd', origin:'jd-at-door', originClass:'SCHEDULER_SELECTED', cycle: plan.n, choice: sel.id,
         note: 'the being chose something else; the knock remains pending'});
     }
   }
   renderPlan();
   roomLog('deliberate outcome: ' + plan.outcome);
   journalAppend('deliberate',
-    'Deliberate cycle #' + plan.n + ' (origin: ' + origin + '; scheduler prototype, not model inference; seed ' + seed + '). '
+    'Deliberate cycle #' + plan.n + ' (origin: ' + origin + '; origin class: SCHEDULER_SELECTED; scheduler prototype, not model inference; seed ' + seed + '). '
     + 'Registry surveyed: ' + plan.registry.join(', ') + '. '
     + 'Selected "' + sel.label + '" at ' + sel.total.toFixed(1)
     + ' (mood pull ' + fmtSigned(sel.pull) + ': ' + sel.why
@@ -3544,7 +3925,14 @@ async function deliberate(origin){
               : 'the being did not answer it this cycle. ')
         : '')
     + 'Outcome: ' + plan.outcome);
-  xlog('deliberate', { cycle: plan.n, origin: origin, seed: seed, selected: sel.id,
+  if (INACTIVITY_IDS.indexOf(sel.id) >= 0) {
+    /* An inactivity outcome is journaled as its own event too, so the
+     * freedom of inactivity is observable in the log, not just implied
+     * by the cycle record. */
+    xlog('inactivity', { activity: sel.id, origin: origin, originClass: 'SCHEDULER_SELECTED',
+      cycle: plan.n, outcome: plan.outcome });
+  }
+  xlog('deliberate', { cycle: plan.n, origin: origin, originClass: 'SCHEDULER_SELECTED', seed: seed, selected: sel.id,
     selectedScore: Math.round(sel.total * 10) / 10,
     catSelected: sel.id.indexOf('cat') === 0,
     ponderSubject: plan.ponder ? plan.ponder.subject : null,
@@ -4450,7 +4838,8 @@ var laserOn = false, laserPos = null, laserBeingSession = false;
 var CAT_SPOTS = {
   bed:{x:45, y:92}, box:{x:44, y:45}, sun:{x:62, y:60}, post:{x:27, y:90},
   bowl:{x:79, y:91}, water:{x:85, y:91}, litter:{x:11, y:92}, toys:{x:64, y:90},
-  desk:{x:79, y:22}, cdesk:{x:79, y:74}, closet:{x:11, y:33}, rug:{x:50, y:70},
+  desk:{x:79, y:22}, cdesk:{x:79, y:50}, closet:{x:11, y:33}, rug:{x:50, y:70},
+  bedroomDoor:{x:33.6, y:41.7},
   door:{x:34, y:38}
 };
 var CAT_FLOOR = [
@@ -4989,6 +5378,13 @@ function catNap(){
     setCatBehavior('sunbathe', 'premium nap in the sunbeam');
     catMoveTo(CAT_SPOTS.sun.x, CAT_SPOTS.sun.y, false);
     xlog('cat_sunbeam', {note: 'a premium nap in the sunbeam'});
+  } else if (pick < 0.72) {
+    /* The Bedroom doorway: a nap spot that fell out of the residence
+     * navigation work (the doorway is a real place in the floor plan
+     * now). She is still scripted, and still badged as such. */
+    setCatBehavior('nap', 'napping in the bedroom doorway');
+    catMoveTo(CAT_SPOTS.bedroomDoor.x, CAT_SPOTS.bedroomDoor.y, false);
+    xlog('cat_doorway', {note: 'napped in the bedroom doorway'});
   } else {
     setCatBehavior('nap', 'tired');
     catMoveTo(CAT_SPOTS.bed.x, CAT_SPOTS.bed.y, false);
@@ -5588,6 +5984,8 @@ function buildSwatches(){
 }
 function init(){
   loadPersisted();
+  ensureFurniture();
+  renderFurniture();
   buildSwatches();
   document.getElementById('nameInput').value = state.beingName;
   document.getElementById('shapeSel').value = state.shape;
