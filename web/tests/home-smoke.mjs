@@ -113,16 +113,27 @@ if (ctx.lastPlan.ponder) {
     'ponder: when a ponder beat ran, its subject was the art subject ("what to paint")');
 }
 
-/* ---- both frames full: a new piece waits, then replaces the longest-hung ---- */
+/* ---- the distributed slots: a third piece hangs in slot 3, and only
+ * when every one of the 14 slots is full does a new piece wait, then
+ * replace the longest-hung (updated for JD's per-room gallery ruling,
+ * 2026-12-08: the home battery originally encoded the two-frame wall;
+ * the multi-room truth is 14 slots, 2 to 3 per room, 4 in the studio) ---- */
 const third = ctx.beingPaint('being-deliberate', 777);
-check(third.hung === null && ctx.unhungArt().some((a) => a.id === third.art.id),
-  'hang: with both frames full, a fresh painting waits instead of displacing anything on its own');
-ctx.state.artHungAt = [1000, 2000]; /* slot 1 has hung the longest, deterministically */
+check(third.hung && third.hung.slot === 3 && ctx.state.artHung[2] === third.art.id,
+  'hang: with slots free elsewhere in the home, a fresh painting hangs in the next free slot (slot 3)');
+let fillSeed = 1000;
+while (ctx.state.artHung.includes(null)) ctx.beingPaint('being-deliberate', fillSeed++);
+check(ctx.state.artHung.every((x) => x !== null) && ctx.state.artHung.length === ctx.GALLERY_SLOT_COUNT,
+  'hang: the home fills all ' + ctx.GALLERY_SLOT_COUNT + ' distributed display slots before anything waits');
+const waiting = ctx.beingPaint('being-deliberate', 7777);
+check(waiting.hung === null && ctx.unhungArt().some((a) => a.id === waiting.art.id),
+  'hang: with every slot in the home full, a fresh painting waits instead of displacing anything on its own');
+ctx.state.artHungAt = ctx.state.artHungAt.map((_, i) => (i + 1) * 1000); /* slot 1 has hung the longest, deterministically */
 const hang3 = ctx.beingHangArt('being-deliberate');
-check(hang3 && hang3.slot === 1 && hang3.replaced === 'art-1' && ctx.state.artHung[0] === third.art.id,
+check(hang3 && hang3.slot === 1 && hang3.replaced === 'art-1' && ctx.state.artHung[0] === waiting.art.id,
   'hang: the hang-art act replaces the longest-hung piece (slot 1, the visitor-occasion piece)');
 const repEv = lastX('art_replaced');
-check(repEv && repEv.data.slot === 1 && repEv.data.artworkId === third.art.id
+check(repEv && repEv.data.slot === 1 && repEv.data.artworkId === waiting.art.id
   && repEv.data.replacedArtworkId === 'art-1',
   'log: art_replaced names the slot, the new piece and the piece taken down');
 await app.flushJournal();

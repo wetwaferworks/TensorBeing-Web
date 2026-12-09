@@ -2781,7 +2781,7 @@ var ANCHORS = {
    * spot beside JD while he is in the room. ANCHORS.jd is recomputed
    * from his live position each time the being goes to him. */
   door:       {x:39,   y:33},
-  jd:         {x:30,   y:47}
+  jd:         {x:39,   y:47}
 };
 var beingPlace = 'home';
 

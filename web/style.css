@@ -195,6 +195,9 @@ footer{text-align:center;color:var(--dim);font-size:12px;margin-top:22px;line-he
 .station:hover .station-glow,.station:focus .station-glow,.station:focus-visible .station-glow{opacity:.22}
 .stationlabel{fill:#D9BFFF;font-size:12.5px;font-weight:700;text-anchor:middle;
   font-family:"Nunito","Segoe UI",system-ui,sans-serif;paint-order:stroke;stroke:rgba(20,10,36,.65);stroke-width:3}
+.roomlabel{fill:#B9A6E0;font-size:11px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;text-anchor:middle;
+  font-family:"Nunito","Segoe UI",system-ui,sans-serif;paint-order:stroke;stroke:rgba(20,10,36,.65);stroke-width:3;opacity:.85}
+.roomprop{pointer-events:none}
 
 .beinginroom{position:absolute;left:50%;top:66%;width:13%;z-index:3;cursor:pointer;
   transform:translate(-50%,-88%);transition:left 3.2s ease-in-out,top 3.2s ease-in-out}

@@ -23,14 +23,20 @@
   <section class="about">
     <h2 class="display">About this site, honestly</h2>
     <p><b>What this is:</b> the browser edition of Tensor Beings, now arranged as the being's
-    home: a top-down Stardew-style room with named places in it. The being's
+    home: a multi-room residence (Living Room, Bedroom, Study, Art Studio, Kitchen and
+    Meditation Space) with walls and doorways, in the same top-down style as the single
+    room it grew from. The being walks between rooms through the doorways, never through
+    walls. Every room carries its own artwork display slots (two or three per room, four
+    in the Art Studio, 14 in the house), and the furniture stands in the home as placement
+    records in the being's own state, seeded by default and rendered from those records.
+    A top-down Stardew-style home with named places in it. The being's
     <b>Status</b> rail stands on the home's left and its <b>State</b> rail on the
     right, each scrolling on its own (on narrow screens they stack below the home,
     behind their tabs). Click the furniture to send the being there: the
     <b>closet</b>, the <b>mirror</b>, the <b>meditation cushion</b>, the
     <b>contemplation desk</b>, the <b>computer desk</b>, the <b>painting easel</b>,
     the being's <b>own bed</b>,
-    and the <b>cat's corner</b>: her bed, her feeding bowl and her litter box. Below the home sit the chat,
+    and the <b>cat's corner</b> in the Living Room: her bed, her feeding bowl and her litter box. Below the home sit the chat,
     the Reflect panel, the Engine Room, the computer desk's working surface, the pack
     converter and the journals, all still reachable.</p>
     <p><b>What is wired now:</b> the NTSE/PCHIE engine compiled to WebAssembly
@@ -382,6 +388,32 @@
           <line x1="250" y1="364" x2="250" y2="412"/><line x1="510" y1="364" x2="510" y2="412"/>
           <line x1="110" y1="412" x2="110" y2="480"/><line x1="440" y1="412" x2="440" y2="480"/>
         </g>
+        <!-- The residence floor plan (Phase 1, Crew B): six rooms.
+             Walls are drawn as segments; the gaps in them are the
+             doorways, and the being's walking routes pass through
+             those gaps only (ROOM_DOORWAYS in app.js carries the
+             same doorway points as data). Room tints keep the
+             existing presentation style; no reskin. -->
+        <g id="roomLayout">
+          <rect x="0" y="124" width="215" height="176" fill="#34205C"/>
+          <rect x="430" y="124" width="210" height="146" fill="#2A2148"/>
+          <rect x="0" y="300" width="215" height="180" fill="#33244A"/>
+          <rect x="430" y="270" width="210" height="110" fill="#24304A"/>
+          <rect x="430" y="380" width="210" height="100" fill="#3A2A3E"/>
+          <g fill="#5B3FA0">
+            <rect x="213" y="124" width="5" height="56"/><rect x="213" y="220" width="5" height="120"/><rect x="213" y="380" width="5" height="100"/>
+            <rect x="428" y="124" width="5" height="56"/><rect x="428" y="220" width="5" height="80"/><rect x="428" y="340" width="5" height="60"/><rect x="428" y="440" width="5" height="40"/>
+            <rect x="0" y="298" width="80" height="5"/><rect x="120" y="298" width="95" height="5"/>
+            <rect x="430" y="268" width="70" height="5"/><rect x="540" y="268" width="100" height="5"/>
+            <rect x="430" y="378" width="70" height="5"/><rect x="540" y="378" width="100" height="5"/>
+          </g>
+          <text class="roomlabel" x="107" y="142">Bedroom</text>
+          <text class="roomlabel" x="388" y="142">Living Room</text>
+          <text class="roomlabel" x="535" y="160">Study</text>
+          <text class="roomlabel" x="107" y="472">Art Studio</text>
+          <text class="roomlabel" x="535" y="374">Meditation Space</text>
+          <text class="roomlabel" x="600" y="472">Kitchen</text>
+        </g>
         <!-- window with moon -->
         <g>
           <rect x="283" y="20" width="114" height="74" rx="6" fill="#5B3FA0"/>
@@ -407,6 +439,90 @@
           <rect x="402" y="66" width="38" height="40" rx="3" fill="#5A3A22"/>
           <rect x="405" y="69" width="32" height="34" fill="#241335"/>
           <g id="wallArt1G"></g>
+        </g>
+        <g class="wallslot" data-slot="2" tabindex="0" role="button"
+           aria-label="Display slot bedroom-1: the being hangs its own paintings here">
+          <rect class="slot-glow" x="120" y="16" width="34" height="32" rx="6"/>
+          <rect x="121" y="17" width="32" height="30" rx="3" fill="#5A3A22"/>
+          <rect x="124" y="20" width="26" height="24" fill="#241335"/>
+          <g id="wallArt2G"></g>
+        </g>
+        <g class="wallslot" data-slot="3" tabindex="0" role="button"
+           aria-label="Display slot bedroom-2: the being hangs its own paintings here">
+          <rect class="slot-glow" x="86" y="156" width="34" height="32" rx="6"/>
+          <rect x="87" y="157" width="32" height="30" rx="3" fill="#5A3A22"/>
+          <rect x="90" y="160" width="26" height="24" fill="#241335"/>
+          <g id="wallArt3G"></g>
+        </g>
+        <g class="wallslot" data-slot="4" tabindex="0" role="button"
+           aria-label="Display slot study-1: the being hangs its own paintings here">
+          <rect class="slot-glow" x="596" y="16" width="38" height="36" rx="6"/>
+          <rect x="597" y="17" width="36" height="34" rx="3" fill="#5A3A22"/>
+          <rect x="600" y="20" width="30" height="28" fill="#241335"/>
+          <g id="wallArt4G"></g>
+        </g>
+        <g class="wallslot" data-slot="5" tabindex="0" role="button"
+           aria-label="Display slot study-2: the being hangs its own paintings here">
+          <rect class="slot-glow" x="596" y="141" width="38" height="36" rx="6"/>
+          <rect x="597" y="142" width="36" height="34" rx="3" fill="#5A3A22"/>
+          <rect x="600" y="145" width="30" height="28" fill="#241335"/>
+          <g id="wallArt5G"></g>
+        </g>
+        <g class="wallslot" data-slot="6" tabindex="0" role="button"
+           aria-label="Display slot art-1: the being hangs its own paintings here">
+          <rect class="slot-glow" x="128" y="306" width="38" height="36" rx="6"/>
+          <rect x="129" y="307" width="36" height="34" rx="3" fill="#5A3A22"/>
+          <rect x="132" y="310" width="30" height="28" fill="#241335"/>
+          <g id="wallArt6G"></g>
+        </g>
+        <g class="wallslot" data-slot="7" tabindex="0" role="button"
+           aria-label="Display slot art-2: the being hangs its own paintings here">
+          <rect class="slot-glow" x="166" y="306" width="38" height="36" rx="6"/>
+          <rect x="167" y="307" width="36" height="34" rx="3" fill="#5A3A22"/>
+          <rect x="170" y="310" width="30" height="28" fill="#241335"/>
+          <g id="wallArt7G"></g>
+        </g>
+        <g class="wallslot" data-slot="8" tabindex="0" role="button"
+           aria-label="Display slot art-3: the being hangs its own paintings here">
+          <rect class="slot-glow" x="128" y="344" width="38" height="36" rx="6"/>
+          <rect x="129" y="345" width="36" height="34" rx="3" fill="#5A3A22"/>
+          <rect x="132" y="348" width="30" height="28" fill="#241335"/>
+          <g id="wallArt8G"></g>
+        </g>
+        <g class="wallslot" data-slot="9" tabindex="0" role="button"
+           aria-label="Display slot art-4: the being hangs its own paintings here">
+          <rect class="slot-glow" x="166" y="344" width="38" height="36" rx="6"/>
+          <rect x="167" y="345" width="36" height="34" rx="3" fill="#5A3A22"/>
+          <rect x="170" y="348" width="30" height="28" fill="#241335"/>
+          <g id="wallArt9G"></g>
+        </g>
+        <g class="wallslot" data-slot="10" tabindex="0" role="button"
+           aria-label="Display slot meditation-1: the being hangs its own paintings here">
+          <rect class="slot-glow" x="598" y="274" width="38" height="34" rx="6"/>
+          <rect x="599" y="275" width="36" height="32" rx="3" fill="#5A3A22"/>
+          <rect x="602" y="278" width="30" height="26" fill="#241335"/>
+          <g id="wallArt10G"></g>
+        </g>
+        <g class="wallslot" data-slot="11" tabindex="0" role="button"
+           aria-label="Display slot meditation-2: the being hangs its own paintings here">
+          <rect class="slot-glow" x="598" y="310" width="38" height="34" rx="6"/>
+          <rect x="599" y="311" width="36" height="32" rx="3" fill="#5A3A22"/>
+          <rect x="602" y="314" width="30" height="26" fill="#241335"/>
+          <g id="wallArt11G"></g>
+        </g>
+        <g class="wallslot" data-slot="12" tabindex="0" role="button"
+           aria-label="Display slot kitchen-1: the being hangs its own paintings here">
+          <rect class="slot-glow" x="526" y="384" width="36" height="32" rx="6"/>
+          <rect x="527" y="385" width="34" height="30" rx="3" fill="#5A3A22"/>
+          <rect x="530" y="388" width="28" height="24" fill="#241335"/>
+          <g id="wallArt12G"></g>
+        </g>
+        <g class="wallslot" data-slot="13" tabindex="0" role="button"
+           aria-label="Display slot kitchen-2: the being hangs its own paintings here">
+          <rect class="slot-glow" x="571" y="384" width="36" height="32" rx="6"/>
+          <rect x="572" y="385" width="34" height="30" rx="3" fill="#5A3A22"/>
+          <rect x="575" y="388" width="28" height="24" fill="#241335"/>
+          <g id="wallArt13G"></g>
         </g>
         <!-- front door: the only way in for a visit. JD knocks; the being chooses. -->
         <g class="door" id="doorGroup" tabindex="0" role="button" aria-label="The front door. Activate to knock and ask to be let in.">
@@ -523,7 +639,7 @@
         </g>
 
         <!-- STATION: meditation cushion -->
-        <g class="station" data-station="cushion" tabindex="0" role="button"
+        <g transform="translate(440,-50)"><g class="station" data-station="cushion" tabindex="0" role="button"
            aria-label="The meditation cushion: send the being to meditate (engine meditate)">
           <rect class="station-glow" x="22" y="318" width="122" height="106" rx="10"/>
           <ellipse cx="83" cy="392" rx="46" ry="13" fill="#000" opacity="0.2"/>
@@ -540,8 +656,9 @@
           <text class="stationlabel" x="83" y="420">Meditate</text>
         </g>
 
+        </g>
         <!-- STATION: contemplation desk -->
-        <g class="station" data-station="contemplate" tabindex="0" role="button"
+        <g transform="translate(0,-120)"><g class="station" data-station="contemplate" tabindex="0" role="button"
            aria-label="The contemplation desk: send the being to contemplate over its journal (engine contemplate, proposal only)">
           <rect class="station-glow" x="444" y="286" width="150" height="122" rx="10"/>
           <rect x="452" y="330" width="134" height="10" rx="3" fill="#5A3A22"/>
@@ -565,8 +682,9 @@
           <text class="stationlabel" x="519" y="388">Contemplate</text>
         </g>
 
+        </g>
         <!-- STATION: the painting easel (the being makes art here) -->
-        <g class="station" data-station="easel" tabindex="0" role="button"
+        <g transform="translate(0,110)"><g class="station" data-station="easel" tabindex="0" role="button"
            aria-label="The painting easel: invite the being to paint a picture (procedural, environment-made)">
           <rect class="station-glow" x="28" y="182" width="96" height="130" rx="10"/>
           <ellipse cx="76" cy="298" rx="40" ry="6" fill="#000" opacity="0.2"/>
@@ -581,8 +699,9 @@
           <text class="stationlabel" x="76" y="310">Painting easel</text>
         </g>
 
+        </g>
         <!-- STATION: the being's own bed (rest, sleep, and perhaps a dream) -->
-        <g class="station" data-station="beingbed" tabindex="0" role="button"
+        <g transform="translate(-460,-18)"><g class="station" data-station="beingbed" tabindex="0" role="button"
            aria-label="The being's own bed: send the being to its bed, where it may sleep and dream">
           <rect class="station-glow" x="486" y="188" width="128" height="96" rx="10"/>
           <ellipse cx="550" cy="262" rx="56" ry="9" fill="#000" opacity="0.2"/>
@@ -594,6 +713,7 @@
           <text class="stationlabel" x="550" y="278">Being's bed</text>
         </g>
 
+        </g>
         <!-- STATION: the cat's bed corner (her home base) -->
         <g class="station" data-station="catbed" tabindex="0" role="button"
            aria-label="The cat's bed corner: send the being to play with the cat">
@@ -650,6 +770,10 @@
           </g>
           <text class="stationlabel" x="70" y="472">Litter box</text>
         </g>
+        <!-- Prop furniture (sofa, bookshelf, kitchen placeholders,
+             display easels, plant) is rendered into this layer from
+             the furniture placement records by renderFurniture(). -->
+        <g id="furnitureLayer"></g>
       </svg>
 
       <div class="beinginroom" id="beingInRoom">
