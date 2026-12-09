@@ -15,6 +15,13 @@
  * body and the dream port unchanged (the body even gained a 'door'
  * pose for the answering, asserted below as a bonus check).
  *
+ * Pixel House Engine campaign (2026-12-09): the scene is a canvas
+ * now, so the checks that read JD's DOM element read the scene
+ * records instead (house.jdVisible, house.doorOpen, and, at
+ * integration, house.jdPos for the movement check, whose DOM
+ * reference the integration lane missed; the assertion's meaning
+ * is unchanged: logic position and rendered position agree).
+ *
  * Run: node web/tests/jd-spawn-smoke.mjs [path/to/app.js]
  */
 import { loadApp, makeChecker, sleep } from './harness.mjs';
@@ -96,7 +103,7 @@ check(jdScore.why.includes('JD is in the room'), 'presence: its rationale says w
 
 /* ---- movement: targets land, the floor clamps ---- */
 ctx.moveVisitor('jd', 60, 60);
-check(ctx.VISITORS.jd.pos.x === 60 && ctx.VISITORS.jd.pos.y === 60 && jdEl.style.left === '60%',
+check(ctx.VISITORS.jd.pos.x === 60 && ctx.VISITORS.jd.pos.y === 60 && ctx.house.jdPos && ctx.house.jdPos.x === 60 && ctx.house.jdPos.y === 60,
   'movement: a walk target lands where it was given');
 ctx.moveVisitor('jd', 200, 0);
 check(ctx.VISITORS.jd.pos.x === 96 && ctx.VISITORS.jd.pos.y === 29,

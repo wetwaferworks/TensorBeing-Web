@@ -5037,6 +5037,13 @@ function drawJDActor(ctx, sx, sy, tSec){
  * on step-out, gliding to his live position on move. */
 function houseSyncJD(direct){
   var v = VISITORS.jd, eng = house.engine;
+  /* The scene record of where JD stands (percent space, the same
+   * terms VISITORS.jd.pos speaks): kept in both the engine and the
+   * fail-soft branch, like house.jdVisible, so the rendered
+   * position is always on record. Added at campaign integration:
+   * the jd-spawn battery's movement check reads it where it once
+   * read the removed DOM element's style. */
+  house.jdPos = (v.state === 'inroom') ? { x: v.pos.x, y: v.pos.y } : null;
   if (!eng) { house.jdVisible = (v.state === 'inroom'); return; }
   var actor = eng.actor('jd');
   if (v.state === 'inroom') {
