@@ -2338,7 +2338,8 @@ async function genLoadHosted(tokBytes, opts){
   } catch (e) { return { ok: false, error: 'manifest fetch failed: ' + (e && e.message ? e.message : e) }; }
   if (!manifest || !manifest.pack || manifest.pack.generation !== source.generation)
     return { ok: false, error: 'the fetched manifest is not the hosted Qwen2.5-1.5B U4 release (generation mismatch)' };
-  if (manifest.pack.pack_sha256 !== source.packSha256)
+  var expectedSha = opts.expectedPackSha256 || source.packSha256;
+  if (manifest.pack.pack_sha256 !== expectedSha)
     return { ok: false, error: 'the fetched manifest names a different pack than the recorded release (pack SHA-256 mismatch)' };
   var pack;
   try {
