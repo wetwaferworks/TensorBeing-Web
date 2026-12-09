@@ -67,6 +67,7 @@ const ALL = [
   ['library', 'library-smoke.mjs'],
   ['phase6', 'phase6-smoke.mjs'],
   ['live-int', 'live-int-smoke.mjs'],
+  ['knowledge-eval', 'knowledge-eval-smoke.mjs'],
 ];
 const wanted = process.argv.slice(2);
 const suite = wanted.length ? ALL.filter(([name]) => wanted.includes(name)) : ALL;

@@ -53,6 +53,8 @@
     pantry: 'tensorbeing-pantry-v1',
     fridge: 'tensorbeing-fridge-v1',
     recipes: 'tensorbeing-recipes-v1',
+    evaluations: 'tensorbeing-knowledge-evaluations-v1',
+    evaluationCounter: 'tensorbeing-knowledge-evaluation-counter-v1',
     processing: 'tensorbeing-processing-v1',
     proposals: 'tensorbeing-proposals-v1',
     counter: 'tensorbeing-knowledge-counter-v1',
@@ -95,7 +97,17 @@
      * serialized starts in practice; brokerFetch now enforces the
      * rule explicitly and refuses a concurrent call plainly rather
      * than queueing it invisibly. */
-    maxConcurrentRequests: 1
+    maxConcurrentRequests: 1,
+    /* Model evaluation store cap (Phase 5, Live Model Integration).
+     * Evaluations are a disposition layer over the knowledge records,
+     * not decided material: no pantry entry, recipe or digestion
+     * outcome depends on them, so this cap MAY evict the oldest
+     * evaluations first, journaled in aggregate like the other
+     * cache-class evictions. The cap never touches decided material
+     * (records, pantry, recipes), which keeps its own refusal lines
+     * above. 300 is far beyond a normal visit's evaluations. */
+    maxEvaluations: 300,          /* bounded evaluation store, oldest evictable */
+    maxEvaluationRawChars: 160    /* stored raw model output bound per evaluation */
   };
 
   /* The providers are Wikipedia / MediaWiki (directive 7.1),
@@ -144,11 +156,12 @@
     now: function () { return Date.now(); },
     xlog: null,               /* (type, data) experiment-log hook */
     journal: null,            /* (type, text) page-journal hook */
-    propose: null             /* (proposal) harness PROPOSE hook */
+    propose: null,            /* (proposal) harness PROPOSE hook */
+    evaluate: null            /* (targetKind, target) model evaluation hook, wired by app.js */
   };
   function configure(opts) {
     opts = opts || {};
-    ['fetchImpl', 'storage', 'now', 'xlog', 'journal', 'propose'].forEach(function (k) {
+    ['fetchImpl', 'storage', 'now', 'xlog', 'journal', 'propose', 'evaluate'].forEach(function (k) {
       if (opts[k] !== undefined) cfg[k] = opts[k];
     });
   }
@@ -957,6 +970,16 @@
       if (!r) throw new Error('cooking: unknown ingredient ' + id);
       return r;
     });
+    /* Decline rule (Phase 5 model evaluation): cooking candidate
+     * selection consults the evaluation store's disposition layer.
+     * An ingredient the model has DECLINED is not cooked; the record
+     * itself stays stored and visible to the visitor, because a
+     * decline is a disposition, not a deletion. */
+    var declinedPick = ingredientIds.filter(function (id) { return dispositionFor(id) === 'DECLINE'; })[0];
+    if (declinedPick) {
+      throw new Error('cooking: ingredient ' + declinedPick
+        + ' carries a model evaluation of DECLINE, so it is not offered for cooking; its record stays stored');
+    }
     var facts = recs.map(function (r) {
       return {
         ingredient_id: r.ingredient_id,
@@ -1082,6 +1105,81 @@
   }
   function proposals() { return loadJSON(KEYS.proposals, []); }
 
+  /* ================= model evaluation store (Phase 5) ============ */
+  /* Live Model Integration, Phase 5: the seated model may evaluate
+   * an offered knowledge item and ACCEPT, DECLINE or DEFER it. The
+   * verdicts live HERE, in an append-only evaluation store, never
+   * inside the knowledge record or the recipe object: records stay
+   * immutable, and this store is the disposition layer over them.
+   * A later evaluation of the same target supersedes the earlier
+   * one as the current disposition (dispositionFor), while the full
+   * history stands in evaluations(). Records are never edited or
+   * deleted by an evaluation; a DECLINE is a disposition, not a
+   * deletion, and an ACCEPT decides nothing: digestion outcomes
+   * still route PROPOSED-only through digest() above.
+   * Journaling of the generation act itself (its provenance and
+   * GENERATE seal reference) belongs to the caller in app.js, which
+   * owns generation; this store validates and keeps the record. */
+  var EVALUATION_VERDICTS = ['ACCEPT', 'DECLINE', 'DEFER'];
+  var EVALUATION_TARGET_KINDS = ['ingredient', 'recipe'];
+  function evaluations() { return loadJSON(KEYS.evaluations, []); }
+  function recordEvaluation(rec) {
+    rec = rec || {};
+    if (EVALUATION_TARGET_KINDS.indexOf(rec.target_kind) < 0) {
+      throw new Error('knowledge evaluation: target_kind must be "ingredient" or "recipe"');
+    }
+    if (!rec.target_id) throw new Error('knowledge evaluation: a target_id is required');
+    if (EVALUATION_VERDICTS.indexOf(rec.verdict) < 0) {
+      throw new Error('knowledge evaluation: verdict must be exactly ACCEPT, DECLINE or DEFER');
+    }
+    var n = Number(loadJSON(KEYS.evaluationCounter, 0)) + 1;
+    saveJSON(KEYS.evaluationCounter, n);
+    var stored = {
+      evaluation_id: 'evaluation_' + String(n).padStart(6, '0'),
+      target_kind: rec.target_kind,
+      target_id: String(rec.target_id),
+      verdict: rec.verdict,
+      provenance: 'model',
+      origin: rec.origin || 'engine',
+      gen_seal_ref: rec.gen_seal_ref || null,
+      raw_output: String(rec.raw_output || '').slice(0, LIMITS.maxEvaluationRawChars),
+      created_at: rec.created_at || new Date(cfg.now()).toISOString()
+    };
+    var arr = evaluations();
+    arr.unshift(stored);
+    if (arr.length > LIMITS.maxEvaluations) {
+      /* Evaluations are not decided material (see the LIMITS note),
+       * so the cap evicts the OLDEST evaluations, journaled in
+       * aggregate. Decided material is never touched by this cap. */
+      var dropped = arr.splice(LIMITS.maxEvaluations);
+      emitXlog('knowledge_eviction', { action: 'evaluation-evicted', count: dropped.length,
+        why: 'evaluation store cap ' + LIMITS.maxEvaluations + '; evaluations are disposition history, not decided material' });
+    }
+    saveJSON(KEYS.evaluations, arr);
+    return stored;
+  }
+  /* The current disposition of a target: the verdict of its LATEST
+   * evaluation, or null when it has never been evaluated. */
+  function dispositionFor(targetId) {
+    var arr = evaluations();
+    for (var i = 0; i < arr.length; i++) if (arr[i].target_id === targetId) return arr[i].verdict;
+    return null;
+  }
+  /* Targets whose current disposition is DEFER, latest evaluation
+   * per target, newest first. A fresh evaluation supersedes. */
+  function deferredTargets() {
+    var seen = {}, out = [];
+    evaluations().forEach(function (e) {
+      if (seen[e.target_id]) return;
+      seen[e.target_id] = true;
+      if (e.verdict === 'DEFER') {
+        out.push({ target_kind: e.target_kind, target_id: e.target_id,
+          evaluation_id: e.evaluation_id, verdict: e.verdict, created_at: e.created_at });
+      }
+    });
+    return out;
+  }
+
   /* ================= knowledge appetite (section 6.8) ============= */
   /* An engineered state variable, labeled as one in code and UI.
    * Inputs: time since last enrichment, unprocessed material on
@@ -1124,6 +1222,36 @@
     if (text != null) e.textContent = text;
     return e;
   }
+  /* The model evaluation hook: app.js owns generation and exposes
+   * evaluateKnowledgeWithModel; the configured hook wins, the page
+   * global is the fallback, exactly like the xlog and journal hooks.
+   * Without either, the control says generation is not available and
+   * claims no evaluation. */
+  function evaluateHook() {
+    var fn = cfg.evaluate || (typeof root.evaluateKnowledgeWithModel === 'function' ? root.evaluateKnowledgeWithModel : null);
+    return typeof fn === 'function' ? fn : null;
+  }
+  function wireEvaluateButton(doc, row, targetKind, target) {
+    var b = el(doc, 'button', 'btn ghost', 'Ask the being to evaluate this');
+    b.type = 'button';
+    b.addEventListener('click', async function () {
+      var status = doc.getElementById('pantryFetchStatus');
+      var fn = evaluateHook();
+      if (!fn) {
+        if (status) status.textContent = 'Generation is not available in this page right now, so no evaluation was requested and none is claimed.';
+        return;
+      }
+      if (status) status.textContent = 'Asking the being to evaluate this item... one GENERATE act from the session budget.';
+      try {
+        var res = await fn(targetKind, target);
+        if (status) status.textContent = res && res.message ? res.message : 'The evaluation request finished.';
+      } catch (e) {
+        if (status) status.textContent = 'The evaluation request failed: ' + (e && e.message ? e.message : e);
+      }
+      renderPanel(doc);
+    });
+    row.appendChild(b);
+  }
   function renderPanel(doc) {
     doc = doc || root.document;
     var list = doc.getElementById('pantryList');
@@ -1133,15 +1261,25 @@
     if (!items.length) list.appendChild(el(doc, 'p', 'dim small', 'The pantry is empty. Fetch a topic, accept something from the fridge, or stock an exercise.'));
     items.forEach(function (it) {
       var row = el(doc, 'div', 'pantryitem');
-      var cb = el(doc, 'input'); cb.type = 'checkbox'; cb.className = 'cookpick';
-      cb.setAttribute('data-ingredient', it.ingredient_id);
-      row.appendChild(cb);
+      var disp = dispositionFor(it.ingredient_id);
+      /* Decline rule (Phase 5 model evaluation): a declined pantry
+       * item keeps its row (the record stays visible to the visitor)
+       * but loses its cook pick, because cooking candidate selection
+       * skips declined targets. */
+      if (disp !== 'DECLINE') {
+        var cb = el(doc, 'input'); cb.type = 'checkbox'; cb.className = 'cookpick';
+        cb.setAttribute('data-ingredient', it.ingredient_id);
+        row.appendChild(cb);
+      }
       var main = el(doc, 'div');
       main.appendChild(el(doc, 'div', 'stitle3', it.subject));
       main.appendChild(el(doc, 'div', 'smeta',
         it.classification + ' (' + it.classification_label + ') · source: ' + it.source
-        + ' · about ' + it.estimated_processing_cost + ' tokens to process · origin: ' + it.origin));
+        + ' · about ' + it.estimated_processing_cost + ' tokens to process · origin: ' + it.origin
+        + (disp ? ' · model evaluation: ' + disp : '')
+        + (disp === 'DECLINE' ? ' · declined targets are not offered for cooking' : '')));
       row.appendChild(main);
+      wireEvaluateButton(doc, row, 'ingredient', getRecord(it.ingredient_id));
       list.appendChild(row);
     });
     var fridge = doc.getElementById('fridgeList');
@@ -1153,14 +1291,17 @@
         var row = el(doc, 'div', 'pantryitem');
         var main = el(doc, 'div');
         main.appendChild(el(doc, 'div', 'stitle3', it.subject));
+        var fdisp = dispositionFor(it.ingredient_id);
         main.appendChild(el(doc, 'div', 'smeta',
           'cached, awaiting processing · source: ' + it.source + ' · about ' + it.estimated_processing_cost + ' tokens'
-          + (it.visitor_supplied ? ' · visitor-supplied' : '')));
+          + (it.visitor_supplied ? ' · visitor-supplied' : '')
+          + (fdisp ? ' · model evaluation: ' + fdisp : '')));
         row.appendChild(main);
         var b = el(doc, 'button', 'btn ghost', 'Accept into the pantry');
         b.type = 'button';
         b.addEventListener('click', function () { acceptIngredient(it.ingredient_id, 'visitor'); renderPanel(doc); });
         row.appendChild(b);
+        wireEvaluateButton(doc, row, 'ingredient', getRecord(it.ingredient_id));
         fridge.appendChild(row);
       });
     }
@@ -1172,14 +1313,35 @@
       rs.forEach(function (r) {
         var row = el(doc, 'div', 'pantryitem');
         var main = el(doc, 'div');
+        var rdisp = dispositionFor(r.recipe_id);
         main.appendChild(el(doc, 'div', 'stitle3', r.name));
-        main.appendChild(el(doc, 'div', 'smeta', r.ingredient_ids.length + ' ingredient(s) · validation: ' + r.validation_status + ' · origin: ' + r.origin));
+        main.appendChild(el(doc, 'div', 'smeta', r.ingredient_ids.length + ' ingredient(s) · validation: ' + r.validation_status + ' · origin: ' + r.origin
+          + (rdisp ? ' · model evaluation: ' + rdisp : '')));
         row.appendChild(main);
         var b = el(doc, 'button', 'btn ghost', 'Eat (register for processing)');
         b.type = 'button';
         b.addEventListener('click', function () { eat(r.recipe_id, 'visitor'); renderPanel(doc); });
         row.appendChild(b);
+        wireEvaluateButton(doc, row, 'recipe', r);
         rl.appendChild(row);
+      });
+    }
+    var dl = doc.getElementById('deferredList');
+    if (dl) {
+      dl.innerHTML = '';
+      var defs = deferredTargets();
+      if (!defs.length) dl.appendChild(el(doc, 'p', 'dim small', 'Nothing is deferred. When the being defers a knowledge item, it is listed here for later re-evaluation.'));
+      defs.forEach(function (d) {
+        var target = d.target_kind === 'recipe' ? getRecipe(d.target_id) : getRecord(d.target_id);
+        var row = el(doc, 'div', 'pantryitem');
+        var main = el(doc, 'div');
+        main.appendChild(el(doc, 'div', 'stitle3', target ? (target.title || target.name) : d.target_id));
+        main.appendChild(el(doc, 'div', 'smeta',
+          'deferred by the being (model evaluation: DEFER) · target: ' + d.target_id + ' · deferred at: ' + d.created_at
+          + ' · a fresh evaluation supersedes this disposition'));
+        row.appendChild(main);
+        if (target) wireEvaluateButton(doc, row, d.target_kind, target);
+        dl.appendChild(row);
       });
     }
     var ap = doc.getElementById('appetiteReadout');
@@ -1281,6 +1443,9 @@
     cook: cook, recipes: recipes, getRecipe: getRecipe,
     eat: eat, processingLog: processingLog,
     digest: digest, proposals: proposals,
+    recordEvaluation: recordEvaluation, evaluations: evaluations,
+    dispositionFor: dispositionFor, deferredTargets: deferredTargets,
+    EVALUATION_VERDICTS: EVALUATION_VERDICTS.slice(),
     computeAppetite: computeAppetite, markEnrichment: markEnrichment,
     renderPanel: renderPanel, initPanel: initPanel
   };
