@@ -4942,11 +4942,12 @@ function setWatch(on){
   if (on) setActivity(currentActivity);
 }
 
-/* ---- The activity registry: read from the room itself ----
-   The stations are the <g class="station" data-station="..."> groups in
-   the room's SVG; wander and rest are the room's two non-station
-   activities. If a station ever leaves the room, it leaves the
-   registry, and deliberate() stops being able to choose it. */
+/* ---- The activity registry: built from the STATIONS table ----
+   The stations are the declarative STATIONS rows (see the station
+   data registry below); wander and rest are the room's two
+   non-station activities. If a station ever leaves the table, it
+   leaves the registry, and deliberate() stops being able to
+   choose it. */
 var ACTIVITY_DEFS = {
   mirror: { label:'Look in the mirror', terms:function(){ return [
     {v:(emo('Interest') - 100) * 0.15, t:'Interest is at ' + emo('Interest')},
@@ -5075,14 +5076,42 @@ var STATION_ACTIVITY = {
   /* catbed is deliberately unmapped: it is a clickable station (a
    * social visit), not a Deliberate registry activity of its own. */
 };
+/* ---- Station data registry (Pixel House Engine integration) ----
+ * The clickable stations are DATA, not a DOM scan: one row per
+ * station, {id (the old data-station value), place (its ANCHORS
+ * key), hit:{x,y,w,h} in world pixels (the 640x480 house plan)}.
+ * The hit rects are seeded from the old SVG scene's station-glow
+ * rects (transforms applied), adjusted to the furniture pieces they
+ * belong to; they are the honest geometry of the old scene, carried
+ * into the canvas world. Row order preserves the old document
+ * order, so the rebuilt ACTIVITY_REGISTRY is entry-for-entry the
+ * registry the DOM scan produced. catbed stays a station (a social
+ * visit) with no STATION_ACTIVITY mapping, by design. */
+var STATIONS = [
+  { id:'closet',     place:'closet',     hit:{x:10,  y:8,   w:118, h:152} },
+  { id:'mirror',     place:'mirror',     hit:{x:142, y:16,  w:76,  h:140} },
+  { id:'computer',   place:'computer',   hit:{x:444, y:10,  w:150, h:128} },
+  { id:'cushion',    place:'cushion',    hit:{x:462, y:268, w:122, h:106} },
+  { id:'contemplate',place:'contemplate',hit:{x:444, y:166, w:150, h:122} },
+  { id:'easel',      place:'easel',      hit:{x:28,  y:292, w:96,  h:130} },
+  { id:'beingbed',   place:'beingbed',   hit:{x:26,  y:170, w:128, h:96} },
+  { id:'catbed',     place:'catbed',     hit:{x:216, y:404, w:148, h:70} },
+  { id:'catbowl',    place:'catbowl',    hit:{x:450, y:408, w:112, h:68} },
+  { id:'cattoys',    place:'cattoys',    hit:{x:368, y:408, w:82,  h:68} },
+  { id:'catlitter',  place:'catlitter',  hit:{x:12,  y:410, w:116, h:66} }
+];
+function stationById(id){
+  for (var i = 0; i < STATIONS.length; i++) if (STATIONS[i].id === id) return STATIONS[i];
+  return null;
+}
 var ACTIVITY_REGISTRY = [];
 function buildActivityRegistry(){
   var seen = {};
   ACTIVITY_REGISTRY = [];
-  document.querySelectorAll('.station').forEach(function(g){
-    var id = STATION_ACTIVITY[g.getAttribute('data-station')];
+  STATIONS.forEach(function(st){
+    var id = STATION_ACTIVITY[st.id];
     if (id && !seen[id]) { seen[id] = true;
-      ACTIVITY_REGISTRY.push({id:id, place:g.getAttribute('data-station'), room:roomOfPlace(g.getAttribute('data-station'))}); }
+      ACTIVITY_REGISTRY.push({id:id, place:st.place, room:roomOfPlace(st.place)}); }
   });
   /* Renaming the cat has no station of its own; like wander and rest
    * it is a room-level activity, performed at her bed corner. Every
