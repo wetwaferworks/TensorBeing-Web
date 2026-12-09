@@ -40,7 +40,10 @@
  * restore, the F-4 quarantine and salvage, the F-3 migration
  * archive, the F-5 section 14 caps, the session generation budget,
  * offline operation, broker concurrency, and the comparative
- * experiment scaffold's results file). They are slow on purpose
+ * experiment scaffold's results file), hosted-wiring (the Dec 9
+ * fix: the hosted Load pack dispatch from the page's own button,
+ * the release tokenizer fetch and its SHA-256 refusal, and honest
+ * failure in the status line). They are slow on purpose
  * where the page is slow: ponder and rest beats run at their real
  * lengths.
  */
@@ -68,6 +71,7 @@ const ALL = [
   ['phase6', 'phase6-smoke.mjs'],
   ['live-int', 'live-int-smoke.mjs'],
   ['knowledge-eval', 'knowledge-eval-smoke.mjs'],
+  ['hosted-wiring', 'hosted-wiring-smoke.mjs'],
 ];
 const wanted = process.argv.slice(2);
 const suite = wanted.length ? ALL.filter(([name]) => wanted.includes(name)) : ALL;
