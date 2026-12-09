@@ -1,4 +1,4 @@
-/* Tensorpets-Web engine.js — the JS bridge to the real wasm engine
+/* Tensor Beings — Web Edition engine.js — the JS bridge to the real wasm engine
    (workstream 1, engine-wasm/build/engine.wasm, Stage C API).
  *
  * This file is the page's window.TensorBeingsEngine bridge: it instantiates
@@ -197,6 +197,34 @@ function createEngineBridge(opts) {
       var bad = needSession('tpw_being_avatar_decide'); if (bad) return bad;
       if (ex.tpw_being_avatar_decide() !== 0) return fail('tpw_being_avatar_decide');
       return { ok: true, state: ex.tpw_being_avatar_state() };
+    },
+    /* The engine-held garment vocabulary, read from the engine's own
+     * table at call time (no local copy): the wardrobe offers exactly
+     * these words, and a proposal wearing anything else is refused by
+     * the engine, plainly. */
+    avatarGarmentVocab: function () {
+      var bad = needSession('tpw_being_avatar_garment_vocab_count'); if (bad) return bad;
+      var words = [], n = ex.tpw_being_avatar_garment_vocab_count();
+      for (var i = 0; i < n; i++) {
+        var p = ex.tpw_alloc(64);
+        try {
+          if (ex.tpw_being_avatar_garment_vocab_name(i, p, 64) !== 0) return fail('tpw_being_avatar_garment_vocab_name');
+          words.push(readStr(p));
+        } finally { ex.tpw_free(p); }
+      }
+      return { ok: true, garments: words };
+    },
+    /* Propose a self-image record wearing the chosen garments (an
+     * array of vocabulary words): the default record's form and parts
+     * with its garment list replaced. PROPOSED only (event 25). */
+    avatarProposeGarments: function (garments) {
+      var bad = needSession('tpw_being_avatar_propose_garments'); if (bad) return bad;
+      var csv = (garments || []).join(',');
+      var p = writeStr(csv);
+      try {
+        if (ex.tpw_being_avatar_propose_garments(p) !== 0) return fail('tpw_being_avatar_propose_garments');
+      } finally { ex.tpw_free(p); }
+      return { ok: true, state: ex.tpw_being_avatar_state(), garments: (garments || []).slice() };
     },
     avatarDecideDefault: function () {
       var bad = needSession('tpw_being_avatar_decide_default'); if (bad) return bad;

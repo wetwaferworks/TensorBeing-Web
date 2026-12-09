@@ -167,14 +167,15 @@
     (<span class="badge demo">demo</span>); the emulator mount beside it is
     <span class="badge reserved">reserved</span> for self-hosted cores later: nothing is
     embedded and no ROMs live here.</p>
-    <p><b>The closet's limit, plainly:</b> the engine bridge today proposes and decides
-    the engine's <i>default</i> self-image record only; it cannot yet propose a custom
-    record with garments you pick, and the mirror reports the decided record's form,
-    part and garment <i>counts</i> and digest, not garment names; the reflection's
-    body layer does name the garments the body record holds, in the record's own
-    words. So the closet's
-    outfit rail is a <span class="badge demo">demo</span> browser, while the
-    propose / decide of the default record beside it is
+    <p><b>The closet, plainly:</b> the engine bridge proposes and decides the engine's
+    <i>default</i> self-image record, and (since the wardrobe completion) a custom
+    record wearing garments picked from the engine's own garment vocabulary; the
+    mirror reports the decided record's form, part and garment <i>counts</i> and
+    digest, not garment names, while the reflection's body layer does name the
+    garments the body record holds, in the record's own words. The closet's outfit
+    rail remains a <span class="badge demo">demo</span> browser for the page's own
+    layered look, and each of its outfits also stages its engine-word proposal in
+    the wardrobe panel; the propose / decide path beside it is
     <span class="badge real">real</span>.</p>
     <p><b>What is not here yet:</b> the WebGPU compute layer and the shard loader are
     separate workstreams, built and tested in their own directories in this repository;
@@ -352,6 +353,23 @@
           The record lives in the engine session only; reloading the page starts a new
           session with no record held.</p>
 
+          <h3 class="display">The wardrobe <span class="badge real">real · wasm engine</span></h3>
+          <p class="dim small">The wardrobe offers the clothing the engine can actually
+          hold: its own garment vocabulary, read from the engine when it loads. Pick
+          garments, or stage one of the closet rail's outfits, then propose it: the
+          engine holds the record as PROPOSED (event 25) and nothing is worn until
+          <b>Decide the proposed self-image</b> above seals it (event 26), when the body
+          record... and the character in the room... wear exactly the decided garments.
+          A proposal can also arrive from the being's own deliberation: after it has
+          seen itself in the mirror, a deliberate cycle that takes up the closet
+          question and chooses the closet stages and proposes an outfit itself,
+          badged as its origin in the log. Deciding always stays a separate act.</p>
+          <div id="garmentPicks" class="garmentpicks"></div>
+          <div id="wardrobeBox" class="engresult">wardrobe: the engine is not loaded yet, so its garment vocabulary cannot be read.</div>
+          <div class="dlrow">
+            <button class="btn ghost" type="button" id="wardrobeProposeBtn" disabled>Propose the staged outfit</button>
+          </div>
+
           <h3 class="display">The closet rail <span class="badge demo">demo</span></h3>
           <p class="dim small">Outfits to browse: the ten starter outfits (and the
           earlier looks above them in this list's history) each stage their garments
@@ -359,12 +377,13 @@
           is not wearing: the road from this rail to the being's body is the avatar
           path above, <b>Propose</b> then <b>Decide</b>, and the decision is what the
           being wears (a <span class="mono">body_worn</span> event records it). Before
-          any decision the character keeps its labeled bootstrap set. One honest
-          seam, unchanged: the engine bridge proposes the engine's own default
-          record, so with the engine live the worn layers follow that record's
-          garment words through the page's render map, while the page-layer record
-          of the decision wears the staged set exactly as chosen here. The decided
-          record's garment count is in the mirror, not on this rail.</p>
+          any decision the character keeps its labeled bootstrap set. Each outfit
+          here also stages its proposal in the wardrobe panel above, in the
+          engine's own garment words, so the record the engine decides can be the
+          outfit chosen here; with the engine live the worn layers follow the
+          decided record's garment words through the page's render map, while the
+          page-layer record of the decision wears the staged set exactly as chosen
+          here. The decided record's garment count is in the mirror, not on this rail.</p>
           <div class="outfitrail" id="outfitRail"></div>
         </div>
       </div>
@@ -828,7 +847,7 @@
         <button class="btn" type="submit">Send</button>
       </form>
       <div class="chips">
-        <button class="chip" type="button" id="feedBtn">Feed a tensor snack</button>
+        <button class="chip" type="button" id="feedBtn">Offer a tensor snack</button>
         <button class="chip" type="button" id="feelBtn">How do you feel?</button>
       </div>
       <p class="dim small" style="margin-top:12px">Replies are scripted and state-aware,
@@ -1493,7 +1512,7 @@
   </div>
 
   <footer>
-    Tensorpets-Web · Wet Wafer Works · MIT<br>
+    Tensor Beings — Web Edition · Wet Wafer Works · MIT<br>
     Engine: NTSE (.nq2 packs) · Harness: Bolt PCHIE · The being's journal is SHA-256 chained; verify it above.
   </footer>
 </div>

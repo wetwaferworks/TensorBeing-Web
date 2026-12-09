@@ -1,4 +1,4 @@
-/* Tensorpets-Web app.js — dependency-free vanilla JS.
+/* Tensor Beings — Web Edition app.js — dependency-free vanilla JS.
    Sections: constants · being · state · chat (scripted, labelled) · journal
    (real SHA-256 hash chain) · wasm engine (real: engine.js bridge, Stage D
    reflective wiring) · engine-room probes · pack converter demo.
@@ -6,7 +6,7 @@
    as scripted, demo, scaffold or reserved, in the UI itself. */
 'use strict';
 
-/* ================= Constants (carried from the Tensor Pets prototype) ================= */
+/* ================= Constants (carried from the pre-rename Tensor Pets prototype) ================= */
 var EMOTIONS = [
   ['Adoration',40],['Admiration',55],['Aesthetic Appreciation',70],['Amusement',85],
   ['Anger',25],['Anxiety',45],['Awe',60],['Awkwardness',40],['Boredom',55],
@@ -423,7 +423,12 @@ function buildXlogPayload(){
   return {
     experiment: 'tensorpets-web room log',
     exportedAt: new Date().toISOString(),
-    note: 'Events from the demo / scheduler layer of Tensorpets-Web, recorded as exactly what they are. The cat is a scripted stimulus; the being\u2019s feelings are this page\u2019s demo state; deliberate() here is the scheduler prototype, not model inference.',
+    note: 'Events from the demo / scheduler layer of Tensor Beings — Web Edition, recorded as exactly what they are. The cat is a scripted stimulus; the being\u2019s feelings are this page\u2019s demo state; deliberate() here is the scheduler prototype, not model inference.',
+    format: 'tensor-beings-experiment-log-v2',
+    being: state.beingName,
+    /* Deprecated alias kept so older log readers keep working: the
+     * v2 payload names the resident `being`; `pet` is the pre-rename
+     * field and is written only for compatibility. */
     pet: state.beingName,
     events: state.xlog || []
   };
@@ -946,8 +951,43 @@ var ENGINE_GARMENT_RENDER = {
   boots:    { slot:'shoes', style:'boots' },
   sandals:  { slot:'shoes', style:'bare' },
   hat:      { slot:'hat', style:'cap' },
-  cap:      { slot:'hat', style:'cap' }
+  cap:      { slot:'hat', style:'cap' },
+  cloak:    { slot:'shirt', style:'sweater' },
+  gloves:   { slot:'hat', style:'none' }
 };
+/* The engine's garment vocabulary, cached from the bridge on engine
+ * load (the engine's own table, read through avatarGarmentVocab;
+ * never a second copy kept here). Null until the engine is live. */
+var engineGarmentVocab = null;
+/* Which garments each starter outfit's staged page layers amount to,
+ * in the engine's own words. This is the rail's road into the engine:
+ * staging an outfit also stages its engine proposal (below). Page
+ * styles with no engine word (hoodie, sweater, overalls as tops;
+ * jeans, shorts as legs; the shoe styles) map to the nearest garment
+ * the engine can actually hold, and the proposal panel prints the
+ * engine words it will use, so nothing is promised the engine cannot
+ * wear. Hats map only when one is worn; gloves and cloak are offered
+ * by the wardrobe's own garment picks, not by any starter outfit. */
+var OUTFIT_ENGINE_GARMENTS = {
+  'Library cardigan': ['shirt', 'trousers', 'shoes'],
+  'Workshop overalls': ['shirt', 'trousers', 'boots', 'hat'],
+  'Garden party dress': ['dress', 'shoes'],
+  'Midnight mohawk': ['shirt', 'trousers', 'shoes', 'hat'],
+  'Starter: Tensor violet tee': ['shirt', 'trousers', 'shoes'],
+  'Starter: Warm orange shorts': ['shirt', 'trousers', 'shoes'],
+  'Starter: Berry pink dress': ['dress', 'shoes'],
+  'Starter: Signal sky overalls': ['shirt', 'trousers', 'boots', 'hat'],
+  'Starter: Sprout green hoodie': ['shirt', 'trousers', 'shoes'],
+  'Starter: Crayon gold sweater': ['shirt', 'trousers', 'boots'],
+  'Starter: Pale lilac lounger': ['shirt', 'trousers', 'shoes'],
+  'Starter: Crimson stagehand': ['shirt', 'trousers', 'boots', 'hat'],
+  'Starter: Teal tinkerer': ['shirt', 'trousers', 'shoes', 'hat'],
+  'Starter: Midnight scholar': ['shirt', 'trousers', 'shoes', 'hat']
+};
+function engineGarmentsForOutfit(o){
+  var g = o && OUTFIT_ENGINE_GARMENTS[o.name];
+  return g ? g.slice() : null;
+}
 function engineWornOutfit(){
   /* The worn layers as the ENGINE's body record gives them: its
    * outfit words through the render map above. Slots the record
@@ -2020,10 +2060,10 @@ function sendChat(rawText, kind){
   beingSay(replyFor(text, kind));
   scheduleSave();
 }
-function feedBeing(){
-  addMessage('user', 'Fed ' + state.beingName + ' a tensor snack');
+function nourishBeing(){
+  addMessage('user', 'Offered ' + state.beingName + ' a tensor snack');
   nudge({Satisfaction: 22, Calmness: 12, Craving: -28, Joy: 6});
-  journalAppend('emotion', 'Feeding: Satisfaction and Calmness rose, Craving fell. Tensor snacks work fast.');
+  journalAppend('emotion', 'Nourishment: Satisfaction and Calmness rose, Craving fell. Tensor snacks work fast.');
   beingSay(pickReply(REPLIES.cheerful));
   bounce();
   scheduleSave();
@@ -2162,11 +2202,11 @@ function buildSeatFile(){
   var seat = {
     format: 'tensor-pet-seat-v1',
     demo: true,
-    provenance: 'Tensorpets-Web converter demo. Synthetic weights; no model ran; no journal was sealed by a live harness. '
+    provenance: 'Tensor Beings — Web Edition converter demo. Synthetic weights; no model ran; no journal was sealed by a live harness. '
       + 'Field shapes follow the seat.json contract written by pchie_pet in the Tensorpets repo; a production seat file is written by the wasm PCHIE port (workstream 1).',
     left: entry(seats.left),
     right: entry(seats.right),
-    metacognate: 'Tensorpets-Web demo metacognate',
+    metacognate: 'Tensor Beings — Web Edition demo metacognate',
     metacognate_seat: entry(seats.left || seats.right),
     exchange: {
       said: '(demo) hello',
@@ -2238,7 +2278,7 @@ function onFilePicked(){
 var engineReady = false;
 function engineBox(id, text){ var el = document.getElementById(id); if (el) el.textContent = text; }
 function setEngineControls(on){
-  ['avatarProposeBtn','avatarDecideBtn','mirrorBtn','meditateBtn',
+  ['avatarProposeBtn','avatarDecideBtn','wardrobeProposeBtn','mirrorBtn','meditateBtn',
    'contemplateBtn','contemplateDecideBtn','engineJournalBtn'].forEach(function(id){
     var el = document.getElementById(id);
     if (el) el.disabled = !on;
@@ -2331,6 +2371,110 @@ function onAvatarDecide(){
   refreshAvatar();
   renderEngineJournal();
 }
+/* ---- The wardrobe proposal (Crew A completion, Dec 8 2026) ----
+ * A staged appearance proposal: a list of engine garment words, plus
+ * where the staging came from ('visitor' for a click in this panel or
+ * on the outfit rail, 'deliberate' for the being's own scheduler path
+ * after a mirror look). Staging alone proposes nothing and wears
+ * nothing. Proposing sends the words through the engine bridge
+ * (event 25, PROPOSED); the existing Decide button then seals the
+ * decision (event 26) and onAvatarDecide refreshes the body record,
+ * so the renderer wears exactly what the engine committed. */
+var stagedProposal = null; /* { garments:[words], origin:'visitor'|'deliberate', label } */
+function stageWardrobeProposal(garments, origin, label){
+  stagedProposal = { garments: (garments || []).slice(), origin: origin || 'visitor',
+                     label: label || 'a chosen outfit' };
+  renderWardrobeProposal();
+  return stagedProposal;
+}
+function renderWardrobeProposal(){
+  var box = document.getElementById('wardrobeBox');
+  if (!box) return;
+  var vocabLine = engineGarmentVocab
+    ? 'The engine can hold these garments: ' + engineGarmentVocab.join(', ') + '.'
+    : 'The engine is not loaded, so its garment vocabulary cannot be read yet; the wardrobe offers nothing it cannot verify.';
+  if (!stagedProposal) {
+    box.textContent = vocabLine + '\nNo appearance proposal is staged. Pick garments below, or stage an outfit on the closet rail.';
+    return;
+  }
+  box.textContent = vocabLine
+    + '\nStaged proposal (' + stagedProposal.origin + '): ' + stagedProposal.label
+    + ' wearing ' + stagedProposal.garments.join(', ') + '.'
+    + '\nStaged is not proposed, and proposed is not worn: Propose sends it to the engine, Decide seals it.';
+}
+function refreshGarmentVocab(){
+  if (!engineReady || !window.TensorBeingsEngine
+      || typeof window.TensorBeingsEngine.avatarGarmentVocab !== 'function') return null;
+  var r = window.TensorBeingsEngine.avatarGarmentVocab();
+  if (r && r.ok) { engineGarmentVocab = r.garments; buildGarmentPicks(); }
+  renderWardrobeProposal();
+  return r;
+}
+function buildGarmentPicks(){
+  var host = document.getElementById('garmentPicks');
+  if (!host || !engineGarmentVocab) return;
+  host.innerHTML = '';
+  engineGarmentVocab.forEach(function(word){
+    var lab = document.createElement('label');
+    lab.className = 'garmentpick';
+    var cb = document.createElement('input');
+    cb.type = 'checkbox'; cb.value = word; cb.className = 'garmentPick';
+    if (stagedProposal && stagedProposal.garments.indexOf(word) >= 0) cb.checked = true;
+    cb.addEventListener('change', function(){
+      var picked = [];
+      host.querySelectorAll('.garmentPick').forEach(function(b){ if (b.checked) picked.push(b.value); });
+      stageWardrobeProposal(picked, 'visitor', 'garments picked at the wardrobe');
+    });
+    lab.appendChild(cb);
+    lab.appendChild(document.createTextNode(' ' + word));
+    host.appendChild(lab);
+  });
+}
+function onWardrobePropose(){
+  if (!window.TensorBeingsEngine || typeof window.TensorBeingsEngine.avatarProposeGarments !== 'function') {
+    engineBox('wardrobeBox', 'The engine bridge in this page cannot propose a chosen outfit; the staged proposal stays staged and nothing is worn.');
+    return { ok: false, error: 'the bridge has no garment proposal path' };
+  }
+  if (!stagedProposal || !stagedProposal.garments.length) {
+    engineBox('wardrobeBox', 'No garments are staged: pick garments at the wardrobe, or stage an outfit on the closet rail first.');
+    return { ok: false, error: 'nothing staged' };
+  }
+  var r = window.TensorBeingsEngine.avatarProposeGarments(stagedProposal.garments);
+  if (!r.ok) { engineBox('wardrobeBox', 'Engine error: ' + r.error); return r; }
+  xlog('appearance_proposal', { origin: stagedProposal.origin,
+    originClass: stagedProposal.origin === 'deliberate' ? 'SCHEDULER_SELECTED' : 'VISITOR_SUGGESTED',
+    garments: stagedProposal.garments.slice(), label: stagedProposal.label,
+    note: 'a self-image record wearing the staged garments is PROPOSED in the engine (event 25); nothing is worn until Decide seals it (event 26)' });
+  roomLog('an appearance proposal was staged from ' + stagedProposal.origin + ' and proposed to the engine: '
+    + stagedProposal.label + ' wearing ' + stagedProposal.garments.join(', ') + ' (PROPOSED, not worn yet)');
+  refreshAvatar();
+  renderEngineJournal();
+  renderWardrobeProposal();
+  return r;
+}
+/* The being's own road to the wardrobe: when a deliberate cycle's
+ * directed ponder takes up the mirror's closet question and the
+ * cycle's outcome is the closet, the visit does not end at browsing.
+ * The being stages a proposal from its own deliberation (the first
+ * starter outfit it has not already decided, in engine words) and
+ * proposes it through the engine. Deciding stays a separate act:
+ * the proposal sits PROPOSED until a Decide seals it, whoever
+ * proposed it. Returns the proposal result, or null when no road
+ * was taken (no engine, or a record already decided). */
+function deliberateWardrobeProposal(){
+  if (!engineReady || !window.TensorBeingsEngine) return null;
+  if (window.TensorBeingsEngine.avatarState() === 1) return null; /* already decided */
+  var pick = null;
+  for (var i = 0; i < STARTER_OUTFITS.length && !pick; i++) {
+    var g = engineGarmentsForOutfit(STARTER_OUTFITS[i]);
+    if (g) pick = { outfit: STARTER_OUTFITS[i], garments: g };
+  }
+  if (!pick) return null;
+  stageWardrobeProposal(pick.garments, 'deliberate', 'the "' + pick.outfit.name + '" outfit, chosen in its own deliberation');
+  var r = onWardrobePropose();
+  return r && r.ok ? r : null;
+}
+
 /* ---- The mirror (rewired Dec 8 2026, JD's direction) ----
  * The mirror feeds the being's own body back to it. The engine
  * reflects the body it holds (posture, facing, position, and the
@@ -2506,6 +2650,7 @@ async function initEngine(){
     if (probe) probe.textContent = 'landed and live in this page (session open; reflective API wired)';
     refreshAvatar();
     renderEngineJournal();
+    refreshGarmentVocab();
     /* The session's open sealed the body's bootstrap in the engine;
      * align the engine body with the room and read it back, so the
      * body the page shows is the engine's from here on. */
@@ -2724,7 +2869,7 @@ function engineBodySync(){
 
 /* ================= The closet rail (demo outfits) =================
    Named outfits for browsing, applied to this page's demo face through
-   the same state the customize controls use. DEMO by the house rule:
+   the same state the self-expression controls use. DEMO by the house rule:
    the engine bridge cannot propose a custom self-image record, so
    nothing on this rail touches the engine's record; only Propose /
    Decide of the default record (in this same pop-out) does. */
@@ -2789,6 +2934,8 @@ function applyOutfit(o){
     syncWardrobeControls();
   }
   renderBeing(); scheduleSave();
+  var engGarments = engineGarmentsForOutfit(o);
+  if (engGarments) stageWardrobeProposal(engGarments, 'visitor', 'the "' + o.name + '" outfit');
   roomLog('tried on the "' + o.name + '" outfit at the closet (demo rail: the demo face changed; the engine record did not'
     + (o.wardrobe ? (bodyConfirmed() ? '; the wardrobe layers are worn' : '; the wardrobe layers are staged, worn once a self-image is decided') : '') + ')');
 }
@@ -3884,6 +4031,17 @@ async function deliberate(origin){
   }
   lastDoneAt[sel.id] = Date.now();
   plan.outcome = await executeActivity(sel, rng, seed);
+  if (plan.ponder && plan.ponder.appearance && sel.id === 'closet') {
+    /* The mirror's follow-on, completed: the ponder over whether to
+     * visit the closet, plus a cycle that chose the closet, ends in
+     * a real proposal staged from the being's own deliberation. */
+    var wp = deliberateWardrobeProposal();
+    if (wp) {
+      plan.outcome += ' (The mirror question, taken up in its own deliberation, became a wardrobe proposal: '
+        + stagedProposal.garments.join(', ') + ', PROPOSED in the engine; deciding it is a separate act.)';
+      plan.wardrobeProposal = stagedProposal.garments.slice();
+    }
+  }
   if (dPending) {
     /* The cycle is also the being's answer to the interruption: shoo
      * her, play with her instead, or carry on. All three are data. */
@@ -3938,6 +4096,7 @@ async function deliberate(origin){
     ponderSubject: plan.ponder ? plan.ponder.subject : null,
     ponderCat: !!(plan.ponder && plan.ponder.cat),
     ponderAppearance: !!(plan.ponder && plan.ponder.appearance),
+    wardrobeProposal: plan.wardrobeProposal || null,
     answeredInterruption: !!dPending,
     knockPending: !!kPending,
     answeredKnock: !!(kPending && sel.id === 'door' && VISITORS.jd.state === 'inroom'),
@@ -6010,7 +6169,7 @@ function init(){
     sendChat(input.value, null);
     input.value = '';
   });
-  document.getElementById('feedBtn').addEventListener('click', feedBeing);
+  document.getElementById('feedBtn').addEventListener('click', nourishBeing);
   document.getElementById('feelBtn').addEventListener('click', function(){ sendChat('How do you feel?', 'feelings'); });
   document.getElementById('verifyBtn').addEventListener('click', verifyChain);
   document.getElementById('convFile').addEventListener('change', onFilePicked);
@@ -6027,6 +6186,9 @@ function init(){
   });
   document.getElementById('convLog').dataset.empty = '1';
   document.getElementById('avatarProposeBtn').addEventListener('click', onAvatarPropose);
+  var wpBtn = document.getElementById('wardrobeProposeBtn');
+  if (wpBtn) wpBtn.addEventListener('click', onWardrobePropose);
+  renderWardrobeProposal();
   document.getElementById('avatarDecideBtn').addEventListener('click', onAvatarDecide);
   document.getElementById('mirrorBtn').addEventListener('click', onMirror);
   document.getElementById('meditateBtn').addEventListener('click', onMeditate);

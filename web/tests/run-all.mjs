@@ -1,4 +1,4 @@
-/* Runner for the Tensorpets-Web smoke batteries.
+/* Runner for the Tensor Beings — Web Edition smoke batteries.
  *
  * Runs each battery in its own Node process (each loads a fresh copy
  * of the page, exactly as a fresh visit would), relays its output,
@@ -22,7 +22,9 @@
  * op canvas, undo/redo, symbolic inspect, records, replay, the
  * gallery registry), rooms (the multi-room residence: doorway
  * navigation, the room-keyed registry, origin classification,
- * inactivity outcomes, placement records). They are slow on purpose
+ * inactivity outcomes, placement records), wardrobe (the wardrobe completion:
+ * the engine garment vocabulary, propose from both origins, decide sealing
+ * through the body record, the mirror reflecting the decided outfit). They are slow on purpose
  * where the page is slow: ponder and rest beats run at their real
  * lengths.
  */
@@ -42,6 +44,7 @@ const ALL = [
   ['kitchen', 'kitchen-smoke.mjs'],
   ['studio', 'studio-smoke.mjs'],
   ['rooms', 'rooms-smoke.mjs'],
+  ['wardrobe', 'wardrobe-smoke.mjs'],
 ];
 const wanted = process.argv.slice(2);
 const suite = wanted.length ? ALL.filter(([name]) => wanted.includes(name)) : ALL;

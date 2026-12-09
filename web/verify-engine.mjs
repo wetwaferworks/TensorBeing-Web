@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/* verify-engine.mjs — headless verification of the Tensorpets-Web wasm
+/* verify-engine.mjs — headless verification of the Tensor Beings — Web Edition wasm
  * bridge. Loads web/engine.js, the exact file the page loads, under Node
  * (engine.js has no DOM dependency at load time and exports its factory
  * via module.exports), instantiates the real engine-wasm module through
@@ -382,7 +382,35 @@ check(jArt.ok && jArt.verify.liveChain === 1 && jArt.verify.fileReplay.ok,
   'art: the journal still verifies live and by file replay after the art battery (' +
   (jArt.ok ? jArt.entries.length : '?') + ' records)');
 
+/* ---- the wardrobe path (Crew A, 2026-12-08), on a fresh session ---- */
+const bridge2 = E.create({});
+const load2 = await bridge2.load(wasm);
+check(load2.ok, 'wardrobe: a fresh engine session opens for the wardrobe checks');
+const vocab = bridge2.avatarGarmentVocab();
+check(vocab.ok && JSON.stringify(vocab.garments) === JSON.stringify(
+  ['shirt', 'tunic', 'trousers', 'dress', 'robe', 'shoes', 'boots', 'gloves', 'hat', 'cloak']),
+  'wardrobe: the bridge reads the engine garment vocabulary from the engine itself: ' +
+  (vocab.ok ? vocab.garments.join(', ') : vocab.error));
+const wProp = bridge2.avatarProposeGarments(['robe', 'trousers', 'boots', 'cloak']);
+check(wProp.ok && bridge2.avatarState() === 0,
+  'wardrobe: a chosen outfit is PROPOSED through the bridge (event 25)');
+const wSnap0 = bridge2.bodySnapshot();
+check(wSnap0.ok && wSnap0.appearance === 'UNDECIDED' && wSnap0.outfit.length === 0,
+  'wardrobe: the proposal alone dresses nobody; the body record stays UNDECIDED');
+check(!bridge2.avatarProposeGarments(['sweater']).ok,
+  'wardrobe: a garment word the engine does not hold is refused at the bridge');
+const wDec = bridge2.avatarDecide();
+const wSnap = bridge2.bodySnapshot();
+check(wDec.ok && bridge2.avatarState() === 1 && wSnap.ok && wSnap.appearance === 'DECIDED' &&
+  JSON.stringify(wSnap.outfit) === JSON.stringify(['robe', 'trousers', 'boots', 'cloak']),
+  'wardrobe: Decide seals it (event 26) and the body record wears exactly the proposed garments: ' +
+  (wSnap.ok ? wSnap.outfit.join(', ') : wSnap.error));
+const wMir = bridge2.mirror();
+check(wMir.ok && wMir.hasSelfImage === true && wMir.garments === 4 &&
+  JSON.stringify(wMir.body.outfit) === JSON.stringify(['robe', 'trousers', 'boots', 'cloak']),
+  'wardrobe: the mirror reflects the decided outfit, body layer and self-image layer agreeing');
+
 console.log(failures === 0
-  ? 'PASS: engine bridge verification, all checks green (real engine.wasm, Stage C reflective API + rest & dream API + body schema API + art studio API)'
+  ? 'PASS: engine bridge verification, all checks green (real engine.wasm, Stage C reflective API + rest & dream API + body schema API + art studio API + wardrobe API)'
   : 'FAIL: ' + failures + ' check(s) failed');
 process.exit(failures === 0 ? 0 : 1);
