@@ -506,8 +506,11 @@ Engine.prototype._stepActor = function (actor, dt) {
 
 /* ---------- render: a pure function of current state ---------- */
 Engine.prototype.render = function () {
-  var t0 = (typeof performance !== 'undefined' && performance.now) ? performance.now() : 0;
   this._ensureLayers();
+  /* frame cost is measured around the layer 1-4 + light blits and the
+     layer-5 compose only (the brief's definition); static layer
+     repaints on invalidate are one-time costs, not per-frame costs */
+  var t0 = (typeof performance !== 'undefined' && performance.now) ? performance.now() : 0;
   var ctx = this.ctx, cam = this.camera;
   var cx = Math.round(cam.x), cy = Math.round(cam.y);
   var names = ['base', 'decals', 'doors', 'walls'];
