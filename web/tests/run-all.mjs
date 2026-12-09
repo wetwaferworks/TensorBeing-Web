@@ -26,8 +26,11 @@
  * classification, inactivity outcomes, placement records),
  * wardrobe (the wardrobe completion: the engine garment
  * vocabulary, propose from both origins, decide sealing through
- * the body record, the mirror reflecting the decided outfit).
- * They are slow on purpose
+ * the body record, the mirror reflecting the decided outfit),
+ * verify (Crew F verification: origin completeness, migration
+ * and persistence, broker adversarial isolation, determinism and
+ * replay, budget caps, gallery reconciliation, baseline
+ * integrity). They are slow on purpose
  * where the page is slow: ponder and rest beats run at their real
  * lengths.
  */
@@ -49,6 +52,7 @@ const ALL = [
   ['studio', 'studio-smoke.mjs'],
   ['rooms', 'rooms-smoke.mjs'],
   ['wardrobe', 'wardrobe-smoke.mjs'],
+  ['verify', 'verify-smoke.mjs'],
 ];
 const wanted = process.argv.slice(2);
 const suite = wanted.length ? ALL.filter(([name]) => wanted.includes(name)) : ALL;

@@ -98,6 +98,7 @@ var ORIGIN_CLASS_MAP = {
   'being-visitor': 'VISITOR_SUGGESTED',
   'being-visitor-occasion': 'VISITOR_SUGGESTED',
   'visitor': 'VISITOR_SUGGESTED',
+  'visitor-suggested': 'VISITOR_SUGGESTED',
   'visitor button': 'VISITOR_SUGGESTED',
   'jd-at-door': 'ENVIRONMENT_TRIGGERED',
   'jd-in-room': 'VISITOR_SUGGESTED',

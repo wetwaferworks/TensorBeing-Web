@@ -16,6 +16,7 @@ SYSTEM_REQUIRED (Gizmo's directive, section 4.1).
 | `being-visitor` | VISITOR_SUGGESTED | A visitor click sent the being to a station. The visitor suggested; the page performed. |
 | `being-visitor-occasion` | VISITOR_SUGGESTED | A visitor granted the occasion (an easel invitation, the rename occasion). The choice inside the occasion stayed the being's, but the occasion itself was visitor-suggested. |
 | `visitor` | VISITOR_SUGGESTED | Direct visitor acts: sky clicks, cat care buttons, the Wake control. |
+| `visitor-suggested` | VISITOR_SUGGESTED | The Knowledge Broker's origin string for visitor-initiated retrievals (Crew C's panel and batteries). Added by Crew F verification, 2026-12-08: the string was in live use but missing from the map, so broker events reaching the page log classed as `null`. |
 | `visitor button` | VISITOR_SUGGESTED | Who pressed "Deliberate now". The cycle it triggers still classes its own selection as SCHEDULER_SELECTED on the deliberate event itself, because the scheduler made the pick. |
 | `jd-at-door` | ENVIRONMENT_TRIGGERED | The knock is an event arriving from the environment: someone is at the door. See the judgment call below for the answer. |
 | `jd-in-room` | VISITOR_SUGGESTED | JD embodied is a visitor in the home. His words and presence are his own, offered to the being, never control over it. |
