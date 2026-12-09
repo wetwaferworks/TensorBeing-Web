@@ -149,6 +149,19 @@ int pchie_gen_set_eos(pchie_gen *g, const int *ids, int count, pchie_err *err);
  *   token, when that is the stop, is included: it was produced). */
 int pchie_gen_begin(pchie_gen *g, const char *prompt_utf8, unsigned long long seed, int max_tokens,
                     int temperature_milli, int top_k, int top_p_milli, pchie_err *err);
+/* The chunked form of the same begin, for hosts that must not block for
+ * a whole prompt feed (the web page on its UI thread). begin_start
+ * performs begin's validation, tokenization, forward reset, prompt hash
+ * and state arming, and holds the prompt ids in the handle; begin_push
+ * then feeds up to `budget` of them per call (budget <= 0 = all
+ * remaining) and returns how many ids remain to be fed, 0 when the feed
+ * is complete. pchie_gen_begin is exactly start + push-all over this
+ * path: same checks, same error texts, same seal. The generation is in
+ * state GENERATING from start; pchie_gen_next while a feed is
+ * unfinished fails the act (sealing nothing), as does a refused push. */
+int pchie_gen_begin_start(pchie_gen *g, const char *prompt_utf8, unsigned long long seed, int max_tokens,
+                          int temperature_milli, int top_k, int top_p_milli, pchie_err *err);
+int pchie_gen_begin_push(pchie_gen *g, int budget, pchie_err *err);
 /* Produce the next token id, or -1 when the generation is finished (state
  * DONE, the GENERATE record sealed by that final call) or has failed (state
  * ERROR, nothing sealed; pchie_gen_error gives the plain reason). Calling

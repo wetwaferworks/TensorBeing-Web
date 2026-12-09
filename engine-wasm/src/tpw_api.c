@@ -1131,6 +1131,36 @@ int tpw_being_gen_begin(const char *prompt, int prompt_len, uint32_t seed_lo, ui
     if (rc != 0) { set_err(err.msg); return -1; }
     return 0;
 }
+/* The chunked begin (gen.h): start validates, tokenizes and arms the
+ * generation; push feeds up to `budget` prompt ids per call and returns
+ * how many remain (0 = feed complete), so the page can yield to its UI
+ * thread between slices instead of blocking for the whole prompt feed.
+ * tpw_being_gen_begin above remains the one-shot form over the same
+ * path. */
+int tpw_being_gen_begin_start(const char *prompt, int prompt_len, uint32_t seed_lo, uint32_t seed_hi,
+                              int max_tokens, int temperature_milli, int top_k, int top_p_milli) {
+    if (!g_gen) { set_err("tpw_being_gen_begin_start: generation is not bound (tpw_being_gen_init first)"); return -1; }
+    if (!prompt || prompt_len < 0) { set_err("tpw_being_gen_begin_start: a prompt is required"); return -1; }
+    char *buf = (char *)malloc((size_t)prompt_len + 1);
+    if (!buf) { set_err("tpw_being_gen_begin_start: out of memory"); return -1; }
+    memcpy(buf, prompt, (size_t)prompt_len);
+    buf[prompt_len] = '\0';
+    unsigned long long seed = ((unsigned long long)seed_hi << 32) | (unsigned long long)seed_lo;
+    pchie_err err;
+    pchie_err_clear(&err);
+    int rc = pchie_gen_begin_start(g_gen, buf, seed, max_tokens, temperature_milli, top_k, top_p_milli, &err);
+    free(buf);
+    if (rc != 0) { set_err(err.msg); return -1; }
+    return 0;
+}
+int tpw_being_gen_begin_push(int budget) {
+    if (!g_gen) { set_err("tpw_being_gen_begin_push: generation is not bound"); return -1; }
+    pchie_err err;
+    pchie_err_clear(&err);
+    int remaining = pchie_gen_begin_push(g_gen, budget, &err);
+    if (remaining < 0) { set_err(err.msg); return -1; }
+    return remaining;
+}
 int tpw_being_gen_next(void) {
     if (!g_gen) { set_err("tpw_being_gen_next: generation is not bound"); return -1; }
     int t = pchie_gen_next(g_gen);

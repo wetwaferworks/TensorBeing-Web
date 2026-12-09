@@ -3019,13 +3019,16 @@ function genInitFromMemfs(packName, tokName){
 /* Stream one generation through the bridge primitives. The stub
  * bridge used in tests implements the same primitives, so this loop
  * is the single code path for stub and real engine alike. If the
- * bridge only offers genGenerate, that is used instead. */
+ * bridge only offers genGenerate, that is used instead. When the
+ * bridge offers the chunked begin, the prompt feed (the prefill) is
+ * fed in slices with yields between them, so the page stays live
+ * during the feed as well as between tokens. */
 async function runGeneration(prompt, seed, onDelta){
   var E = genBridge();
   var opts = { seed: seed, maxTokens: GEN_OPTS.maxTokens, temperatureMilli: GEN_OPTS.temperatureMilli,
                topK: GEN_OPTS.topK, topPMilli: GEN_OPTS.topPMilli };
   if (typeof E.genBegin === 'function' && typeof E.genNext === 'function' && typeof E.genOutputText === 'function') {
-    var begun = E.genBegin(prompt, opts);
+    var begun = (typeof E.genBeginChunked === 'function') ? await E.genBeginChunked(prompt, opts) : E.genBegin(prompt, opts);
     if (!begun.ok) return begun;
     var text = '', tokens = 0;
     for (;;) {
