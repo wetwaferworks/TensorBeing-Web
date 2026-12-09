@@ -313,11 +313,6 @@ function engineerScheduler(ctx, winner) {
   };
   let corrupt = false;
   const mockFetch = async (url) => {
-    if (url.includes('/releases/tags/'))
-      return { ok: true, status: 200,
-        json: async () => ({ assets: [{ name: '5ffe91cf6e137a3d-s0000.nq2s',
-          url: 'https://api.github.test/assets/5ffe91cf6e137a3d-s0000.nq2s' }] }),
-        arrayBuffer: async () => new ArrayBuffer(0) };
     if (url.endsWith('.manifest.json'))
       return { ok: true, status: 200, json: async () => manifest,
         arrayBuffer: async () => new TextEncoder().encode(JSON.stringify(manifest)).buffer };
@@ -351,7 +346,7 @@ function engineerScheduler(ctx, winner) {
       'hosted: a corrupted shard is refused by the loader\u2019s SHA verification and binds nothing (' + (r2.error || '') + ')');
     const noTok = await ctx.genLoadHosted(new Uint8Array(0), { expectedPackSha256: packSha });
     check(noTok.ok === false && /tokenizer fetch failed/.test(noTok.error || '') && ctx.genPack.bound === false,
-      'hosted: with no tokenizer bytes supplied, the flow fetches the table same-origin and refuses when it cannot be had (this mock serves none), binding nothing');
+      'hosted: with no tokenizer bytes supplied, the flow fetches the table from the mirror and refuses when it cannot be had (this mock serves none), binding nothing');
   } finally {
     globalThis.fetch = prevFetch;
   }

@@ -18,16 +18,19 @@
  * route was then tried in a real browser too: its redirects carry
  * the header, but the final release-storage payload response does
  * not (MissingAllowOriginHeader), so release asset bytes are not
- * downloadable by any web page on either route (the full chain
- * evidence is in shards/HOSTING.md, "Browser CORS diagnosis").
+ * downloadable by any web page on either GitHub route (the full
+ * chain evidence is in shards/HOSTING.md, "Browser CORS diagnosis").
+ * The resolution (2026-12-09): the pack is mirrored byte-identically
+ * on Hugging Face (JaydeeWetwork/tensorbeing-packs), whose file
+ * downloads answer with Access-Control-Allow-Origin at every hop,
+ * and the page fetches manifest, tokenizer and shards from there.
  *
  * The route the page now ships, and what this battery pins:
  *  (a) the wired handler: hosted source selected, NO files picked,
  *      clicking the real Load pack button reaches genLoadHosted,
- *      loads manifest and tokenizer through the same-origin seam,
- *      resolves the shard index through the GitHub API seam, binds
- *      the pack in the bridge, reports progress stages in the status
- *      line on the way, and ends at "Pack bound";
+ *      loads manifest, tokenizer and shards through the mirror
+ *      seam, binds the pack in the bridge, reports progress stages
+ *      in the status line on the way, and ends at "Pack bound";
  *  (b) the tokenizer record: genLoadHosted(null) fetches the table,
  *      holds it to its recorded length and SHA-256, and journals the
  *      fetch; a corrupted table refuses the load and binds nothing;
@@ -35,19 +38,22 @@
  *      click still answers in the status line ("Pack not bound:
  *      ..."), never silence, and nothing binds;
  *  (d) the route itself: the hosted source record names the
- *      same-origin manifest and tokenizer paths and the GitHub API
- *      base (never a github.com download URL... app.js must not
- *      contain the releases/download route at all), the old
- *      unconditional tokenizer guard text is gone, and the mocked
- *      network in (a) is never asked for a github.com URL;
- *  (e) the CORS refusal, when it comes, is reported as what it is:
- *      when the shard fetch dies before any bytes arrive, the
- *      status names the missing Access-Control-Allow-Origin header
- *      and the open hosting decision, and nothing binds;
- *  (f) the committed copies are the release's: the manifest file
+ *      Hugging Face mirror base and the mirror manifest and
+ *      tokenizer URLs (never a github.com URL... app.js must not
+ *      contain the releases/download route or the api.github.com
+ *      route at all), the old unconditional tokenizer guard text is
+ *      gone, and the mocked network in (a) is never asked for a
+ *      github.com URL;
+ *  (e) the shard refusal, when it comes, is reported as what it
+ *      is: when the shard fetch dies before any bytes arrive, the
+ *      status reports a network refusal against the mirror (naming
+ *      the Access-Control-Allow-Origin contract the mirror was
+ *      chosen for), and nothing binds;
+ *  (f) the recorded values are the release's: the manifest file
  *      committed under shards/manifests/ names the recorded
  *      generation and pack SHA-256, and the repository's tokenizer
- *      table hashes to the recorded SHA-256 at the recorded length.
+ *      table (the file the mirror's tokenizer was uploaded from)
+ *      hashes to the recorded SHA-256 at the recorded length.
  *
  * The fetch is mocked (no live network in batteries); the live
  * release is exercised by engine-wasm/test/hosted_live_check.mjs
@@ -95,12 +101,6 @@ const manifest = {
     scales: { pack_offset: 150, bytes: 50, fragments: [{ shard: 0, shard_offset: 150, bytes: 50 }] } }],
   signature: null,
 };
-const ASSET_BASE = 'https://api.github.test/assets/';
-const assetIndex = { assets: [
-  { name: '5ffe91cf6e137a3d-s0000.nq2s', url: ASSET_BASE + '5ffe91cf6e137a3d-s0000.nq2s' },
-  { name: 'tokenizer-qwen2.5.qwt1', url: ASSET_BASE + 'tokenizer-qwen2.5.qwt1' },
-] };
-
 function makeStub() {
   return {
     _state: 0, memfs: {},
@@ -112,16 +112,13 @@ function makeStub() {
   };
 }
 
-/* The mocked network models the shipped route's shape: same-origin
- * manifest and tokenizer paths, the GitHub API release-by-tag index,
- * and API asset URLs for the shards. Every requested URL is recorded
- * so the battery can prove no github.com download URL is ever used. */
+/* The mocked network models the shipped route's shape: one mirror
+ * base, under which the manifest, the tokenizer table and the
+ * shards all live. Every requested URL is recorded so the battery
+ * can prove no github.com URL is ever used. */
 function mockFetchFor({ manifestOk = true, corruptTok = false, shardRefused = false } = {}, seenUrls) {
   return async (url) => {
     if (seenUrls) seenUrls.push(String(url));
-    if (url.includes('/releases/tags/'))
-      return { ok: true, status: 200, json: async () => assetIndex,
-        arrayBuffer: async () => new TextEncoder().encode(JSON.stringify(assetIndex)).buffer };
     if (url.endsWith('.manifest.json')) {
       if (!manifestOk) return { ok: false, status: 404, arrayBuffer: async () => new ArrayBuffer(0) };
       return { ok: true, status: 200, json: async () => manifest,
@@ -145,6 +142,7 @@ function pinFixture(app, fetchImpl) {
   const { ctx } = app;
   const src = ctx.GEN_PACK_SOURCES.filter((s) => s.id === 'hosted-qwen2.5-1.5b-u4')[0];
   src.packSha256 = packSha;
+  src.mirrorBase = 'fixture';
   src.manifestUrl = 'fixture/5ffe91cf6e137a3d.manifest.json';
   src.tokenizerUrl = 'fixture/tokenizer-fixture.qwt';
   src.tokenizerBytes = tokBytes.length;
@@ -170,15 +168,19 @@ async function withFetch(fetchImpl, fn) {
   check(!!src && src.tokenizer === 'tokenizer-qwen2.5.qwt1' && src.tokenizerBytes === 3170792
     && src.tokenizerSha256 === '1af4fd6101d914bc1344eef98d1bcd0436418f9eae5bec919d36d6db0186bdbc',
     'record: the hosted source names the release tokenizer asset with its recorded length and SHA-256');
-  check(!!src && src.apiBase === 'https://api.github.com/repos/wetwaferworks/TensorBeing-Web'
-    && src.releaseTag === 'weights-qwen2.5-1.5b-u4-v1'
-    && src.manifestUrl === '../shards/manifests/5ffe91cf6e137a3d.manifest.json'
-    && src.tokenizerUrl === '../engine-wasm/test/tok-vectors/qwen25.qwt'
-    && !('baseUrl' in src) && !('baseUrl' in ctx.GEN_MODEL),
-    'route: the hosted flow is pinned to the same-origin manifest and tokenizer and the GitHub API asset index (no download base URL anywhere in the record)');
+  check(!!src && src.mirrorBase === 'https://huggingface.co/JaydeeWetwork/tensorbeing-packs/resolve/main'
+    && src.mirrorRepo === 'JaydeeWetwork/tensorbeing-packs'
+    && src.manifestUrl === 'https://huggingface.co/JaydeeWetwork/tensorbeing-packs/resolve/main/5ffe91cf6e137a3d.manifest.json'
+    && src.tokenizerUrl === 'https://huggingface.co/JaydeeWetwork/tensorbeing-packs/resolve/main/tokenizer-qwen2.5.qwt1'
+    && !('apiBase' in src) && !('baseUrl' in src) && !('baseUrl' in ctx.GEN_MODEL),
+    'route: the hosted flow is pinned to the Hugging Face mirror base and its manifest and tokenizer URLs (no GitHub route anywhere in the record)');
   const appSrc = readFileSync(path.join(TESTS_DIR, '..', 'app.js'), 'utf8');
+  check(appSrc.includes('https://huggingface.co/JaydeeWetwork/tensorbeing-packs/resolve/main'),
+    'route: app.js names the Hugging Face mirror base the hosted flow fetches from');
   check(!appSrc.includes('releases/download'),
     'route: app.js contains no github.com release download URL (the route a browser cannot fetch)');
+  check(!appSrc.includes('api.github.com/repos/'),
+    'route: app.js contains no GitHub API base URL (the route is superseded by the mirror; the diagnosis prose may still name it)');
   check(!appSrc.includes('A tokenizer table file is needed either way'),
     'handler: the old unconditional tokenizer guard (the no-op) is gone from app.js');
   const btn = app.el('genPackLoadBtn');
@@ -186,7 +188,7 @@ async function withFetch(fetchImpl, fn) {
     'handler: the Load pack button carries exactly one click listener after init');
 }
 
-/* ---- (f) the committed copies are the release's own ---- */
+/* ---- (f) the recorded values are the release's own ---- */
 {
   const app = await loadApp();
   const { ctx } = app;
@@ -196,11 +198,11 @@ async function withFetch(fetchImpl, fn) {
   check(committed.pack.generation === src.generation
     && committed.pack.pack_sha256 === src.packSha256
     && committed.pack.pack_bytes === 796049688 && committed.shards.length === 25,
-    'committed manifest: the same-origin manifest names the recorded generation, pack SHA-256, byte count and 25 shards');
+    'committed manifest: the manifest names the recorded generation, pack SHA-256, byte count and 25 shards');
   const table = readFileSync(path.join(REPO_ROOT,
     'engine-wasm', 'test', 'tok-vectors', 'qwen25.qwt'));
   check(table.length === src.tokenizerBytes && sha(table) === src.tokenizerSha256,
-    'committed tokenizer: the same-origin table is the recorded length and hashes to the recorded SHA-256');
+    'committed tokenizer: the table the mirror was uploaded from is the recorded length and hashes to the recorded SHA-256');
 }
 
 /* ---- (a) the wired handler, visitor state: no files at all ---- */
@@ -237,9 +239,9 @@ async function withFetch(fetchImpl, fn) {
   check(tokEv.length === 1 && tokEv[0].data.sha256 === tokSha && tokEv[0].data.bytes === tokBytes.length,
     'wired: the tokenizer fetch is journaled with its verified SHA-256 and length');
   check(seenUrls.length > 0 && seenUrls.every((u) => !u.includes('releases/download') && !u.startsWith('https://github.com/')),
-    'wired: the mocked network was never asked for a github.com download URL (the browser-refused route)');
-  check(seenUrls.some((u) => u.includes('/releases/tags/')) && seenUrls.some((u) => u.startsWith(ASSET_BASE)),
-    'wired: the shard was addressed through the GitHub API release index and its asset URL');
+    'wired: the mocked network was never asked for a github.com URL (either browser-refused route)');
+  check(seenUrls.some((u) => u === 'fixture/5ffe91cf6e137a3d-s0000.nq2s'),
+    'wired: the shard was addressed through the mirror base');
 }
 
 /* ---- (b) the tokenizer refuses when corrupted ---- */
@@ -272,7 +274,7 @@ async function withFetch(fetchImpl, fn) {
     'honest failure: an unreachable manifest answers in the status line (never silence) and binds nothing: ' + status);
 }
 
-/* ---- (e) the CORS refusal is reported as what it is ---- */
+/* ---- (e) the shard refusal is reported as what it is ---- */
 {
   const app = await loadApp();
   const { ctx } = app;
@@ -282,8 +284,9 @@ async function withFetch(fetchImpl, fn) {
     ctx.genLoadHosted(null, { expectedPackSha256: packSha }));
   check(r.ok === false && /hosted pack load failed/.test(r.error || '')
     && /Access-Control-Allow-Origin/.test(r.error || '')
+    && /network failure/.test(r.error || '')
     && ctx.genPack.bound === false && !stub.memfs['being-pack.nq2'],
-    'cors refusal: a shard fetch refused before any bytes arrive names the missing CORS header and binds nothing');
+    'shard refusal: a shard fetch refused before any bytes arrive is reported as a network refusal against the CORS-clean mirror and binds nothing');
 }
 
 process.exit(check.finish() ? 0 : 1);
