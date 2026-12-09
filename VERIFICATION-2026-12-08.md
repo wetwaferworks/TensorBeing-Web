@@ -8,9 +8,13 @@ Crew F charter.
 
 New battery: `web/tests/verify-smoke.mjs` (40 checks), wired into
 `web/tests/run-all.mjs` as the `verify` battery. Battery totals: before
-Crew F, 364/364 across 10 batteries (measured on this branch; see
-finding F-6 about the coordinator's 366 figure). After Crew F: 404/404
-across 11 batteries. `node web/verify-engine.mjs`: PASS, 80 PASS lines.
+Crew F, 364/364 across 10 batteries on the first measured run (see
+finding F-6 about the coordinator's 366 figure, and the variance note
+there). After Crew F: all 11 batteries green on every run, with the
+total landing at 404 or 406 depending on the run, because the
+pre-existing dream battery itself runs 46 or 48 checks from run to
+run (its count is not stable; every check that runs, passes).
+`node web/verify-engine.mjs`: PASS, 80 PASS lines.
 `node web/verify-converter.mjs`: PASS.
 
 Two production fixes were made, both minimal, both for defects proven
@@ -240,17 +244,21 @@ in the battery:
   engine.wasm is 255,601 bytes against the baseline's 222,264 (the
   art module and the generation integration landed after the anchor);
   the baseline's two gallery slots are now 14 scene slots plus the
-  15-slot engine registry; its 241/241 battery total is now 404/404
-  across 11 batteries.
+  15-slot engine registry; its 241/241 battery total is now 11 green
+  batteries (404 to 406 checks, per the variance note in F-6).
 
 F-6 (low, process): the coordinator's handoff numbers for this sweep
 did not match the branch. The handoff stated 366/366 across 10
 batteries and verify-engine PASS at 78 checks; measured on the
 integrated branch before any Crew F change: 364/364 across 10
-batteries, and verify-engine prints 80 PASS lines. Nothing was
-failing; the counts in the handoff were stale by small amounts in
-both directions. Reported so the next handoff can be checked against
-a fresh run.
+batteries on the first run, and verify-engine prints 80 PASS lines.
+Nothing was failing; the counts in the handoff were stale by small
+amounts in both directions. A related wrinkle Crew F found while
+re-running: the pre-existing dream battery's own check count varies
+between runs (46 on some runs, 48 on others), so suite totals move
+by 2 from run to run (404 to 406 after Crew F) with every check that
+runs passing. Any future handoff total should be read as a range
+until the dream battery's count is pinned.
 
 ## Findings summary
 
