@@ -679,7 +679,9 @@
 
     <div class="roomlogwrap">
       <div class="roomlogtitle">What it's been up to
-        <span class="dim xs">(this visit · the narration is presentation; the engine calls and seals it names are real)</span></div>
+        <span class="dim xs">(this visit · the narration is presentation; the engine calls and seals it names are real)</span>
+        <button class="btn ghost" type="button" id="roomLogCopyBtn">Copy log</button>
+      </div>
       <ul class="roomlog" id="roomLog"></ul>
     </div>
 
@@ -1048,6 +1050,7 @@
       state (most recent 2,000 events) and exports as JSON.</p>
       <div class="dlrow" style="align-items:center">
         <button class="btn ghost" type="button" id="xlogExportBtn">Export the log (JSON)</button>
+        <button class="btn ghost" type="button" id="xlogCopyBtn">Copy experiment log (JSON)</button>
         <span class="dim small" id="xlogCount">0 events recorded</span>
       </div>
     </section>

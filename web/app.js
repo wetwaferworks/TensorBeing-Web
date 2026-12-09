@@ -250,16 +250,61 @@ function renderXlogCount(){
   if (el) el.textContent = (state.xlog ? state.xlog.length : 0)
     + ' events recorded (kept in this page\u2019s state; most recent ' + XLOG_MAX + ')';
 }
-function exportXlog(){
-  var payload = {
+/* Copying to the clipboard has to survive plain http: the site is
+ * served over http at tensorpets.com for now, which is not a secure
+ * context, so navigator.clipboard (a secure-context API) is simply
+ * absent there. Try it when it exists; otherwise fall back to the
+ * textarea + execCommand('copy') route, which works on http.
+ * Resolves true only when a copy actually happened. */
+function copyTextToClipboard(text){
+  function legacyCopy(){
+    try {
+      var ta = document.createElement('textarea');
+      ta.value = text;
+      ta.setAttribute('readonly', '');
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      if (ta.select) ta.select();
+      if (ta.setSelectionRange) ta.setSelectionRange(0, ta.value.length);
+      var ok = false;
+      if (typeof document.execCommand === 'function') ok = !!document.execCommand('copy');
+      ta.remove();
+      return ok;
+    } catch (e) { return false; }
+  }
+  if (typeof navigator !== 'undefined' && navigator.clipboard
+      && typeof navigator.clipboard.writeText === 'function') {
+    return navigator.clipboard.writeText(text).then(
+      function(){ return true; },
+      function(){ return legacyCopy(); });
+  }
+  return Promise.resolve(legacyCopy());
+}
+function flashCopyFeedback(btn, ok){
+  if (!btn) return;
+  if (!btn._copyLabel) btn._copyLabel = btn.textContent;
+  btn.textContent = ok ? 'Copied' : 'Copy failed';
+  if (btn._copyTimer) clearTimeout(btn._copyTimer);
+  btn._copyTimer = setTimeout(function(){ btn.textContent = btn._copyLabel; }, ok ? 1500 : 3000);
+}
+function buildXlogPayload(){
+  return {
     experiment: 'tensorpets-web room log',
     exportedAt: new Date().toISOString(),
     note: 'Events from the demo / scheduler layer of Tensorpets-Web, recorded as exactly what they are. The cat is a scripted stimulus; the being\u2019s feelings are this page\u2019s demo state; deliberate() here is the scheduler prototype, not model inference.',
     pet: state.beingName,
     events: state.xlog || []
   };
-  download('tensorbeings-experiment-log.json', JSON.stringify(payload, null, 2), 'application/json');
+}
+function exportXlog(){
+  download('tensorbeings-experiment-log.json', JSON.stringify(buildXlogPayload(), null, 2), 'application/json');
   roomLog('exported the experiment event log (' + (state.xlog || []).length + ' events) as JSON');
+}
+function copyXlog(){
+  copyTextToClipboard(JSON.stringify(buildXlogPayload(), null, 2)).then(function(ok){
+    flashCopyFeedback(document.getElementById('xlogCopyBtn'), ok);
+  });
 }
 
 /* ================= The being's bed, in its own colors =================
@@ -2513,12 +2558,17 @@ function buildOutfitRail(){
 }
 
 /* ================= The room: log, travel, stations ================= */
+/* The narration journal for this visit. It used to keep only the
+ * last 7 entries, back when the panel under the home was a fixed
+ * strip; the panel is a scrolling window now (JD's ask, Dec 8 2026),
+ * so the journal keeps the whole visit, newest first. It lives in
+ * memory only: a reload starts a fresh visit, exactly as the
+ * panel's "this visit" label has always said. */
 var roomLogItems = [];
 function roomLog(text){
   var now = new Date();
   var hh = String(now.getHours()).padStart(2, '0'), mm = String(now.getMinutes()).padStart(2, '0');
   roomLogItems.unshift({t: hh + ':' + mm, text: text});
-  if (roomLogItems.length > 7) roomLogItems.length = 7;
   renderRoomLog();
   var wl = document.getElementById('watchLatest');
   if (wl) wl.textContent = text;
@@ -2526,20 +2576,48 @@ function roomLog(text){
 function renderRoomLog(){
   var ul = document.getElementById('roomLog');
   if (!ul) return;
+  /* New entries land at the top of the list (newest first). If the
+   * visitor is already at the top, stay pinned there so the newest
+   * entry is what they see. If they have scrolled down into the
+   * history, shift the scroll position by exactly the height the
+   * new entry added, so the line they were reading does not move. */
+  var prevTop = ul.scrollTop || 0;
+  var prevHeight = ul.scrollHeight || 0;
+  var followHead = prevTop <= 8;
   ul.innerHTML = '';
   if (!roomLogItems.length) {
     var li = document.createElement('li');
     li.className = 'rempty';
     li.textContent = 'Nothing yet this visit. Click a piece of furniture, or leave wander on.';
     ul.appendChild(li);
-    return;
+  } else {
+    roomLogItems.forEach(function(it){
+      var li = document.createElement('li');
+      var ts = document.createElement('span'); ts.className = 'rtime'; ts.textContent = it.t;
+      li.appendChild(ts);
+      li.appendChild(document.createTextNode(it.text));
+      ul.appendChild(li);
+    });
   }
-  roomLogItems.forEach(function(it){
-    var li = document.createElement('li');
-    var ts = document.createElement('span'); ts.className = 'rtime'; ts.textContent = it.t;
-    li.appendChild(ts);
-    li.appendChild(document.createTextNode(it.text));
-    ul.appendChild(li);
+  if (followHead) ul.scrollTop = 0;
+  else ul.scrollTop = prevTop + Math.max(0, (ul.scrollHeight || 0) - prevHeight);
+}
+/* The Copy log payload: the whole visit's narration under a header
+ * naming the log, the being, and the export time, then one
+ * timestamped entry per line, oldest first, so the text can be
+ * handed to an analyst exactly as it stands. */
+function buildRoomLogText(){
+  var lines = ['Tensor Beings session log \u00b7 ' + (state.beingName || 'the being')
+    + ' \u00b7 exported ' + new Date().toISOString()
+    + ' \u00b7 ' + roomLogItems.length + (roomLogItems.length === 1 ? ' entry' : ' entries')];
+  roomLogItems.slice().reverse().forEach(function(it){
+    lines.push(it.t + '  ' + it.text);
+  });
+  return lines.join('\n');
+}
+function copyRoomLog(){
+  copyTextToClipboard(buildRoomLogText()).then(function(ok){
+    flashCopyFeedback(document.getElementById('roomLogCopyBtn'), ok);
   });
 }
 
@@ -5531,6 +5609,8 @@ function init(){
   document.getElementById('catRenameBtn').addEventListener('click', function(){ grantCatRename(); });
   document.getElementById('laserBtn').addEventListener('click', function(){ setLaser(!laserOn, false); });
   document.getElementById('xlogExportBtn').addEventListener('click', exportXlog);
+  document.getElementById('xlogCopyBtn').addEventListener('click', copyXlog);
+  document.getElementById('roomLogCopyBtn').addEventListener('click', copyRoomLog);
   /* Rest, Sleep & Dream: the Wake control and the dream configuration. */
   document.getElementById('wakeBeingBtn').addEventListener('click', wakeBeingVisitor);
   ['dreamModeSel', 'dreamAlpha', 'dreamWindow'].forEach(function(id){

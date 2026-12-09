@@ -12,7 +12,10 @@
  * door and the visit), dream (Rest, Sleep & Dream, the waking
  * ponder, and the engine port seams), home (the Being's Home: the
  * easel and its seeded painter, the two wall frames, the bed's
- * colors, and the ten starter outfits). They are slow on purpose
+ * colors, and the ten starter outfits), logcopy (the scrolling
+ * session log: full history, scroll behavior, and the copy buttons
+ * for the narration log and the experiment log, http fallback
+ * included). They are slow on purpose
  * where the page is slow: ponder and rest beats run at their real
  * lengths.
  */
@@ -27,6 +30,7 @@ const ALL = [
   ['jd-spawn', 'jd-spawn-smoke.mjs'],
   ['dream', 'dream-smoke.mjs'],
   ['home', 'home-smoke.mjs'],
+  ['logcopy', 'logcopy-smoke.mjs'],
 ];
 const wanted = process.argv.slice(2);
 const suite = wanted.length ? ALL.filter(([name]) => wanted.includes(name)) : ALL;
