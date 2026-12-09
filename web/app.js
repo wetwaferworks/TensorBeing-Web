@@ -3177,6 +3177,97 @@ async function runBreed(){
     + ' -> child ' + outFormat + ' gen ' + genHex(childPack.gen) + ', birthmark ' + (check && check.ok ? 'MATCH' : 'MISMATCH') + '.');
   refreshConvButtons();
 }
+/* ---- Real packs (Phase 2 live integration): reader, genuine
+   recombinant, native seat / adapter bind, generation bind ----
+   The recipe label, verbatim wherever the breed is described:
+   web recombinant recipe: per-weight mean of the two decoded parents,
+   requantized; validated by birthmark and first-token battery. It is
+   not the native NTSE breed operator and does not reproduce the
+   native children. The demo flow above stays the demo flow: it is
+   used, and labelled demo, only when its inputs are synthetic. */
+var realParents = { A: null, B: null };
+var realChild = null;
+var realSeatPack = null;
+function refreshRealButtons(){
+  var a = document.getElementById('realBreedRun'); if (a) a.disabled = !(realParents.A && realParents.B);
+  var d = document.getElementById('dlRealChild'); if (d) d.disabled = !realChild;
+  var s = document.getElementById('realChildSeat'); if (s) s.disabled = !realChild;
+  var u = document.getElementById('realChildSeatUdec'); if (u) u.disabled = !realChild;
+  var b = document.getElementById('realChildBind'); if (b) b.disabled = !realChild;
+  var ps = document.getElementById('realPackSeat'); if (ps) ps.disabled = !realSeatPack;
+  var pu = document.getElementById('realPackSeatUdec'); if (pu) pu.disabled = !realSeatPack;
+}
+async function onRealParentPicked(which){
+  var input = document.getElementById(which === 'A' ? 'realParentA' : 'realParentB');
+  var info = document.getElementById('realParentInfo');
+  var f = input.files && input.files[0] ? input.files[0] : null;
+  realParents[which] = null;
+  if (!f) { refreshRealButtons(); return; }
+  var bytes = new Uint8Array(await f.arrayBuffer());
+  var parsed = parsePack(bytes);
+  if (!parsed.ok) {
+    info.textContent = 'parent ' + which + ' refused: ' + parsed.error;
+    convLog('real parent ' + which + ' refused: ' + parsed.error);
+    refreshRealButtons(); return;
+  }
+  realParents[which] = { fileName: f.name, bytes: bytes, parsed: parsed };
+  var fmt = (parsed.family === 'UDEC' ? 'UDEC' : 'U') + parsed.bits;
+  info.innerHTML = 'parent A: ' + (realParents.A ? '<b>' + realParents.A.fileName + '</b> ' + (realParents.A.parsed.family === 'UDEC' ? 'UDEC' : 'U') + realParents.A.parsed.bits + ' gen <span class="mono">' + realParents.A.parsed.genHex + '</span>' : 'not picked')
+    + '<br>parent B: ' + (realParents.B ? '<b>' + realParents.B.fileName + '</b> ' + (realParents.B.parsed.family === 'UDEC' ? 'UDEC' : 'U') + realParents.B.parsed.bits + ' gen <span class="mono">' + realParents.B.parsed.genHex + '</span>' : 'not picked');
+  convLog('real parent ' + which + ': ' + f.name + ' · ' + fmt + ' · generation ' + parsed.genHex + ' · ' + parsed.tensors.length + ' tensors · ' + bytes.length + ' bytes (read locally, never uploaded)');
+  refreshRealButtons();
+}
+async function onRealSeatPackPicked(){
+  var input = document.getElementById('realPackSeatFile');
+  var f = input.files && input.files[0] ? input.files[0] : null;
+  realSeatPack = null;
+  if (!f) { refreshRealButtons(); return; }
+  var bytes = new Uint8Array(await f.arrayBuffer());
+  var parsed = parsePack(bytes);
+  if (!parsed.ok) { convLog('seat pack refused: ' + parsed.error); refreshRealButtons(); return; }
+  realSeatPack = { fileName: f.name, bytes: bytes, parsed: parsed };
+  convLog('seat pack picked: ' + f.name + ' · generation ' + parsed.genHex + ' · ' + parsed.tensors.length + ' tensors');
+  refreshRealButtons();
+}
+function runRealBreed(){
+  var outFormat = document.getElementById('breedFormat').value;
+  convLog('— real breeding started (' + RECOMBINANT_LABEL + ')');
+  var t0 = performance.now();
+  var r = breedRealPacks(realParents.A.bytes, realParents.B.bytes, outFormat);
+  if (!r.ok) { convLog('  real breeding refused: ' + r.error); return; }
+  realChild = r;
+  realChild.fileName = 'tensorbeing-child-' + outFormat.toLowerCase() + '-' + r.genHex + '.nq2';
+  convLog('  parents: A gen ' + r.parents[0].genHex + ' (' + r.parents[0].format + '), B gen ' + r.parents[1].genHex + ' (' + r.parents[1].format + ')');
+  convLog('  child: ' + outFormat + ' · generation ' + r.genHex + ' · ' + r.bytes.length + ' bytes · bred in ' + (performance.now() - t0).toFixed(1) + ' ms');
+  convLog('  birthmark check, recomputed from the child bytes in this page: ' + r.birthmark);
+  journalAppend('breed', 'Real breeding (' + RECOMBINANT_LABEL + '): ' + r.parents[0].genHex + ' x ' + r.parents[1].genHex + ' -> child ' + outFormat + ' gen ' + r.genHex + ', birthmark ' + r.birthmark + '.');
+  refreshRealButtons();
+}
+/* Seat bytes through the engine bridge. mode 'native' uses
+   tpw_being_seat (journal-sealed); mode 'adapter' uses
+   tpw_being_seat_udec (NOT journal-sealed, labelled as such). */
+function seatBytesViaEngine(bytes, memfsName, mode){
+  var E = genBridge();
+  if (!E || typeof E.seat !== 'function') return { ok: false, error: 'the wasm engine bridge is not loaded, so nothing was seated' };
+  var a = E.memfsAdd(memfsName, bytes);
+  if (!a.ok) return a;
+  return mode === 'adapter' ? E.seatUdec(memfsName) : E.seat(memfsName);
+}
+function logSeatResult(label, r){
+  if (r.ok) convLog('  ' + label + ': seated via the ' + (r.path === 'native' ? 'native seat path (tpw_being_seat); every seat is sealed in the engine journal' : 'adapter bind (tpw_being_seat_udec); this bind is NOT journal-sealed'));
+  else convLog('  ' + label + ' refused: ' + (r.error || 'engine error'));
+  return r;
+}
+async function bindRealChildForGeneration(){
+  if (!realChild) return;
+  var tokInput = document.getElementById('genTokFile');
+  var tokFile = tokInput && tokInput.files && tokInput.files[0] ? tokInput.files[0] : null;
+  if (!tokFile) { convLog('  generation bind refused: pick a tokenizer table file in the Generation panel first'); return; }
+  var tokBytes = new Uint8Array(await tokFile.arrayBuffer());
+  var r = await genLoadLocalBytes(realChild.bytes, tokBytes, { source: 'real recombinant child ' + realChild.genHex });
+  convLog('  generation bind of child gen ' + realChild.genHex + ': ' + (r.ok ? 'bound and ready' : 'refused: ' + (r.error || 'engine error')));
+}
+
 function onFilePicked(){
   var input = document.getElementById('convFile');
   var info = document.getElementById('convFileInfo');
@@ -7251,6 +7342,16 @@ function init(){
   document.getElementById('dlChild').addEventListener('click', function(){
     if (childPack) download(childPack.fileName, childPack.bytes);
   });
+  var rpA = document.getElementById('realParentA'); if (rpA) rpA.addEventListener('change', function(){ onRealParentPicked('A'); });
+  var rpB = document.getElementById('realParentB'); if (rpB) rpB.addEventListener('change', function(){ onRealParentPicked('B'); });
+  var rbr = document.getElementById('realBreedRun'); if (rbr) rbr.addEventListener('click', runRealBreed);
+  var drc = document.getElementById('dlRealChild'); if (drc) drc.addEventListener('click', function(){ if (realChild) download(realChild.fileName, realChild.bytes); });
+  var rcs = document.getElementById('realChildSeat'); if (rcs) rcs.addEventListener('click', function(){ if (realChild) logSeatResult('child seat', seatBytesViaEngine(realChild.bytes, 'child-pack.nq2', 'native')); });
+  var rcu = document.getElementById('realChildSeatUdec'); if (rcu) rcu.addEventListener('click', function(){ if (realChild) logSeatResult('child adapter bind', seatBytesViaEngine(realChild.bytes, 'child-pack.nq2', 'adapter')); });
+  var rcb = document.getElementById('realChildBind'); if (rcb) rcb.addEventListener('click', bindRealChildForGeneration);
+  var rsp = document.getElementById('realPackSeatFile'); if (rsp) rsp.addEventListener('change', onRealSeatPackPicked);
+  var rps = document.getElementById('realPackSeat'); if (rps) rps.addEventListener('click', function(){ if (realSeatPack) logSeatResult('pack seat', seatBytesViaEngine(realSeatPack.bytes, 'seat-pack.nq2', 'native')); });
+  var rpu = document.getElementById('realPackSeatUdec'); if (rpu) rpu.addEventListener('click', function(){ if (realSeatPack) logSeatResult('pack adapter bind', seatBytesViaEngine(realSeatPack.bytes, 'seat-pack.nq2', 'adapter')); });
   document.getElementById('convLog').dataset.empty = '1';
   document.getElementById('avatarProposeBtn').addEventListener('click', onAvatarPropose);
   var wpBtn = document.getElementById('wardrobeProposeBtn');

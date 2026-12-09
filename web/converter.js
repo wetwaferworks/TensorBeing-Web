@@ -314,6 +314,107 @@ function decodePack(pack){
   });
 }
 
+/* ================= Real .nq2 reader + genuine recombinant (Phase 2) =================
+   The reader below parses a REAL .nq2 pack (header, tensor table,
+   per-tensor code/scale sections) written by any conforming writer
+   (the NTSE native converters, this file's writer, or the streaming
+   breeder in web/tests/breed-real-stream.mjs). Decoding goes through
+   the same genuine recipes above (decodeRowUniform / decodeRowUdec).
+
+   RECOMBINANT_LABEL is the exact honesty label for the breed below,
+   used in code, in the page converter panel copy, and in reports:
+   the web recombinant recipe: per-weight mean of the two decoded
+   parents, requantized; validated by birthmark and first-token
+   battery. It is not the native NTSE breed operator and does not
+   reproduce the native children. */
+var RECOMBINANT_LABEL = 'web recombinant recipe: per-weight mean of the two decoded parents, requantized; validated by birthmark and first-token battery. It is not the native NTSE breed operator and does not reproduce the native children.';
+
+function parsePack(bytes){
+  if (!bytes || bytes.length < 80) return { ok: false, error: 'pack too small for an .nq2 v3 header' };
+  var dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  if (bytes[0] !== 0x4E || bytes[1] !== 0x51 || bytes[2] !== 0x32 || bytes[3] !== 0) return { ok: false, error: 'not an .nq2 pack (bad magic)' };
+  var version = dv.getUint32(4, true), block = dv.getUint32(8, true);
+  if (version !== 3) return { ok: false, error: 'unsupported .nq2 version ' + version };
+  var p = 4 + 12 + 16;
+  var n = dv.getUint32(p, true); p += 4 + 8 * n;
+  var storedGen = dv.getBigUint64(p, true); p += 8;
+  var flags = dv.getUint32(p, true); p += 4;
+  var bits = dv.getUint32(p, true); p += 4 + 20 + 8;
+  var family = flags === 32 ? 'UDEC' : flags === 8 ? 'U' : null;
+  if (!family) return { ok: false, error: 'unknown pack family flags ' + flags };
+  var dec = new TextDecoder(), table = [];
+  for (var i = 0; i < n; i++) {
+    var L = dv.getUint16(p, true); p += 2;
+    var name = dec.decode(bytes.subarray(p, p + L)); p += L;
+    var rows = dv.getUint32(p, true), cols = dv.getUint32(p + 4, true), ngr = dv.getUint32(p + 8, true); p += 12;
+    var coff = Number(dv.getBigUint64(p, true)), cbytes = Number(dv.getBigUint64(p + 8, true));
+    var soff = Number(dv.getBigUint64(p + 16, true)), sbytes = Number(dv.getBigUint64(p + 24, true)); p += 32;
+    if (coff + cbytes > bytes.length || soff + sbytes > bytes.length) return { ok: false, error: 'tensor ' + name + ' extends past end of pack' };
+    table.push({ name: name, rows: rows, cols: cols, ngr: ngr, coff: coff, cbytes: cbytes, soff: soff, sbytes: sbytes });
+  }
+  return { ok: true, family: family, bits: bits, flags: flags, block: block,
+           generation: storedGen, genHex: genHex(storedGen), tensors: table, bytes: bytes.length };
+}
+function scalesOf(bytes, t){
+  var out = new Uint16Array(t.sbytes / 2);
+  for (var i = 0; i < out.length; i++) out[i] = bytes[t.soff + 2 * i] | (bytes[t.soff + 2 * i + 1] << 8);
+  return out;
+}
+/* Decode rows [r0, r1) of one tensor from a parsed real pack. */
+function decodeTensorRows(bytes, parsed, t, r0, r1){
+  var rowCodes = t.cbytes / t.rows, rowScales = (t.sbytes / 2) / t.rows;
+  var scales = scalesOf(bytes, t);
+  var w = new Float32Array((r1 - r0) * t.cols);
+  for (var r = r0; r < r1; r++) {
+    var codesSlice = bytes.subarray(t.coff + r * rowCodes, t.coff + (r + 1) * rowCodes);
+    var scalesSlice = scales.subarray(r * rowScales, (r + 1) * rowScales);
+    var row = parsed.family === 'UDEC'
+      ? decodeRowUdec(codesSlice, scalesSlice, t.cols, parsed.bits)
+      : decodeRowUniform(codesSlice, scalesSlice, t.cols, parsed.bits);
+    w.set(row, (r - r0) * t.cols);
+  }
+  return w;
+}
+function decodeTensorFromPack(bytes, parsed, idx){
+  var t = parsed.tensors[idx];
+  return { name: t.name, rows: t.rows, cols: t.cols, w: decodeTensorRows(bytes, parsed, t, 0, t.rows) };
+}
+/* Genuine recombinant over two real same-architecture packs.
+ * Decodes tensor by tensor (never both models fully decoded at once),
+ * recombines per weight by the mean, requantizes at outFormat, and
+ * writes a genuine child .nq2 whose generation is recomputed from its
+ * written bytes before it is returned (the birthmark check). See
+ * RECOMBINANT_LABEL for the exact recipe label. For bench-scale packs
+ * (gigabyte class) use the streaming breeder in
+ * web/tests/breed-real-stream.mjs, which applies the same recipe and
+ * the same primitives row-block by row-block to a file on disk. */
+function breedRealPacks(bytesA, bytesB, outFormat){
+  var pa = parsePack(bytesA), pb = parsePack(bytesB);
+  if (!pa.ok) return { ok: false, error: 'parent A: ' + pa.error };
+  if (!pb.ok) return { ok: false, error: 'parent B: ' + pb.error };
+  if (pa.tensors.length !== pb.tensors.length) return { ok: false, error: 'parents have different tensor counts (' + pa.tensors.length + ' vs ' + pb.tensors.length + '); breeding requires the same architecture and tensor table' };
+  for (var i = 0; i < pa.tensors.length; i++) {
+    var ta = pa.tensors[i], tb = pb.tensors[i];
+    if (ta.name !== tb.name || ta.rows !== tb.rows || ta.cols !== tb.cols)
+      return { ok: false, error: 'tensor table mismatch at index ' + i + ' (' + ta.name + ' ' + ta.rows + 'x' + ta.cols + ' vs ' + tb.name + ' ' + tb.rows + 'x' + tb.cols + ')' };
+  }
+  var childModel = [];
+  for (var j = 0; j < pa.tensors.length; j++) {
+    var da = decodeTensorFromPack(bytesA, pa, j), db = decodeTensorFromPack(bytesB, pb, j);
+    var w = new Float32Array(da.w.length);
+    for (var k = 0; k < w.length; k++) w[k] = (da.w[k] + db.w[k]) / 2;
+    childModel.push({ name: da.name, t: { rows: da.rows, cols: da.cols, w: w } });
+  }
+  var child = quantizeModel(childModel, outFormat);
+  var check = recomputeGeneration(child.bytes);
+  if (!check || !check.ok) return { ok: false, error: 'child birthmark check failed: generation recomputed from the written bytes does not equal the header' };
+  return { ok: true, bytes: child.bytes, gen: child.gen, genHex: genHex(child.gen),
+           family: child.family, bits: child.bits, format: outFormat, tensorBytes: child.tensorBytes,
+           tensors: child.tensors, birthmark: 'MATCH', recipe: RECOMBINANT_LABEL,
+           parents: [{ genHex: pa.genHex, format: (pa.family === 'UDEC' ? 'UDEC' : 'U') + pa.bits },
+                     { genHex: pb.genHex, format: (pb.family === 'UDEC' ? 'UDEC' : 'U') + pb.bits }] };
+}
+
 /* Node export, for web/verify-converter.mjs. In the browser this file is a
    classic script and this guard is inert (no `module` exists there); the
    declarations above are the globals app.js uses. */
@@ -328,6 +429,9 @@ if (typeof module !== 'undefined' && module.exports) {
     scalesToBytes: scalesToBytes, align256: align256, buildPack: buildPack,
     recomputeGeneration: recomputeGeneration, genHex: genHex,
     syntheticTensors: syntheticTensors, quantizeModel: quantizeModel,
-    decodePack: decodePack
+    decodePack: decodePack,
+    RECOMBINANT_LABEL: RECOMBINANT_LABEL, parsePack: parsePack, scalesOf: scalesOf,
+    decodeTensorRows: decodeTensorRows, decodeTensorFromPack: decodeTensorFromPack,
+    breedRealPacks: breedRealPacks
   };
 }

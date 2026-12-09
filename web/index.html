@@ -1494,13 +1494,15 @@
       <b>your</b> machine, convert it to an NTSE <span class="mono">.nq2</span> pack, seat it
       as the being's left or right hemisphere, breed the two hemispheres into a recombinant
       child pack, and download the weights back. Nothing is uploaded; there is no server.</p>
-      <p class="dim small"><b>Honesty label:</b> real conversion of arbitrary checkpoints in
-      the browser is designed (see <span class="mono">CONVERTER-DESIGN.md</span>) but not yet
-      landed. This demo runs the <i>genuine</i> .nq2 writer, quantization recipes and
-      generation-hash code, in JavaScript, on <b>synthetic tensors</b> seeded from your
-      file's name and size, so every file shape in the flow (pack, seat file, child pack)
-      is a real artifact you can inspect, while no claim is made that your model's weights
-      were converted. A picked file is read only for its name, size and magic bytes.</p>
+      <p class="dim small"><b>Honesty label:</b> steps 1 to 4 are the demo flow: they run the
+      <i>genuine</i> .nq2 writer, quantization recipes and generation-hash code, in
+      JavaScript, on <b>synthetic tensors</b> seeded from your file's name and size, and
+      they stay labelled demo. Step 5 below is the real flow: it reads real
+      <span class="mono">.nq2</span> parent packs, breeds a genuine recombinant child,
+      seats packs through the wasm harness, and binds a child for generation.
+      Real conversion of arbitrary checkpoints (safetensors / GGUF) in the browser is
+      designed (see <span class="mono">CONVERTER-DESIGN.md</span>) but not yet landed,
+      and no claim is made here that a checkpoint was converted in the page.</p>
 
       <div class="convstep">
         <div class="stitle"><span class="snum">1</span> Pick a model file (stays on your machine)</div>
@@ -1594,6 +1596,46 @@
         <button class="btn warm" type="button" id="breedRun" disabled>Breed the hemispheres (demo)</button>
         <div class="dlrow">
           <button class="btn ghost" type="button" id="dlChild" disabled>Download child pack (.nq2)</button>
+        </div>
+      </div>
+
+      <div class="convstep">
+        <div class="stitle"><span class="snum">5</span> Real packs: breed, seat and bind a genuine recombinant <span class="badge real">real</span></div>
+        <p>Pick two real <span class="mono">.nq2</span> parent packs with the same
+        architecture and tensor table (for example the Qwen2.5-1.5B U4 pack and the
+        Qwen2.5-1.5B UDEC8 pack). The breed below runs the
+        <b>web recombinant recipe: per-weight mean of the two decoded parents, requantized;
+        validated by birthmark and first-token battery. It is not the native NTSE breed
+        operator and does not reproduce the native children.</b>
+        The output format is the breed selector in step 4 (UDEC8 by default, UDEC12 the
+        preferred step-up). Large packs take real time and memory in the browser; the
+        bench-scale flow is also exercised headlessly by the live-integration battery.</p>
+        <label class="flabel" for="realParentA">Parent A (.nq2)</label>
+        <input type="file" id="realParentA" accept=".nq2">
+        <label class="flabel" for="realParentB">Parent B (.nq2)</label>
+        <input type="file" id="realParentB" accept=".nq2">
+        <div class="probe" id="realParentInfo">no real parents picked yet</div>
+        <button class="btn warm" type="button" id="realBreedRun" disabled>Breed the real parents</button>
+        <div class="dlrow">
+          <button class="btn ghost" type="button" id="dlRealChild" disabled>Download child pack (.nq2)</button>
+          <button class="btn ghost" type="button" id="realChildSeat" disabled>Seat child (native seat, journal-sealed)</button>
+          <button class="btn ghost" type="button" id="realChildSeatUdec" disabled>Bind child (adapter bind, NOT journal-sealed)</button>
+          <button class="btn ghost" type="button" id="realChildBind" disabled>Bind child for generation</button>
+        </div>
+        <p>Seating labels, kept exact: the native seat
+        (<span class="mono">tpw_being_seat</span>) seals every seat in the engine
+        journal. The adapter bind (<span class="mono">tpw_being_seat_udec</span>)
+        deep-verifies a UDEC pack and binds both hemispheres, but it is
+        <b>not journal-sealed</b> and is never described as sealed.
+        Binding for generation uses the tokenizer table file picked in the
+        Generation panel. A pack whose architecture has no forward pass in this
+        engine today (Nemotron and Qwen3 packs) can be seated as weights in the
+        harness but is never presented as runnable here.</p>
+        <label class="flabel" for="realPackSeatFile">Seat one real .nq2 pack file in the harness</label>
+        <input type="file" id="realPackSeatFile" accept=".nq2">
+        <div class="dlrow">
+          <button class="btn ghost" type="button" id="realPackSeat" disabled>Seat pack (native seat, journal-sealed)</button>
+          <button class="btn ghost" type="button" id="realPackSeatUdec" disabled>Bind pack (adapter bind, NOT journal-sealed)</button>
         </div>
       </div>
 
