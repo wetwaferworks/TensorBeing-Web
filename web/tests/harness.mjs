@@ -311,6 +311,57 @@ export class DocStub {
   }
 }
 
+/* ---------------- the pinned experimental clock ----------------
+ * Phase 6 (Executive Integration Directive, Dec 8 2026) requires a
+ * controlled experimental clock: the page reads time through
+ * Date.now() and new Date(), and the Deliberate scheduler derives
+ * its per-cycle seed from Date.now() (app.js: seed = Date.now() %
+ * 2147483647 ^ cycle). Pinning only Math.random therefore left the
+ * deliberate seeds wall-clock dependent.
+ *
+ * makePinnedClock(startMs, stepMs) returns a Date subclass whose
+ * now() and no-argument constructor read a virtual clock that starts
+ * at startMs and advances by exactly stepMs on EVERY read. Reads are
+ * counted, so a run can record how many clock reads it consumed.
+ * Explicit-argument construction (new Date(iso), new Date(ms)) and
+ * the statics (parse, UTC) pass through to the real Date unchanged.
+ * The advance-per-read rule makes the whole sequence of timestamps
+ * a pure function of the number of reads, which is itself driven by
+ * the pinned Math.random and the fixed script: two runs with the
+ * same seed and the same pinned clock read the same timestamps in
+ * the same order.
+ *
+ * What this does NOT pin (recorded honestly for the runner):
+ *  - setTimeout / setInterval stay real Node timers (the harness
+ *    captures setInterval and never fires it; setTimeout drives the
+ *    page's travel / ponder / rest beats at their real lengths).
+ *    Timer SCHEDULING is therefore real-time, but no timestamp the
+ *    page records comes from a timer: every recorded timestamp goes
+ *    through Date, which is pinned.
+ *  - performance.now() is not provided by this harness at all and
+ *    is used by app.js only on converter paths the experiment
+ *    scripts never take.
+ */
+export function makePinnedClock(startMs, stepMs) {
+  let t = startMs;
+  let reads = 0;
+  const read = () => { const v = t; t += stepMs; reads++; return v; };
+  class PinnedDate extends Date {
+    constructor(...args) {
+      if (args.length === 0) super(read());
+      else super(...args);
+    }
+    static now() { return read(); }
+  }
+  return {
+    DateClass: PinnedDate,
+    reads: () => reads,
+    current: () => t,
+    startMs,
+    stepMs,
+  };
+}
+
 /* ---------------- the app loader ---------------- */
 
 export async function loadApp(opts = {}) {
@@ -327,9 +378,21 @@ export async function loadApp(opts = {}) {
   };
 
   const intervals = [];
-  let randomImpl = Math.random;
+  /* opts.random, when given, is the Math.random implementation from
+   * the very first line of app.js (init itself consumes draws, so a
+   * runner that needs a fully reproducible sequence must install
+   * its source before load, not after). setRandom still swaps it
+   * later for batteries that drive specific draws on purpose. */
+  let randomImpl = opts.random || Math.random;
   const mathProxy = Object.create(Math);
   mathProxy.random = () => randomImpl();
+
+  /* Optional pinned experimental clock (opts.clock = {startMs,
+   * stepMs}); installed as the vm's Date BEFORE app.js loads, so
+   * every page timestamp and every clock-derived seed (including
+   * the Deliberate per-cycle seed) is reproducible. Absent the
+   * option, the vm sees the real Date, exactly as before. */
+  const clock = opts.clock ? makePinnedClock(opts.clock.startMs, opts.clock.stepMs) : null;
 
   const blobs = [];
   const urlStub = Object.create(URL);
@@ -356,6 +419,7 @@ export async function loadApp(opts = {}) {
     requestAnimationFrame: (cb) => setTimeout(() => cb(Date.now()), 0),
     cancelAnimationFrame: (id) => clearTimeout(id),
     Math: mathProxy,
+    ...(clock ? { Date: clock.DateClass } : {}),
     setTimeout,
     clearTimeout,
     setInterval: (cb, ms) => { intervals.push({ cb, ms }); return intervals.length; },
@@ -375,6 +439,7 @@ export async function loadApp(opts = {}) {
     document,
     intervals,
     blobs,
+    clock,
     el: (id) => document.getElementById(id),
     sleep,
     setRandom: (fn) => { randomImpl = fn; },
