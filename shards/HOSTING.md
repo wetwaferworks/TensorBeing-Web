@@ -1,7 +1,7 @@
 # Hosted .nq2 weights for Tensor Beings Web
 
 Converted model weights live as **GitHub Release assets** on
-`wetwaferworks/TensorPets-Web` (never in git... the shard size policy keeps
+`wetwaferworks/TensorBeing-Web` (never in git... the shard size policy keeps
 every file far under GitHub's limits, and release assets keep the repo
 light). This file records where each model's shards live and the exact
 loader configuration the site needs.
@@ -23,12 +23,12 @@ const loader = new ShardLoader(manifest, [source]);
 ```
 
 Release asset URLs follow GitHub's fixed pattern:
-`https://github.com/wetwaferworks/TensorPets-Web/releases/download/<tag>/<filename>`
+`https://github.com/wetwaferworks/TensorBeing-Web/releases/download/<tag>/<filename>`
 
 ## Model 1: Qwen3-1.7B, UDEC8
 
-- Release page: https://github.com/wetwaferworks/TensorPets-Web/releases/tag/weights-qwen3-1.7b-udec8-v1
-- Base URL: `https://github.com/wetwaferworks/TensorPets-Web/releases/download/weights-qwen3-1.7b-udec8-v1/`
+- Release page: https://github.com/wetwaferworks/TensorBeing-Web/releases/tag/weights-qwen3-1.7b-udec8-v1
+- Base URL: `https://github.com/wetwaferworks/TensorBeing-Web/releases/download/weights-qwen3-1.7b-udec8-v1/`
 - Manifest: `2e1ce7a368ff50c1.manifest.json` (at base URL + filename)
 - Shards: 63 files, `2e1ce7a368ff50c1-s0000.nq2s` ... `2e1ce7a368ff50c1-s0062.nq2s`
 - Generation: `2e1ce7a368ff50c1`
@@ -39,8 +39,8 @@ Release asset URLs follow GitHub's fixed pattern:
 
 ## Model 2: Qwen2.5-1.5B-Instruct, U4
 
-- Release page: https://github.com/wetwaferworks/TensorPets-Web/releases/tag/weights-qwen2.5-1.5b-u4-v1
-- Base URL: `https://github.com/wetwaferworks/TensorPets-Web/releases/download/weights-qwen2.5-1.5b-u4-v1/`
+- Release page: https://github.com/wetwaferworks/TensorBeing-Web/releases/tag/weights-qwen2.5-1.5b-u4-v1
+- Base URL: `https://github.com/wetwaferworks/TensorBeing-Web/releases/download/weights-qwen2.5-1.5b-u4-v1/`
 - Manifest: `5ffe91cf6e137a3d.manifest.json` (at base URL + filename)
 - Shards: 25 files, `5ffe91cf6e137a3d-s0000.nq2s` ... `5ffe91cf6e137a3d-s0024.nq2s`
 - Generation: `5ffe91cf6e137a3d`
@@ -52,8 +52,8 @@ Release asset URLs follow GitHub's fixed pattern:
 
 ## Model 3: Nemotron-Flash-1B, UDEC8
 
-- Release page: https://github.com/wetwaferworks/TensorPets-Web/releases/tag/weights-nemotron-flash-1b-udec8-v1
-- Base URL: `https://github.com/wetwaferworks/TensorPets-Web/releases/download/weights-nemotron-flash-1b-udec8-v1/`
+- Release page: https://github.com/wetwaferworks/TensorBeing-Web/releases/tag/weights-nemotron-flash-1b-udec8-v1
+- Base URL: `https://github.com/wetwaferworks/TensorBeing-Web/releases/download/weights-nemotron-flash-1b-udec8-v1/`
 - Manifest: `6f44f14867f37eff.manifest.json` (at base URL + filename)
 - Shards: 34 files, `6f44f14867f37eff-s0000.nq2s` ... `6f44f14867f37eff-s0033.nq2s`
 - Generation: `6f44f14867f37eff`

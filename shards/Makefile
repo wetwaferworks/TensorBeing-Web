@@ -1,4 +1,4 @@
-# Tensorpets-Web shard tools: build and test.
+# TensorBeing-Web shard tools: build and test.
 # The NTSE headers (u_pack.h, u_dec.h) are needed only to build the
 # synthetic-pack fixture (mk_synth_pack validates its output with NTSE's
 # own readers). NTSE_PLUSONE points at that header directory
