@@ -791,6 +791,50 @@
 
   <div class="grid">
 
+    <!-- Panel: Pantry (Crew C, Phase 3 Kitchen data layer). The Kitchen
+         room itself lands in a sibling crew's branch; this panel is the
+         functional surface its systems ship with, ready for the room to
+         host. Retrieved text is external data, quoted with attribution,
+         never instruction. -->
+    <section class="panel" id="pantryPanel" aria-labelledby="h-pantry">
+      <h2 class="display" id="h-pantry">The Pantry <span class="badge demo">kitchen data layer</span></h2>
+      <p class="dim small">Knowledge is nourishment here, as an interface convention: the pantry stores
+      knowledge ingredients, the fridge holds cached material awaiting processing, cooking assembles a
+      synthesis packet, eating registers it for processing, and digestion proposes outcomes through the
+      harness's own PROPOSE path... nothing is decided here. Food labels (fruit, bread, vegetables and
+      the rest) are interface conventions from the directive, never mandatory preferences.</p>
+      <p class="dim small" id="appetiteReadout">Knowledge appetite: not computed yet.</p>
+      <h3 class="display">Fetch by topic</h3>
+      <div class="dlrow">
+        <input type="text" id="pantryFetchInput" maxlength="120" placeholder="A topic, e.g. Geometry" aria-label="Topic to fetch from Wikipedia">
+        <button class="btn" type="button" id="pantryFetchBtn">Fetch from Wikipedia</button>
+        <button class="btn ghost" type="button" id="pantryRandomBtn">Random discovery</button>
+      </div>
+      <p class="dim small">Every fetch is badged: provider mediawiki (Wikipedia), origin visitor-suggested.
+      What comes back is quoted research material with attribution (external data), stocked in the fridge first.</p>
+      <p class="small" id="pantryFetchStatus" aria-live="polite"></p>
+      <h3 class="display">Refrigerator <span class="badge scaffold">cached, awaiting processing</span></h3>
+      <div id="fridgeList"></div>
+      <h3 class="display">Pantry</h3>
+      <div id="pantryList"></div>
+      <div class="dlrow">
+        <button class="btn" type="button" id="cookBtn">Cook the ticked ingredients (1 to 4)</button>
+        <button class="btn ghost" type="button" id="exerciseStockBtn">Stock procedural exercises</button>
+      </div>
+      <h3 class="display">Hand over material (visitor-supplied)</h3>
+      <label class="flabel" for="visitorTitle">Title</label>
+      <input type="text" id="visitorTitle" maxlength="120">
+      <label class="flabel" for="visitorText">Text</label>
+      <input type="text" id="visitorText" maxlength="2000">
+      <div class="dlrow">
+        <button class="btn ghost" type="button" id="visitorStageBtn">Stage it in the fridge</button>
+      </div>
+      <p class="dim small">Visitor material is marked visitor-supplied forever and enters the pantry only
+      through the fridge's explicit Accept action.</p>
+      <h3 class="display">Recipes</h3>
+      <div id="recipeList"></div>
+    </section>
+
     <!-- Panel: Reflect (Stage D: the PCHIE reflective functions, live in the wasm engine) -->
     <section class="panel" aria-labelledby="h-reflect">
       <h2 class="display" id="h-reflect">Reflect <span class="badge real">real · wasm engine</span></h2>
@@ -1299,6 +1343,8 @@
 </div>
 <script src="converter.js"></script>
 <script src="engine.js"></script>
+<script src="procgen.js"></script>
+<script src="knowledge.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
