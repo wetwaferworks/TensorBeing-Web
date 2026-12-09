@@ -193,6 +193,15 @@ function createEngineBridge(opts) {
     },
     loaded: function () { return !!ex && sessionOpen; },
     logText: function () { return logLines.join(''); },
+    /* The wasm module's current linear memory size in bytes (the
+     * exported memory's buffer length), or 0 before load. Read-only
+     * measurement surface: the Phase 1 measurement harness
+     * (engine-wasm/test/phase1-measure.mjs) reports memory growth
+     * across init and generation from this, and nothing else uses it. */
+    wasmMemoryBytes: function () {
+      if (!ex || !ex.memory) return 0;
+      return ex.memory.buffer.byteLength;
+    },
 
     /* ---- avatar + mirror ---- */
     avatarState: function () {
