@@ -273,7 +273,8 @@
    * in section 11 is enforced here, in order, before or around the
    * one GET this module ever makes. Asynchronous throughout: it never
    * blocks any tick loop, and callers journal the completion. */
-  async function brokerFetch(urlStr) {
+  async function brokerFetch(urlStr, redirectCount) {
+    var redirects = redirectCount || 0;
     var v = validateUrl(urlStr);
     if (!v.ok) {
       emitXlog('knowledge_broker', { action: 'rejected', url: String(urlStr), why: v.why });
@@ -311,10 +312,11 @@
     /* Redirect validation: a redirect is followed by hand, once, and
      * only to another allowlisted destination. */
     if (resp.status >= 300 && resp.status < 400) {
+      if (redirects >= 1) throw new Error('knowledge broker: refused redirect: too many redirects (limit 1)');
       var loc = resp.headers && resp.headers.get ? resp.headers.get('location') : null;
       var rv = loc ? validateUrl(new URL(loc, v.url).toString()) : { ok: false, why: 'redirect without a location' };
       if (!rv.ok) throw new Error('knowledge broker: refused redirect: ' + rv.why);
-      return brokerFetch(rv.url);
+      return brokerFetch(rv.url, redirects + 1);
     }
     if (!resp.ok) throw new Error('knowledge broker: HTTP ' + resp.status + ' from ' + v.url);
 
