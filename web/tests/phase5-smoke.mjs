@@ -34,6 +34,26 @@
  *      the same memfs path as local files; a corrupted shard refuses
  *      the load and binds nothing.
  *
+ * Phase 3 additions (Lane C3, 2026-12-09), same stub-bridge protocol
+ * evidence (these sections prove the page's protocols against a
+ * stub; the genuine real-pack demonstration is the standalone
+ * web/tests/live-cognition-demo.mjs, not part of run-all):
+ *  (j) directed ponder via inference: a deliberate cycle whose
+ *      ponder beat runs also runs a GENERATE act over the subject,
+ *      journaled ponder_model with badge MODEL_INFERENCE and the
+ *      subject cited, and the ponder card names the model ponder;
+ *      without a pack the card still says nothing was generated;
+ *  (k) preference formation via inference: on the being's own
+ *      deliberate desk visit the model picks a candidate from the
+ *      fixed menu and the choice is sealed PROPOSED through the
+ *      engine contemplate surface with the seal reference in the
+ *      reasoning; the no-pack and invalid-output roads fall back to
+ *      the form path and say so;
+ *  (l) artistic decision via inference: the paint activity offers
+ *      the motif list to the model, the artwork record marks the
+ *      model-chosen motif, and the failure road stays seeded and
+ *      procedural.
+ *
  * Run: node web/tests/phase5-smoke.mjs
  */
 import { createHash } from 'node:crypto';
@@ -47,7 +67,7 @@ const lastX = (app, t) => { const l = app.xlogOf(t); return l[l.length - 1]; };
 function makeStub(words) {
   const stub = {
     _state: 0, _idx: 0, _text: '', words: words || ['Hello', ' from', ' the stub model.'],
-    calls: [], prompt: null, seed: null, memfs: {},
+    calls: [], prompt: null, prompts: [], seed: null, memfs: {},
     genAvailable() { return true; },
     genMissingExports() { return []; },
     genState() { return this._state; },
@@ -59,7 +79,7 @@ function makeStub(words) {
     },
     genBegin(prompt, o) {
       this.calls.push(['genBegin']);
-      this.prompt = prompt; this.seed = o && o.seed; this._idx = 0; this._text = ''; this._state = 2;
+      this.prompt = prompt; this.prompts.push(prompt); this.seed = o && o.seed; this._idx = 0; this._text = ''; this._state = 2;
       return { ok: true, state: 2, seed: this.seed };
     },
     genNext() {
@@ -153,8 +173,12 @@ function engineerScheduler(ctx, winner) {
   check(!!d && d.data.modelSelected === 'observe' && d.data.selected === 'observe'
     && d.data.originClass === 'SCHEDULER_SELECTED' && typeof d.data.schedulerSelected === 'string',
     'selection: the cycle executed the model\u2019s pick, the scheduler\u2019s own pick stays recorded as schedulerSelected, and the cycle event itself still classes SCHEDULER_SELECTED (never relabeled)');
-  check(!!stub.prompt && stub.prompt.includes('observe|living') && stub.prompt.includes('paint|art')
-    && stub.prompt.includes('Reply with exactly one activity id'),
+  /* The cycle may make a second generation after the selection (the
+   * directed ponder, Phase 3 Lane C3), so the offer is checked
+   * against the stub's full prompt history for this cycle: the same
+   * content assertions, over every prompt the model was given. */
+  check(stub.prompts.some((p) => p.includes('observe|living') && p.includes('paint|art')
+    && p.includes('Reply with exactly one activity id')),
     'selection: the model was offered the canonical registry serialization and the exact-id instruction');
   await app.flushJournal();
   check(app.journalOf('deliberate').some((e) => e.text.includes('ENGINE_SELECTED') && e.text.includes('GENERATE seal reference')),
@@ -325,6 +349,207 @@ function engineerScheduler(ctx, winner) {
   } finally {
     globalThis.fetch = prevFetch;
   }
+}
+
+/* ---- Phase 3 (Lane C3) sections: stub-bridge protocol evidence ----
+ * A smart stub: the reply is chosen by which page prompt arrived, so
+ * one bridge can serve the selection, ponder, preference and motif
+ * protocols in a single visit. The engine contemplate surface and
+ * journal export are stubbed at the same contract the real bridge
+ * exposes; nothing here claims real inference. */
+function makeSmartStub(responder) {
+  const stub = makeStub(['stub']);
+  stub.contemplateCalls = [];
+  stub.genBegin = function (prompt, o) {
+    this.calls.push(['genBegin']);
+    this.prompt = prompt; this.prompts.push(prompt); this.seed = o && o.seed;
+    this.words = responder(prompt);
+    this._idx = 0; this._text = ''; this._state = 2;
+    return { ok: true, state: 2, seed: this.seed };
+  };
+  stub.contemplate = function (target, key, value, reasoning) {
+    this.contemplateCalls.push({ target, key, value, reasoning });
+    const names = ['Personality', 'Preferences', 'Memory', 'Mood', 'Emotion'];
+    return { ok: true, target: names[target | 0] || String(target), key, value };
+  };
+  stub.journalExport = function () {
+    return { ok: true, entries: [], verify: { liveChain: 1, fileReplay: { ok: true, records: 0, head: '00' } } };
+  };
+  return stub;
+}
+
+/* ---- (j) directed ponder via inference ---- */
+{
+  const app = await loadApp();
+  const { ctx } = app;
+  app.pinEmotions();
+  const stub = makeSmartStub((prompt) => {
+    if (prompt.includes('You paused to ponder')) return ['The tensors hum ', 'softly tonight.'];
+    if (prompt.includes('Reply with exactly one activity id')) return ['observe'];
+    return ['stub'];
+  });
+  ctx.window.TensorBeingsEngine = stub;
+  await ctx.genLoadLocalBytes(new Uint8Array([1]), new Uint8Array([2]), {});
+  ctx.MODEL_SELECTION_COOLDOWN_MS = 0;
+  ctx.state.cat.hunger = 100; /* a pressing cat need forces the directed ponder */
+  await ctx.deliberate('scheduler');
+  const pm = lastX(app, 'ponder_model');
+  check(!!pm && pm.data.ok === true && pm.data.badge === 'MODEL_INFERENCE'
+    && pm.data.provenance === 'model' && pm.data.subject === 'whether to feed the cat now'
+    && pm.data.text === 'The tensors hum softly tonight.'
+    && pm.data.genSealRef && pm.data.genSealRef.event === 34 && pm.data.genSealRef.seed === pm.data.seed,
+    'directed ponder: the ponder ran as a GENERATE act over the subject, journaled ponder_model MODEL_INFERENCE with the subject and the seal reference');
+  check(stub.prompts.some((p) => p.includes('You paused to ponder this subject: "whether to feed the cat now"')
+    && p.includes('Personality:') && p.includes('Reflect briefly on the subject')),
+    'directed ponder: the prompt presents the subject with the decided-only context and asks for a brief reflection');
+  const gc = app.xlogOf('gen_context').filter((e) => e.data.purpose === 'directed-ponder');
+  check(gc.length === 1 && gc[0].data.decidedOnly === true,
+    'directed ponder: the context assembly is journaled under purpose directed-ponder, decided content only');
+  await app.flushJournal();
+  check(app.journalOf('ponder').some((e) => e.text.includes('MODEL_INFERENCE') && e.text.includes('The tensors hum softly tonight')),
+    'directed ponder: the page journal entry classified Ponder quotes the model reflection with its badge');
+  check(app.journalOf('deliberate').some((e) => e.text.includes('the ponder then ran through the model')),
+    'directed ponder: the cycle journal says the ponder ran through the model, not presentation only');
+  const card = app.el('ponderDetail').textContent;
+  check(card.includes('a model ponder ran for this beat') && card.includes('MODEL_INFERENCE')
+    && !card.includes('nothing was generated'),
+    'directed ponder: the ponder card names the model ponder (badge, seed) instead of saying nothing was generated');
+}
+{
+  const app = await loadApp();
+  const { ctx } = app;
+  app.pinEmotions();
+  await ctx.ponderBeat({ mode: 'directed', subject: 'a quiet subject', seed: 5, originClass: 'SCHEDULER_SELECTED' });
+  const card = app.el('ponderDetail').textContent;
+  check(card.includes('nothing was generated'),
+    'directed ponder (no pack): the ponder card still says nothing was generated');
+  const res = await ctx.attemptDirectedPonderModel({ n: 1, ponder: { subject: 'a quiet subject' } });
+  const pm = lastX(app, 'ponder_model');
+  check(res.ran === false && !!pm && pm.data.ran === false && pm.data.reason === 'no generation pack bound'
+    && !pm.data.badge,
+    'directed ponder (no pack): the attempt is journaled honestly as not run, with no badge claimed');
+}
+
+/* ---- (k) preference formation via inference ---- */
+{
+  const app = await loadApp();
+  const { ctx } = app;
+  app.pinEmotions();
+  const stub = makeSmartStub((prompt) => {
+    if (prompt.includes('candidate preference')) return ['proofs-first'];
+    return ['stub'];
+  });
+  ctx.window.TensorBeingsEngine = stub;
+  ctx.engineReady = true;
+  await ctx.genLoadLocalBytes(new Uint8Array([1]), new Uint8Array([2]), {});
+  const outcome = await ctx.executeActivity({ id: 'contemplate', place: 'contemplate', label: 'Contemplate' }, ctx.rngFromSeed(7), 12345);
+  const ev = lastX(app, 'preference_model');
+  check(!!ev && ev.data.ok === true && ev.data.chosen === 'proofs-first'
+    && ev.data.badge === 'MODEL_INFERENCE' && ev.data.provenance === 'model'
+    && ev.data.genSealRef && ev.data.genSealRef.event === 34,
+    'preference: the model choice is journaled MODEL_INFERENCE with the GENERATE seal reference');
+  check(stub.contemplateCalls.length === 1 && stub.contemplateCalls[0].target === 1
+    && stub.contemplateCalls[0].key === 'focus' && stub.contemplateCalls[0].value === 'proofs before speed'
+    && stub.contemplateCalls[0].reasoning.includes('GENERATE seal reference: event 34, seed ' + ev.data.seed)
+    && stub.contemplateCalls[0].reasoning.includes('PROPOSED'),
+    'preference: the chosen candidate was sealed through the engine contemplate surface (PREFERENCES / focus), reasoning naming the model selection and the seal reference');
+  check(!!ctx.contemplateVisitResult && ctx.contemplateVisitResult.road === 'model'
+    && outcome.includes('model chose preference candidate "proofs-first"') && outcome.includes('PROPOSED'),
+    'preference: the visit reports the model road, and the outcome says the proposal sits PROPOSED (the model proposed, it did not decide)');
+  await app.flushJournal();
+  check(app.journalOf('contemplate').some((e) => e.text.includes('MODEL_INFERENCE') && e.text.includes('proofs-first')),
+    'preference: the page journal records the model-formed preference with its badge');
+}
+{
+  /* No pack: the model road does not exist; the form road runs and says so. */
+  const app = await loadApp();
+  const { ctx } = app;
+  app.pinEmotions();
+  const stub = makeSmartStub(() => ['proofs-first']);
+  ctx.window.TensorBeingsEngine = stub;
+  ctx.engineReady = true;
+  app.el('contemplateTarget').value = '1';
+  app.el('contemplateKey').value = 'focus';
+  app.el('contemplateValue').value = 'proofs before speed';
+  app.el('contemplateReasoning').value = 'the form road fixture';
+  const outcome = await ctx.executeActivity({ id: 'contemplate', place: 'contemplate', label: 'Contemplate' }, ctx.rngFromSeed(7), 12345);
+  check(!!ctx.contemplateVisitResult && ctx.contemplateVisitResult.road === 'form'
+    && ctx.contemplateVisitResult.fallbackReason === 'no generation pack bound'
+    && stub.contemplateCalls.length === 1 && stub.contemplateCalls[0].reasoning === 'the form road fixture'
+    && outcome.includes('the model preference road did not run (no generation pack bound)'),
+    'preference (no pack): the form road seals the visitor\u2019s form values and the outcome says the model road did not run, and why');
+  check(app.xlogOf('preference_model').length === 0,
+    'preference (no pack): no preference_model event claims a model choice that never happened');
+}
+{
+  /* Invalid model output: no choice; the form road stands in. */
+  const app = await loadApp();
+  const { ctx } = app;
+  app.pinEmotions();
+  const stub = makeSmartStub(() => ['banana']);
+  ctx.window.TensorBeingsEngine = stub;
+  ctx.engineReady = true;
+  await ctx.genLoadLocalBytes(new Uint8Array([1]), new Uint8Array([2]), {});
+  app.el('contemplateTarget').value = '1';
+  app.el('contemplateKey').value = 'focus';
+  app.el('contemplateValue').value = 'proofs before speed';
+  app.el('contemplateReasoning').value = 'the form road fixture';
+  const outcome = await ctx.executeActivity({ id: 'contemplate', place: 'contemplate', label: 'Contemplate' }, ctx.rngFromSeed(7), 12345);
+  const ev = lastX(app, 'preference_model');
+  check(!!ev && ev.data.ok === false && ev.data.reason === 'no exact candidate id in the model output'
+    && !!ctx.contemplateVisitResult && ctx.contemplateVisitResult.road === 'form'
+    && stub.contemplateCalls.length === 1 && stub.contemplateCalls[0].reasoning === 'the form road fixture'
+    && outcome.includes('the model preference road did not run'),
+    'preference (invalid output): prose is no choice under strict parsing; the form road seals instead and the outcome says so');
+}
+
+/* ---- (l) artistic decision via inference ---- */
+{
+  const app = await loadApp();
+  const { ctx } = app;
+  app.pinEmotions();
+  const stub = makeSmartStub((prompt) => {
+    if (prompt.includes('Choose the motif')) return ['waves'];
+    return ['stub'];
+  });
+  ctx.window.TensorBeingsEngine = stub;
+  await ctx.genLoadLocalBytes(new Uint8Array([1]), new Uint8Array([2]), {});
+  const outcome = await ctx.executeActivity({ id: 'paint', place: 'easel', label: 'Paint' }, ctx.rngFromSeed(7), 12345);
+  const ev = lastX(app, 'art_decision');
+  check(!!ev && ev.data.chosen === 'waves' && ev.data.badge === 'MODEL_INFERENCE'
+    && ev.data.provenance === 'model' && Array.isArray(ev.data.offered)
+    && ev.data.offered.join(',') === ctx.ART_MOTIFS.join(',')
+    && ev.data.genSealRef && ev.data.genSealRef.event === 34,
+    'art: the motif decision is journaled with the offered list, the choice, and the GENERATE seal reference');
+  const art = ctx.state.art[ctx.state.art.length - 1];
+  check(!!art && art.motif === 'waves' && art.motifChoice === 'model' && art.motifGenSeed === ev.data.seed,
+    'art: the artwork record carries the model-chosen motif and names how it was chosen');
+  check(outcome.includes('motif "waves" chosen by the model') && outcome.includes('executed procedurally'),
+    'art: the outcome copy says both halves: the decision is the model\u2019s, the execution remains procedural');
+}
+{
+  const app = await loadApp();
+  const { ctx } = app;
+  app.pinEmotions();
+  const stub = makeSmartStub(() => ['a banana, please']);
+  ctx.window.TensorBeingsEngine = stub;
+  await ctx.genLoadLocalBytes(new Uint8Array([1]), new Uint8Array([2]), {});
+  const outcome = await ctx.executeActivity({ id: 'paint', place: 'easel', label: 'Paint' }, ctx.rngFromSeed(7), 12345);
+  const ev = lastX(app, 'art_decision');
+  const art = ctx.state.art[ctx.state.art.length - 1];
+  check(!!ev && ev.data.chosen === null && ev.data.reason === 'no exact motif name in the model output'
+    && !!art && art.motifChoice === 'seeded' && outcome.includes('procedural, environment-made'),
+    'art (invalid output): no decision under strict parsing; the seeded painter chooses, badged procedural, exactly as before');
+}
+{
+  const app = await loadApp();
+  const { ctx } = app;
+  app.pinEmotions();
+  const outcome = await ctx.executeActivity({ id: 'paint', place: 'easel', label: 'Paint' }, ctx.rngFromSeed(7), 12345);
+  const art = ctx.state.art[ctx.state.art.length - 1];
+  check(!!art && art.motifChoice === 'seeded' && app.xlogOf('art_decision').length === 0
+    && outcome.includes('procedural, environment-made'),
+    'art (no pack): the seeded road runs exactly as before and no art_decision event exists');
 }
 
 process.exit(check.finish() ? 0 : 1);

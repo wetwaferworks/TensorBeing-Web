@@ -1,0 +1,9 @@
+[5.4s] pack: /home/hatch/workspace/bench-tmp/qwen3-web/qwen2.5-1.5b-u4.nq2
+[5.4s] pack bytes: 796049688 (796049688 on disk); generation 5ffe91cf6e137a3d; family U, bits 4
+[5.4s] tokenizer: /home/hatch/workspace/tensorpets-lanes/c3/engine-wasm/test/tok-vectors/qwen25.qwt (3170792 bytes)
+[5.4s] attempt budget: 6 deliberate cycles
+[5.5s] engine.wasm loaded through the real bridge (186 exports); genAvailable=true
+[5.5s] engine journal before binding: 7 records, 0 GENERATE (event 34) records
+[25.5s] pack bound through the page’s own genLoadLocalBytes; genReady() is true
+[25.5s] model-selection cooldown set to zero through the page’s own variable
+[25.5s] deliberate cycle 1 of 6 begins

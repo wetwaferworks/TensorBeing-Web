@@ -1045,10 +1045,18 @@ var ART_MOTIFS = Object.keys(ART_PAINTERS);
 /* The painter itself: a pure function of the seed. Same seed, same
  * picture, forever; that is what makes a painting replayable data
  * rather than a shrug. */
-function paintArtwork(seed){
+function paintArtwork(seed, motifOverride){
   var rng = rngFromSeed(seed >>> 0);
   var pal = ART_PALETTES[Math.floor(rng() * ART_PALETTES.length)];
-  var motif = ART_MOTIFS[Math.floor(rng() * ART_MOTIFS.length)];
+  /* A motif override (Phase 3, Lane C3) comes only from the model
+   * motif decision in the paint activity: the model chose the motif
+   * by inference, and the painting is then executed procedurally
+   * with that motif. The palette stays seeded either way. Without an
+   * override the painter is exactly the pure seeded function it has
+   * always been: same seed, same picture, forever. */
+  var motif = (typeof motifOverride === 'string' && ART_PAINTERS[motifOverride])
+    ? motifOverride
+    : ART_MOTIFS[Math.floor(rng() * ART_MOTIFS.length)];
   var grid = artGridFill(0);
   ART_PAINTERS[motif](grid, rng, pal);
   return { paletteName: pal.name, colors: pal.colors, motif: motif, grid: grid };
@@ -1066,20 +1074,33 @@ function hoursSinceArt(){
   var t = Date.parse(state.art[state.art.length - 1].createdAt);
   return isFinite(t) ? Math.max(0, (Date.now() - t) / 3600000) : 24;
 }
-function createArtwork(origin, seed){
-  var painted = paintArtwork(seed);
+function createArtwork(origin, seed, motifPick){
+  var painted = paintArtwork(seed, motifPick ? motifPick.motif : null);
   state.artCount = (state.artCount || 0) + 1;
   var art = { id:'art-' + state.artCount, seed: seed >>> 0,
     palette: { name: painted.paletteName, colors: painted.colors },
     motif: painted.motif, title: painted.motif + ' in ' + painted.paletteName,
     grid: painted.grid, createdAt: new Date().toISOString(), origin: origin,
-    originClass: originClassFor(origin, 'art_created') };
+    originClass: originClassFor(origin, 'art_created'),
+    /* How the motif was chosen: 'model' when the seated model picked
+     * it by inference (the art_decision event and its GENERATE seal
+     * reference are named here), 'seeded' for the procedural painter.
+     * The execution is procedural in both cases, and the record
+     * says both halves plainly. */
+    motifChoice: motifPick ? 'model' : 'seeded',
+    motifGenSeed: motifPick ? motifPick.seed : null,
+    motifGenSealRef: motifPick ? motifPick.genSealRef : null };
   if (!Array.isArray(state.art)) state.art = [];
   state.art.push(art);
   xlog('art_created', { artworkId: art.id, seed: art.seed, palette: art.palette.name,
-    motif: art.motif, origin: origin });
+    motif: art.motif, motifChoice: art.motifChoice, motifGenSeed: art.motifGenSeed,
+    origin: origin });
   journalAppend('art', state.beingName + ' painted "' + art.title + '" at the easel '
-    + '(procedural, environment-made; seed ' + art.seed + '; origin: ' + origin + ').');
+    + (motifPick
+      ? '(motif "' + art.motif + '" chosen by the model through inference, badge MODEL_INFERENCE, GENERATE seed '
+        + motifPick.seed + '; the painting itself executed procedurally, environment-made; painting seed '
+        + art.seed + '; origin: ' + origin + ').'
+      : '(procedural, environment-made; seed ' + art.seed + '; origin: ' + origin + ').'));
   renderArt();
   scheduleSave();
   return art;
@@ -1126,10 +1147,10 @@ function hangArtwork(artId, origin, allowReplace){
 /* Paint one piece. A being-deliberate painting is hung into a free
  * frame as the second half of the same visit; a visitor-occasion
  * painting is never hung by the invitation. */
-function beingPaint(origin, seed){
+function beingPaint(origin, seed, motifPick){
   var s = (typeof seed === 'number' && isFinite(seed)) ? (seed >>> 0)
     : (((Date.now() % 2147483647) ^ Math.imul((state.artCount || 0) + 1, 40503)) >>> 0);
-  var art = createArtwork(origin, s);
+  var art = createArtwork(origin, s, motifPick || null);
   var hung = origin === 'being-deliberate' ? hangArtwork(art.id, origin, false) : null;
   return { art: art, hung: hung };
 }
@@ -1207,6 +1228,9 @@ function renderArt(){
     m.textContent = art.motif + ' \u00B7 palette ' + art.palette.name + ' \u00B7 seed ' + art.seed
       + ' \u00B7 ' + new Date(art.createdAt).toLocaleString()
       + ' \u00B7 ' + (slot >= 0 ? 'on the wall: slot ' + GALLERY_SLOTS[slot].id + ' (' + GALLERY_SLOTS[slot].room + ')' : 'not hung')
+      + ' \u00B7 motif: ' + (art.motifChoice === 'model'
+        ? 'chosen by the model (MODEL_INFERENCE, GENERATE seed ' + art.motifGenSeed + '); execution procedural'
+        : 'chosen by the seeded painter (procedural)')
       + ' \u00B7 origin: ' + art.origin;
     meta.appendChild(t);
     meta.appendChild(document.createElement('br'));
@@ -1227,7 +1251,10 @@ function showArtOverlay(artId){
   var m = document.getElementById('artOverlayMeta');
   if (m) m.textContent = art.motif + ' \u00B7 palette ' + art.palette.name + ' \u00B7 seed ' + art.seed
     + ' \u00B7 painted ' + new Date(art.createdAt).toLocaleString()
-    + ' \u00B7 procedural, environment-made (seeded); the mount point for model-generated art later';
+    + (art.motifChoice === 'model'
+      ? ' \u00B7 motif chosen by the model (MODEL_INFERENCE, GENERATE seed ' + art.motifGenSeed
+        + '); the painting itself procedural, environment-made (seeded execution)'
+      : ' \u00B7 procedural, environment-made (seeded); the mount point for model-generated art later');
   ov.hidden = false;
 }
 function closeArtOverlay(){
@@ -3100,6 +3127,225 @@ async function evaluateKnowledgeWithModel(targetKind, target){
     message: 'The being evaluated "' + view.title + '": ' + verdict + '. The verdict stands as a disposition in the evaluation store; the record itself is unchanged.' };
 }
 
+
+/* ================= Directed ponder via inference (Phase 3, Lane C3) =================
+ * The deliberate cycle's directed ponder was presentation only: the
+ * being held the Ponder state and the card said nothing was
+ * generated. Now, when a pack is bound and the session budget
+ * allows, the ponder also runs: ONE GENERATE act whose prompt
+ * presents the ponder subject with the decided-only context
+ * (buildGenContext, purpose 'directed-ponder'), asking for a brief
+ * reflection in one or two sentences. The result is journaled as a
+ * ponder_model experiment-log event (provenance 'model', badge
+ * MODEL_INFERENCE, the seed and the GENERATE seal reference, the
+ * subject, the text) and as a page journal entry classified Ponder
+ * quoting the reflection. On failure or unavailability the attempt
+ * is journaled honestly and the presentation-only beat stands,
+ * labeled as before. Scope: the deliberate cycle's directed ponder
+ * only. The wander unconditioned ponder stays presentation only,
+ * and the wake ponder keeps its own full-form path above. */
+async function attemptDirectedPonderModel(plan){
+  var subject = plan.ponder ? plan.ponder.subject : null;
+  if (!genReady()) {
+    xlog('ponder_model', { cycle: plan.n, ok: false, ran: false, subject: subject,
+      reason: 'no generation pack bound',
+      note: 'the directed ponder stays presentation only this cycle, labeled as such; no model ponder is claimed' });
+    return { ran: false, ok: false, reason: 'no generation pack bound' };
+  }
+  var seed = nextGenSeed();
+  if (seed === null) {
+    xlog('ponder_model', { cycle: plan.n, ok: false, ran: false, subject: subject,
+      reason: 'generation budget reached',
+      note: 'generation is paused for this session; the presentation-only ponder beat stands, labeled as such' });
+    return { ran: false, ok: false, reason: 'generation budget reached' };
+  }
+  var sealRef = { event: 34, kind: 'GENERATE', seed: seed, counter: state.genCount - 1 };
+  var context = buildGenContext('directed-ponder');
+  var prompt = '<|im_start|>system\nYou are ' + state.beingName + ', a small friendly Tensor Being living in a home. '
+    + context.text.replace(/\n/g, ' ') + '<|im_end|>\n'
+    + '<|im_start|>user\nYou paused to ponder this subject: "' + String(subject || 'the choice ahead of you') + '". '
+    + 'Reflect briefly on the subject, in one or two sentences.<|im_end|>\n<|im_start|>assistant\n';
+  var text = null, error = null;
+  try {
+    var r = await runGeneration(prompt, seed);
+    if (r && r.ok && r.text && String(r.text).trim()) text = String(r.text).trim();
+    else error = r && r.error ? String(r.error) : 'generation produced no text';
+  } catch (e) { error = String(e && e.message ? e.message : e); }
+  if (!text) {
+    xlog('ponder_model', { cycle: plan.n, ok: false, ran: true, subject: subject,
+      error: error, seed: seed, genSealRef: sealRef,
+      note: 'the model ponder was attempted and failed; the presentation-only ponder beat stands, honestly labeled' });
+    journalAppend('ponder', 'Directed ponder over "' + subject + '" in cycle #' + plan.n
+      + ' was attempted through the model and failed (' + error
+      + '); the presentation-only ponder beat stands, honestly labeled. No reflection was faked.');
+    return { ran: true, ok: false, error: error };
+  }
+  xlog('ponder_model', { cycle: plan.n, ok: true, subject: subject,
+    provenance: 'model', badge: 'MODEL_INFERENCE', seed: seed, genSealRef: sealRef,
+    text: text,
+    note: 'the directed ponder ran through the model: a GENERATE act over the ponder subject with decided-only context; the reflection is classified as a Ponder, never an Experience' });
+  journalAppend('ponder', 'Directed ponder, model reflection (badge: MODEL_INFERENCE; GENERATE seal reference: event 34, seed '
+    + seed + ', counter ' + sealRef.counter + '): subject "' + subject + '"; the model reflected: "'
+    + text.slice(0, 240) + '" The reflection is classified as a Ponder; it is model output, not a verified fact.');
+  if (typeof lastPonder !== 'undefined' && lastPonder) {
+    lastPonder.modelPonder = { seed: seed, text: text, badge: 'MODEL_INFERENCE' };
+    renderPonderCard();
+  }
+  return { ran: true, ok: true, seed: seed, text: text, genSealRef: sealRef };
+}
+
+/* ================= Preference formation via inference (Phase 3, Lane C3) =================
+ * When the being visits the contemplation desk through its OWN
+ * deliberation (the deliberate executeActivity path, origin
+ * 'being-deliberate') and a pack is bound, the being gets its own
+ * road to a preference: the model is offered a fixed menu of
+ * candidate preference statements and replies with exactly one
+ * candidate id (strict parse, the house protocol). A valid choice
+ * is sealed through the same engine contemplate() call the
+ * visitor's form uses, with reasoning text naming the model
+ * selection and the GENERATE seal reference, and the proposal sits
+ * PROPOSED, undecided: the model can propose, it can never decide.
+ * On any failure, no pack, or invalid output, the road falls back
+ * to the existing form-based onContemplate() behavior, and the room
+ * log says which road ran and why. The visitor's manual panel use
+ * is unchanged, and wander visits to the desk keep the form road. */
+var PREFERENCE_PILLAR_NAMES = ['Personality', 'Preferences', 'Memory', 'Mood', 'Emotion'];
+var PREFERENCE_CANDIDATES = [
+  { id: 'proofs-first',       target: 1, key: 'focus',      value: 'proofs before speed' },
+  { id: 'quiet-starts',       target: 1, key: 'rhythm',     value: 'quiet starts, busy middles, soft landings' },
+  { id: 'one-step-at-a-time', target: 0, key: 'method',     value: 'one small verified step at a time' },
+  { id: 'ask-before-acting',  target: 0, key: 'temperament', value: 'ask before acting on a guess' },
+  { id: 'write-it-down',      target: 1, key: 'habit',      value: 'write it down before moving on' },
+  { id: 'rest-counts',        target: 1, key: 'rest',       value: 'rest counts as part of the work' },
+  { id: 'calm-by-default',    target: 3, key: 'weather',    value: 'calm by default, curious on purpose' },
+  { id: 'small-promises-kept', target: 0, key: 'word',      value: 'keep promises small, and keep them' }
+];
+function parsePreferenceChoice(text){
+  if (typeof text !== 'string') return null;
+  var t = text.trim();
+  if (!t) return null;
+  for (var i = 0; i < PREFERENCE_CANDIDATES.length; i++)
+    if (t === PREFERENCE_CANDIDATES[i].id) return PREFERENCE_CANDIDATES[i];
+  return null;
+}
+async function attemptModelPreference(){
+  if (!genReady()) return { ok: false, reason: 'no generation pack bound' };
+  var seed = nextGenSeed();
+  if (seed === null) return { ok: false, reason: 'generation budget reached: generation is paused for this session' };
+  var sealRef = { event: 34, kind: 'GENERATE', seed: seed, counter: state.genCount - 1 };
+  var context = buildGenContext('preference-formation');
+  var menu = PREFERENCE_CANDIDATES.map(function(c){
+    return c.id + ' | ' + PREFERENCE_PILLAR_NAMES[c.target] + ' / ' + c.key + ' = ' + c.value;
+  }).join('\n');
+  var prompt = '<|im_start|>system\nYou are ' + state.beingName + ', a small friendly Tensor Being living in a home. '
+    + context.text.replace(/\n/g, ' ') + '<|im_end|>\n'
+    + '<|im_start|>user\nYou are at your contemplation desk, forming a preference of your own. Choose exactly one candidate preference from this menu, one per line as id | pillar / key = value:\n'
+    + menu + '\nReply with exactly one candidate id from the menu, and nothing else.<|im_end|>\n<|im_start|>assistant\n';
+  var r;
+  try { r = await runGeneration(prompt, seed); }
+  catch (e) { r = { ok: false, error: String(e && e.message ? e.message : e) }; }
+  if (!r || !r.ok || !r.text || !String(r.text).trim()) {
+    var gErr = r && r.error ? String(r.error) : 'generation produced no text';
+    xlog('preference_model', { ok: false, attempted: true, chosen: null,
+      reason: 'generation failed', error: gErr, seed: seed, genSealRef: sealRef,
+      note: 'no proposal was sealed by the model road; the form road stands in its place' });
+    return { ok: false, reason: 'generation failed (' + gErr + ')' };
+  }
+  var raw = String(r.text);
+  var cand = parsePreferenceChoice(raw);
+  if (!cand) {
+    xlog('preference_model', { ok: false, attempted: true, chosen: null,
+      reason: 'no exact candidate id in the model output', rawOutput: raw.slice(0, 160),
+      seed: seed, genSealRef: sealRef,
+      note: 'strict parsing: anything but an exact offered candidate id is no choice; no proposal was sealed by the model road' });
+    return { ok: false, reason: 'the model output was not an exact candidate id' };
+  }
+  var reasoning = 'Model-selected preference proposal (badge MODEL_INFERENCE; GENERATE seal reference: event 34, seed '
+    + seed + ', counter ' + sealRef.counter + '). On its own deliberate visit to the contemplation desk, the seated model chose candidate "'
+    + cand.id + '" from the offered menu. The proposal sits PROPOSED: the model can propose, it cannot decide.';
+  var cr = window.TensorBeingsEngine.contemplate(cand.target, cand.key, cand.value, reasoning);
+  if (!cr || !cr.ok) {
+    var cErr = cr && cr.error ? String(cr.error) : 'engine error';
+    xlog('preference_model', { ok: false, attempted: true, chosen: cand.id,
+      reason: 'the engine refused the proposal', error: cErr, seed: seed, genSealRef: sealRef,
+      note: 'the model chose, but the engine contemplate surface refused the seal; no proposal stands from the model road' });
+    return { ok: false, reason: 'the engine refused the model\u2019s proposal (' + cErr + ')' };
+  }
+  engineBox('contemplateBox', 'Contemplate (engine, model road): on the being\u2019s own deliberate visit, its seated model chose candidate "'
+    + cand.id + '" and the proposal now sits PROPOSED in the ' + cr.target + ' pillar (key "' + cr.key
+    + '"), undecided, exactly as the engine\u2019s proposal path leaves it. The model proposed; it did not decide. '
+    + 'The act seal (event 24) and the proposal path\u2019s own propose record are in the engine journal below.');
+  renderEngineJournal();
+  xlog('preference_model', { ok: true, attempted: true, chosen: cand.id,
+    target: cand.target, targetName: cr.target, key: cand.key, value: cand.value,
+    provenance: 'model', badge: 'MODEL_INFERENCE', seed: seed, genSealRef: sealRef,
+    rawOutput: raw.slice(0, 160),
+    note: 'a genuine model preference proposal: the model chose from a fixed candidate menu by inference and the proposal was sealed through the engine contemplate surface, PROPOSED and undecided' });
+  journalAppend('contemplate', 'Preference formation by inference (badge: MODEL_INFERENCE; GENERATE seal reference: event 34, seed '
+    + seed + ', counter ' + sealRef.counter + '): on its own deliberate visit to the contemplation desk, the model chose candidate "'
+    + cand.id + '" (' + PREFERENCE_PILLAR_NAMES[cand.target] + ' / ' + cand.key + ' = ' + cand.value
+    + ') from the offered menu, and the proposal was sealed through the engine contemplate surface. It sits PROPOSED, undecided: the model can propose, it cannot decide.');
+  return { ok: true, candidate: cand,
+    text: 'contemplated at the desk; the model chose preference candidate "' + cand.id
+      + '" by inference and its proposal sits PROPOSED in the engine (act seal, event 24); the model proposed, it did not decide' };
+}
+
+/* ================= Artistic decision via inference (Phase 3, Lane C3) =================
+ * The paint activity's motif was picked by the seeded painter
+ * (badged procedural, environment-made). Now, when a pack is bound
+ * and the budget allows, the decision is offered to the model
+ * first: the motif list (ART_MOTIFS) in the house protocol, reply
+ * with exactly one motif name, strict parse. On an exact motif the
+ * painting is executed procedurally with that motif (the palette
+ * stays seeded), an art_decision event journals the offer and the
+ * choice with the GENERATE seal reference, and the artwork record
+ * names how its motif was chosen. On any failure the seeded choice
+ * stands, badged procedural, exactly as before. The decision is the
+ * model's when this road runs; the execution remains procedural,
+ * and the copy says both. */
+async function attemptModelMotif(){
+  if (!genReady()) return null;
+  var seed = nextGenSeed();
+  if (seed === null) {
+    xlog('art_decision', { attempted: false, chosen: null, reason: 'generation budget reached',
+      offered: ART_MOTIFS.slice(),
+      note: 'generation is paused for this session; the seeded motif choice stands, badged procedural' });
+    return null;
+  }
+  var sealRef = { event: 34, kind: 'GENERATE', seed: seed, counter: state.genCount - 1 };
+  var context = buildGenContext('art-decision');
+  var prompt = '<|im_start|>system\nYou are ' + state.beingName + ', a small friendly Tensor Being living in a home. '
+    + context.text.replace(/\n/g, ' ') + '<|im_end|>\n'
+    + '<|im_start|>user\nYou are about to paint at your easel. Choose the motif for the painting from this list, one motif per line:\n'
+    + ART_MOTIFS.join('\n') + '\nReply with exactly one motif name from the list, and nothing else.<|im_end|>\n<|im_start|>assistant\n';
+  var r;
+  try { r = await runGeneration(prompt, seed); }
+  catch (e) { r = { ok: false, error: String(e && e.message ? e.message : e) }; }
+  if (!r || !r.ok || !r.text || !String(r.text).trim()) {
+    xlog('art_decision', { attempted: true, chosen: null, reason: 'generation failed',
+      error: r && r.error ? String(r.error) : 'generation produced no text',
+      offered: ART_MOTIFS.slice(), seed: seed, genSealRef: sealRef,
+      note: 'no model decision; the seeded motif choice stands, badged procedural' });
+    return null;
+  }
+  var raw = String(r.text);
+  var t = raw.trim();
+  var motif = null;
+  for (var i = 0; i < ART_MOTIFS.length; i++) if (t === ART_MOTIFS[i]) motif = ART_MOTIFS[i];
+  if (!motif) {
+    xlog('art_decision', { attempted: true, chosen: null,
+      reason: 'no exact motif name in the model output', rawOutput: raw.slice(0, 160),
+      offered: ART_MOTIFS.slice(), seed: seed, genSealRef: sealRef,
+      note: 'strict parsing: anything but an exact offered motif name is no decision; the seeded motif choice stands, badged procedural' });
+    return null;
+  }
+  xlog('art_decision', { attempted: true, chosen: motif,
+    offered: ART_MOTIFS.slice(), provenance: 'model', badge: 'MODEL_INFERENCE',
+    seed: seed, genSealRef: sealRef, rawOutput: raw.slice(0, 160),
+    note: 'the model chose the motif by inference; the painting itself is executed procedurally from the painting seed, palette seeded, and the artwork record says both' });
+  return { motif: motif, seed: seed, genSealRef: sealRef };
+}
+
 /* The shared reply dispatch for the sky chat and JD in the room.
  * Model path first when ready; any absence or error falls back to
  * the scripted reply, badged scripted. Returns a promise that
@@ -4495,7 +4741,12 @@ function wirePop(id, tabId){
  * visit was presentation only, in plain words. The cat's stations run
  * the cat care acts; `origin` says who sent the being (a visitor click,
  * or a deliberate cycle), keeping the ledger's provenance distinction. */
-function visitStation(place, viaWander, origin){
+/* The outcome of the most recent contemplation-desk visit, set by
+ * visitStation's contemplate branch so executeActivity can report
+ * which road ran (model inference, form fallback, or no proposal).
+ * Reset by executeActivity before each deliberate visit. */
+var contemplateVisitResult = null;
+async function visitStation(place, viaWander, origin){
   xlog('station_visit', {place: place, room: roomOfPlace(place), via: viaWander ? 'wander' : 'direct',
     origin: origin || (viaWander ? 'wander-ambient' : 'visitor')});
   /* Arrival puts the body in the place's pose, facing its way
@@ -4564,8 +4815,30 @@ function visitStation(place, viaWander, origin){
   }
   if (place === 'contemplate') {
     setActivity('Contemplating at the desk');
-    if (engineReady) roomLog(onContemplate());
-    else roomLog('sat at the contemplation desk and turned the journal pages (the engine is not loaded; no proposal was made)');
+    if (!engineReady) {
+      contemplateVisitResult = { road: 'none' };
+      roomLog('sat at the contemplation desk and turned the journal pages (the engine is not loaded; no proposal was made)');
+      return;
+    }
+    if (origin === 'being-deliberate') {
+      /* Phase 3 (Lane C3): the being's own deliberate visit gets the
+       * model road first (attemptModelPreference). Any failure, no
+       * pack, or invalid output falls back to the visitor's form
+       * road, and the room log says which road ran and why. */
+      var mp = await attemptModelPreference();
+      if (mp.ok) {
+        contemplateVisitResult = { road: 'model', candidate: mp.candidate };
+        roomLog(mp.text + ' (model road: the being\u2019s own preference, formed by inference at its own desk)');
+        return;
+      }
+      roomLog('the model preference road did not run (' + mp.reason
+        + '); the form road stands in its place, with the Reflect panel\u2019s current values');
+      contemplateVisitResult = { road: 'form', fallbackReason: mp.reason };
+      roomLog(onContemplate());
+      return;
+    }
+    contemplateVisitResult = { road: 'form' };
+    roomLog(onContemplate());
     return;
   }
   if (place === 'computer') {
@@ -4948,7 +5221,10 @@ function renderPonderCard(){
     + ' · subject: ' + (lastPonder.subject ? '"' + lastPonder.subject + '"' : 'none (unconditioned)')
     + (lastPonder.dreamId ? ' · input: ' + lastPonder.dreamId + ' (a dream, pondered on waking, per JD\u2019s ruling)' : '')
     + ' · seed ' + lastPonder.seed
-    + ' · the being held the Pondering state on screen; nothing was generated.';
+    + (lastPonder.modelPonder
+      ? ' · a model ponder ran for this beat (badge MODEL_INFERENCE, GENERATE seed ' + lastPonder.modelPonder.seed
+        + '): "' + lastPonder.modelPonder.text + '"'
+      : ' · the being held the Pondering state on screen; nothing was generated.');
 }
 
 /* ---- Ponder and rest beats: the states, presented. No fake STE. ---- */
@@ -5089,9 +5365,17 @@ async function executeActivity(sel, rng, planSeed){
     if (!okPaint) return 'set aside: you took the being elsewhere before it could paint';
     bodySetPose('paint', { facing:'up' });
     setActivity('Painting at the easel');
-    var paintedD = beingPaint('being-deliberate', planSeed);
-    return 'painted "' + paintedD.art.title + '" at the easel (procedural, environment-made; seed '
-      + paintedD.art.seed + ')'
+    /* Phase 3 (Lane C3): the motif decision is offered to the model
+     * first when a pack is bound (attemptModelMotif); on any failure
+     * the seeded painter chooses, badged procedural, as before. */
+    var motifPick = await attemptModelMotif();
+    var paintedD = beingPaint('being-deliberate', planSeed, motifPick);
+    return 'painted "' + paintedD.art.title + '" at the easel '
+      + (motifPick
+        ? '(motif "' + paintedD.art.motif + '" chosen by the model, badge MODEL_INFERENCE, GENERATE seed '
+          + motifPick.seed + '; the painting itself executed procedurally, environment-made; painting seed '
+          + paintedD.art.seed + ')'
+        : '(procedural, environment-made; seed ' + paintedD.art.seed + ')')
       + (paintedD.hung
         ? '; it hung the new piece in display slot ' + GALLERY_SLOTS[paintedD.hung.slot - 1].id + ' as the second half of the visit'
         : '; every display slot in the home is full, so the piece waits in the gallery for a hanging decision');
@@ -5117,7 +5401,8 @@ async function executeActivity(sel, rng, planSeed){
   }
   var arrived = await travelPromise(sel.place);
   if (!arrived) return 'set aside: you took the being elsewhere first';
-  visitStation(sel.place, true, 'being-deliberate');
+  contemplateVisitResult = null;
+  await visitStation(sel.place, true, 'being-deliberate');
   if (sel.place === 'cushion' || sel.place === 'contemplate') lastWanderSeal[sel.place] = Date.now();
   if (id === 'catfeed') return 'fed ' + catName() + ' at her bowl; her hunger is down to ' + Math.round(state.cat.hunger) + '/100 (scripted companion state; the act is journaled with its origin)';
   if (id === 'catscoop') return 'scooped ' + catName() + '\u2019s litter box; it is clean again (scripted companion state; the act is journaled with its origin)';
@@ -5128,9 +5413,18 @@ async function executeActivity(sel, rng, planSeed){
   if (id === 'meditate') return engineReady
     ? 'meditated on the cushion; one act record (event 23) was sealed in the engine journal'
     : 'sat on the cushion a while; nothing was sealed (the engine is not loaded)';
-  if (id === 'contemplate') return engineReady
-    ? 'contemplated at the desk; a proposal sits PROPOSED in the engine and the act (event 24) was sealed'
-    : 'sat at the contemplation desk; no proposal was made (the engine is not loaded)';
+  if (id === 'contemplate') {
+    if (!engineReady) return 'sat at the contemplation desk; no proposal was made (the engine is not loaded)';
+    if (contemplateVisitResult && contemplateVisitResult.road === 'model')
+      return contemplateVisitResult.candidate
+        ? 'contemplated at the desk; the model chose preference candidate "' + contemplateVisitResult.candidate.id
+          + '" by inference and its proposal sits PROPOSED in the engine (act seal, event 24); the model proposed, it did not decide'
+        : 'contemplated at the desk; a preference proposal formed by model inference sits PROPOSED in the engine';
+    if (contemplateVisitResult && contemplateVisitResult.fallbackReason)
+      return 'contemplated at the desk; the model preference road did not run (' + contemplateVisitResult.fallbackReason
+        + '), so the form road sealed a proposal instead; a proposal sits PROPOSED in the engine and the act (event 24) was sealed';
+    return 'contemplated at the desk; a proposal sits PROPOSED in the engine and the act (event 24) was sealed';
+  }
   if (id === 'closet') return 'browsed the closet outfit rail (demo rail; the engine record changes only through Propose / Decide in Status)';
   if (id === 'computer') {
     var idx = -1;
@@ -5249,6 +5543,13 @@ async function deliberate(origin){
     plan.ponder.originClass = 'SCHEDULER_SELECTED'; /* the cycle's beat, the scheduler's class (F-2) */
     renderPlan();
     await ponderBeat(plan.ponder);
+    /* Phase 3 (Lane C3): the directed ponder now also runs through
+     * the model when a pack is bound and the budget allows (see
+     * attemptDirectedPonderModel). The beat above stays the
+     * presentation of the Ponder state; the model reflection, when
+     * it runs, is journaled as its own MODEL_INFERENCE record, and
+     * the cycle journal below says which happened. */
+    plan.ponderModel = await attemptDirectedPonderModel(plan);
   }
   lastDoneAt[sel.id] = Date.now();
   plan.outcome = await executeActivity(sel, rng, seed);
@@ -5299,7 +5600,11 @@ async function deliberate(origin){
     + '; recency ' + fmtSigned(sel.recency) + ': ' + sel.recText
     + '; seeded tie-break ' + fmtSigned(sel.tie) + '). '
     + (plan.ponder
-        ? 'Directed ponder over the selection first (presentation of the Ponder state only; seed ' + plan.ponder.seed + '; ' + plan.ponder.reason + '). '
+        ? (plan.ponderModel && plan.ponderModel.ok
+          ? 'Directed ponder over the selection first (seed ' + plan.ponder.seed + '; ' + plan.ponder.reason
+            + '), and the ponder then ran through the model (badge: MODEL_INFERENCE; GENERATE seed '
+            + plan.ponderModel.seed + '): "' + String(plan.ponderModel.text).slice(0, 200) + '" '
+          : 'Directed ponder over the selection first (presentation of the Ponder state only; seed ' + plan.ponder.seed + '; ' + plan.ponder.reason + '). ')
         : 'No ponder beat this cycle. ')
     + (kPending
         ? 'A knock was pending at the front door during this cycle (origin: jd-at-door); '
