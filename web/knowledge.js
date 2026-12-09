@@ -66,7 +66,36 @@
     minRequestIntervalMs: 400,    /* rate limiting: at most ~2.5 req/s */
     maxExtractChars: 20000,       /* stored content cap per record */
     maxProcessingRecords: 50,     /* bounded eating/processing log */
-    maxPacketIngredients: 4       /* section 6.4: one to four */
+    maxPacketIngredients: 4,      /* section 6.4: one to four */
+    /* Section 14 storage caps (Phase 6, Crew G, finding F-5). The
+     * reasoning: a record holds at most maxExtractChars (20,000)
+     * characters, so 150 records bound the record store to roughly
+     * 3 MB of text, inside a normal localStorage quota with the page
+     * state, journal and other stores beside it. The fridge is a
+     * cache of unprocessed material, so 40 entries is generous for a
+     * working set; the pantry holds DECIDED ingredients, so its cap
+     * (60) is a refusal line, never an eviction line (see
+     * enforceRecordCap and stockPantry). The broker cache map gets
+     * the same 150 bound as the record store it indexes.
+     * Eviction policy, stated once: CACHE-CLASS material only (a
+     * record referenced by no pantry entry and no recipe, and any
+     * fridge entry, which is unaccepted by definition) evicts oldest
+     * first, and each eviction run is journaled in aggregate through
+     * the xlog and page-journal hooks. DECIDED material (pantry
+     * ingredients, recipe ingredients, and by extension the records
+     * they cite) is never evicted by a cap; when decided material
+     * alone fills the record store, new cache entries are REFUSED
+     * with a plain error instead. */
+    maxKnowledgeRecords: 150,     /* section 14: bounded record store */
+    maxFridgeEntries: 40,         /* section 14: bounded cache working set */
+    maxPantryEntries: 60,         /* section 14: decided store, refusal line only */
+    maxCacheEntries: 150,         /* section 14: bounded broker cache map */
+    /* Section 14 concurrency rule, stated: at most ONE broker
+     * request is in flight at any moment. The rate limiter already
+     * serialized starts in practice; brokerFetch now enforces the
+     * rule explicitly and refuses a concurrent call plainly rather
+     * than queueing it invisibly. */
+    maxConcurrentRequests: 1
   };
 
   /* The providers are Wikipedia / MediaWiki (directive 7.1),
@@ -200,7 +229,55 @@
     for (var i = 0; i < rs.length; i++) if (rs[i].ingredient_id === id) return rs[i];
     return null;
   }
+  /* A record is DECIDED material when a pantry entry or a recipe
+   * cites it: a visitor accepted it, or it was cooked into a recipe.
+   * Everything else held only as a record or a fridge entry is
+   * cache-class. Reading intentions cite records too, but they live
+   * in library.js's store; a book discovery record is metadata the
+   * Study shows, and evicting one would silently delete a cited
+   * intention's target, so callers that know about intentions should
+   * treat openlibrary records as decided as well: listBooks records
+   * are therefore also protected here. */
+  function isDecidedRecord(id) {
+    var p = pantryEntries();
+    for (var i = 0; i < p.length; i++) if (p[i].ingredient_id === id) return true;
+    var rs = recipes();
+    for (var j = 0; j < rs.length; j++) if (rs[j].ingredient_ids.indexOf(id) >= 0) return true;
+    var rec = null;
+    var all = allRecords();
+    for (var k = 0; k < all.length; k++) if (all[k].ingredient_id === id) rec = all[k];
+    if (rec && rec.provider === 'openlibrary') return true;
+    return false;
+  }
+  function evictRecords(ids, why) {
+    if (!ids.length) return;
+    var rs = allRecords().filter(function (r) { return ids.indexOf(r.ingredient_id) < 0; });
+    saveJSON(KEYS.records, rs);
+    var f = fridgeEntries().filter(function (e) { return ids.indexOf(e.ingredient_id) < 0; });
+    saveJSON(KEYS.fridge, f);
+    var c = loadJSON(KEYS.cache, {});
+    Object.keys(c).forEach(function (k) { if (ids.indexOf(c[k].ingredient_id) >= 0) delete c[k]; });
+    saveJSON(KEYS.cache, c);
+    emitXlog('knowledge_eviction', { action: 'evicted', count: ids.length, ingredientIds: ids.slice(), why: why });
+    emitJournal('knowledge', 'Evicted ' + ids.length + ' cache-class knowledge record(s) under the section 14 storage cap ('
+      + why + '). Decided material (accepted ingredients, recipes, book discoveries) is never evicted by the cap.');
+  }
+  function enforceRecordCap(incomingId) {
+    var rs = allRecords();
+    var excess = rs.length + 1 - LIMITS.maxKnowledgeRecords;
+    if (excess <= 0) return;
+    var evictable = rs.filter(function (r) {
+      return r.ingredient_id !== incomingId && !isDecidedRecord(r.ingredient_id);
+    });
+    if (evictable.length < excess) {
+      throw new Error('knowledge store is full of decided material (' + rs.length + ' records, cap '
+        + LIMITS.maxKnowledgeRecords + '): refusing a new cache entry rather than evicting decided content');
+    }
+    evictRecords(evictable.slice(0, excess).map(function (r) { return r.ingredient_id; }),
+      'record store cap ' + LIMITS.maxKnowledgeRecords);
+  }
   function persistRecord(rec) {
+    enforceRecordCap(rec.ingredient_id);
     var rs = allRecords();
     rs.push(rec);
     saveJSON(KEYS.records, rs);
@@ -302,11 +379,68 @@
   var lastRequestAt = 0;
   function sleepMs(ms) { return new Promise(function (res) { setTimeout(res, ms); }); }
 
+  /* Offline operation and concurrency (sections 13, 14, 20 Phase 6;
+   * Crew G). One broker request in flight at a time
+   * (LIMITS.maxConcurrentRequests): a concurrent call is refused
+   * plainly at once. When a fetch fails at the network layer, the
+   * outage is journaled ONCE (xlog + page journal) and later
+   * failures during the same outage stay quiet in the journal,
+   * though each caller still gets its own error at once: broker
+   * calls fail fast, they never hang on a dead network (the 8 s
+   * timeout already bounds even a silently-dropping one). The first
+   * success after an outage journals the recovery and re-arms the
+   * notice. While offline the residence runs on what it holds:
+   * cached records stay browsable through library.js (a pure
+   * storage read) and procgen exercises need no network at all. */
+  var brokerInFlight = 0;
+  var offlineNotified = false;
+  function noteBrokerFailure(e) {
+    var msg = String(e && e.message ? e.message : e);
+    var isHttp = /^knowledge broker: HTTP /.test(msg) || /^knowledge broker: refused/.test(msg)
+      || /^knowledge broker: response/.test(msg) || /^knowledge broker: unexpected/.test(msg)
+      || /^knowledge broker: no /.test(msg);
+    if (isHttp || offlineNotified) return;
+    offlineNotified = true;
+    emitXlog('knowledge_broker', { action: 'offline', error: msg,
+      note: 'the network appears unavailable; the residence is running on cached records and procedural generation, and this outage is journaled once, not per attempt' });
+    emitJournal('knowledge', 'The Knowledge Broker could not reach the network (' + msg
+      + '). The residence is offline: it runs on cached records and procedural generation until a request succeeds again. This outage is journaled once, not per attempt.');
+  }
+  function noteBrokerSuccess() {
+    if (!offlineNotified) return;
+    offlineNotified = false;
+    emitXlog('knowledge_broker', { action: 'online', note: 'a broker request succeeded; the outage that was journaled earlier is over' });
+    emitJournal('knowledge', 'The Knowledge Broker reached the network again; the offline period journaled earlier is over.');
+  }
+  function brokerStatus() {
+    return { inFlight: brokerInFlight, maxConcurrentRequests: LIMITS.maxConcurrentRequests, offline: offlineNotified };
+  }
+
   /* brokerFetch(urlStr): the single network doorway. Every safeguard
    * in section 11 is enforced here, in order, before or around the
    * one GET this module ever makes. Asynchronous throughout: it never
    * blocks any tick loop, and callers journal the completion. */
   async function brokerFetch(urlStr, redirectCount) {
+    if (!redirectCount) {
+      if (brokerInFlight >= LIMITS.maxConcurrentRequests) {
+        throw new Error('knowledge broker: a request is already in flight (concurrency limit '
+          + LIMITS.maxConcurrentRequests + '); wait for it to finish rather than queueing invisibly');
+      }
+      brokerInFlight += 1;
+      try {
+        var out = await brokerFetchInner(urlStr, 0);
+        noteBrokerSuccess();
+        return out;
+      } catch (e) {
+        noteBrokerFailure(e);
+        throw e;
+      } finally {
+        brokerInFlight -= 1;
+      }
+    }
+    return brokerFetchInner(urlStr, redirectCount);
+  }
+  async function brokerFetchInner(urlStr, redirectCount) {
     var redirects = redirectCount || 0;
     var v = validateUrl(urlStr);
     if (!v.ok) {
@@ -349,7 +483,7 @@
       var loc = resp.headers && resp.headers.get ? resp.headers.get('location') : null;
       var rv = loc ? validateUrl(new URL(loc, v.url).toString()) : { ok: false, why: 'redirect without a location' };
       if (!rv.ok) throw new Error('knowledge broker: refused redirect: ' + rv.why);
-      return brokerFetch(rv.url, redirects + 1);
+      return brokerFetchInner(rv.url, redirects + 1);
     }
     if (!resp.ok) throw new Error('knowledge broker: HTTP ' + resp.status + ' from ' + v.url);
 
@@ -379,6 +513,13 @@
   function cachePut(key, ingredientId) {
     var c = loadJSON(KEYS.cache, {});
     c[key] = { ingredient_id: ingredientId, cached_at: new Date(cfg.now()).toISOString() };
+    var keys = Object.keys(c);
+    if (keys.length > LIMITS.maxCacheEntries) {
+      keys.sort(function (a, b) { return String(c[a].cached_at).localeCompare(String(c[b].cached_at)); });
+      var drop = keys.slice(0, keys.length - LIMITS.maxCacheEntries);
+      drop.forEach(function (k) { delete c[k]; });
+      emitXlog('knowledge_eviction', { action: 'cache-evicted', count: drop.length, why: 'broker cache cap ' + LIMITS.maxCacheEntries });
+    }
     saveJSON(KEYS.cache, c);
   }
 
@@ -719,16 +860,38 @@
   function stockFridge(rec, origin) {
     var f = fridgeEntries();
     if (f.some(function (e) { return e.ingredient_id === rec.ingredient_id; })) return;
+    /* The fridge is cache-class by definition (unaccepted,
+     * unprocessed): at the cap, the OLDEST entries evict first and
+     * the eviction is journaled in aggregate. Their records stay in
+     * the record store under its own cap; only the fridge listing
+     * goes, and a later retrieval can stock it again. */
+    while (f.length >= LIMITS.maxFridgeEntries) {
+      var dropped = f.pop();
+      emitXlog('knowledge_eviction', { action: 'fridge-evicted', count: 1, ingredientIds: [dropped.ingredient_id], why: 'fridge cap ' + LIMITS.maxFridgeEntries });
+      emitJournal('knowledge', 'Evicted the oldest fridge entry ("' + dropped.ingredient_id
+        + '") under the section 14 fridge cap (' + LIMITS.maxFridgeEntries + '). Fridge material is cache-class; nothing decided was touched.');
+    }
     f.unshift({ ingredient_id: rec.ingredient_id, origin: origin || rec.origin, stocked_at: new Date(cfg.now()).toISOString(), awaiting: rec.visitor_supplied ? 'acceptance' : 'processing' });
     saveJSON(KEYS.fridge, f);
   }
   function stockPantry(rec, origin) {
     var p = pantryEntries();
-    if (p.some(function (e) { return e.ingredient_id === rec.ingredient_id; })) return;
+    if (p.some(function (e) { return e.ingredient_id === rec.ingredient_id; })) return true;
+    /* The pantry is DECIDED material: the cap never evicts from it.
+     * At the cap the store refuses the new entry and says so, in the
+     * log and to the caller (acceptIngredient returns false). */
+    if (p.length >= LIMITS.maxPantryEntries) {
+      emitXlog('knowledge_pantry', { action: 'refused-cap', ingredientId: rec.ingredient_id, origin: origin || rec.origin,
+        note: 'the pantry is at its decided-content cap (' + LIMITS.maxPantryEntries + '); refusing a new entry rather than evicting decided material' });
+      emitJournal('knowledge', 'Refused to stock "' + rec.title + '" in the pantry: the pantry is at its cap ('
+        + LIMITS.maxPantryEntries + ' decided entries). Decided material is never evicted to make room.');
+      return false;
+    }
     p.unshift({ ingredient_id: rec.ingredient_id, origin: origin || rec.origin, stocked_at: new Date(cfg.now()).toISOString() });
     saveJSON(KEYS.pantry, p);
     var f = fridgeEntries().filter(function (e) { return e.ingredient_id !== rec.ingredient_id; });
     saveJSON(KEYS.fridge, f);
+    return true;
   }
   /* The explicit accept action: the ONLY door by which fridge
    * material (and above all visitor-supplied material) becomes a
@@ -736,7 +899,7 @@
   function acceptIngredient(ingredientId, origin) {
     var rec = getRecord(ingredientId);
     if (!rec) return false;
-    stockPantry(rec, origin || 'visitor');
+    if (stockPantry(rec, origin || 'visitor') === false) return false;
     emitXlog('knowledge_pantry', { action: 'accepted', ingredientId: ingredientId, origin: origin || 'visitor', visitorSupplied: !!rec.visitor_supplied });
     return true;
   }
@@ -1114,6 +1277,7 @@
     listPantry: listPantry, listFridge: listFridge,
     acceptIngredient: acceptIngredient, stageVisitorMaterial: stageVisitorMaterial,
     stockExercise: stockExercise, stockPantry: stockPantry, stockFridge: stockFridge,
+    brokerStatus: brokerStatus, isDecidedRecord: isDecidedRecord,
     cook: cook, recipes: recipes, getRecipe: getRecipe,
     eat: eat, processingLog: processingLog,
     digest: digest, proposals: proposals,

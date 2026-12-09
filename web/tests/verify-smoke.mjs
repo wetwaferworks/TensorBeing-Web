@@ -114,8 +114,10 @@ check(ctx.originClassFor('definitely-not-a-real-origin', 'ponder') === null,
   v1big.artHung = Array.from({ length: 20 }, (_, i) => 'art-' + i);
   v1big.artHungAt = Array.from({ length: 20 }, (_, i) => i);
   const a3 = await loadApp({ storage: { 'tensorpets-web-state-v1': JSON.stringify(v1big) } });
-  check(a3.ctx.state.artHung.length === 14 && a3.ctx.state.artHung[13] === 'art-13' && !a3.ctx.state.artHung.includes('art-19'),
-    'migration: PINNED FINDING F-3: a v1 save with more than 14 hangings is TRUNCATED to 14 (slots 15 to 20 dropped), so the migration is lossless only for saves the v1 page could actually write (2 slots)');
+  check(a3.ctx.state.artHung.length === 14 && a3.ctx.state.artHung[13] === 'art-13'
+    && Array.isArray(a3.ctx.state.artOverflowArchive) && a3.ctx.state.artOverflowArchive.length === 6
+    && a3.ctx.state.artOverflowArchive[5].artId === 'art-19' && a3.ctx.state.artOverflowArchive[5].hungAt === 19,
+    'migration: F-3 FIXED (Phase 6, Crew G): a v1 save with more than 14 hangings keeps slots 1 to 14 and archives slots 15 to 20, with hang times, in artOverflowArchive; nothing is dropped');
 
   /* v2 round trip: furniture placement records and studio-adjacent state. */
   const furn = JSON.parse(JSON.stringify(ctx.ensureFurniture()));
@@ -131,11 +133,15 @@ check(ctx.originClassFor('definitely-not-a-real-origin', 'ponder') === null,
   /* Corrupt and partial saves. */
   const corrupt = '{this is not json';
   const a5 = await loadApp({ storage: { 'tensorpets-web-state-v1': corrupt } });
-  check(a5.ctx.state.beingName === 'Qweno' && a5.ctx.localStorage.getItem('tensorpets-web-state-v1') !== corrupt,
-    'persistence: PINNED FINDING F-4: a corrupt save does not throw, but it is silently REPLACED at load: the genesis journal append triggers saveNow, which overwrites the corrupt bytes with default state before any operator can inspect or recover them');
+  check(a5.ctx.state.beingName === 'Qweno'
+    && a5.ctx.localStorage.getItem('tensorpets-web-state-quarantine-v1') === corrupt
+    && a5.ctx.loadRecovery && a5.ctx.loadRecovery.kind === 'quarantine',
+    'persistence: F-4 FIXED (Phase 6, Crew G): a corrupt save is quarantined byte for byte under tensorpets-web-state-quarantine-v1 before the clean session starts; the corrupt payload survives the full load and genesis save under its quarantine key');
   const a6 = await loadApp({ storage: { 'tensorpets-web-state-v1': JSON.stringify({ beingName: 'PartialName', schemaVersion: 2 }) } });
-  check(a6.ctx.state.beingName === 'Qweno',
-    'persistence: PINNED FINDING F-4: a partial save without an emotions object is ignored wholesale; even its beingName is lost (fail-safe for the engine, lossy for the save)');
+  check(a6.ctx.state.beingName === 'PartialName'
+    && a6.ctx.loadRecovery && a6.ctx.loadRecovery.kind === 'salvage'
+    && a6.ctx.journal.some((e) => e.type === 'session' && /Recovery at load/.test(e.text)),
+    'persistence: F-4 FIXED: a partial save is salvaged field by field (beingName kept), and the salvage is journaled as a recovery, not a fresh start');
 }
 
 /* Studio storage round trip and corruption, through artstudio.js. */
@@ -294,8 +300,10 @@ const redirectResp = (loc) => ({ ok: false, status: 302, headers: { get: (n) => 
   for (let i = 0; i < 55; i++) K.eat(recipe.recipe_id, 'visitor');
   check(K.processingLog().length === 50 && K.LIMITS.maxProcessingRecords === 50,
     'budgets: the eating / processing log caps at 50 records');
-  check(K.LIMITS.maxResponseBytes === 262144 && K.LIMITS.maxExtractChars === 20000 && !('maxRecords' in K.LIMITS) && !('maxPantryEntries' in K.LIMITS),
-    'budgets: PINNED FINDING F-5: the broker caps response bytes and extract chars, but NO cap exists for knowledge records or pantry entries (unbounded localStorage growth)');
+  check(K.LIMITS.maxResponseBytes === 262144 && K.LIMITS.maxExtractChars === 20000
+    && K.LIMITS.maxKnowledgeRecords === 150 && K.LIMITS.maxPantryEntries === 60 && K.LIMITS.maxFridgeEntries === 40
+    && K.LIMITS.maxConcurrentRequests === 1,
+    'budgets: F-5 FIXED (Phase 6, Crew G): the broker caps response bytes and extract chars, and section 14 caps now bound knowledge records (150), pantry entries (60, refusal line only) and fridge entries (40), with a stated concurrency limit of 1 broker request in flight (behavioral proof in the phase6 battery)');
 }
 {
   delete require.cache[require.resolve('../artstudio.js')];
