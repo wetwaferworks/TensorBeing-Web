@@ -244,8 +244,10 @@ Probe and documentation only; nothing was built.
 
 ## Tests
 
-- web/tests/run-all.mjs: 570/570 checks across 16 batteries, green
-  at the baseline commit and green with this phase's changes.
+- web/tests/run-all.mjs: 570/570 checks across 16 batteries at the
+  baseline commit; 571/571 at this phase's final commit (the
+  battery count wobbles by run, as noted in the campaign brief;
+  zero failures is the signal, and there were zero).
 - web/verify-engine.mjs: PASS (including the two new
   wasmMemoryBytes checks).
 - web/verify-converter.mjs: PASS.
