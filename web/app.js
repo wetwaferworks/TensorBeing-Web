@@ -2524,7 +2524,14 @@ var GEN_MODEL = {
   baseUrl: 'https://github.com/wetwaferworks/TensorPets-Web/releases/download/weights-qwen2.5-1.5b-u4-v1/',
   manifest: '5ffe91cf6e137a3d.manifest.json',
   packName: 'being-pack.nq2',
-  tokName: 'being-tokenizer.txt'
+  tokName: 'being-tokenizer.txt',
+  /* The QWT1 tokenizer table rides in the same release as an asset
+   * (added 2026-12-09), so the hosted flow needs no local file: the
+   * page fetches it from the release and verifies its length and
+   * SHA-256 before genInit ever sees it, exactly as with the shards. */
+  tokenizer: 'tokenizer-qwen2.5.qwt1',
+  tokenizerBytes: 3170792,
+  tokenizerSha256: '1af4fd6101d914bc1344eef98d1bcd0436418f9eae5bec919d36d6db0186bdbc'
 };
 var GEN_SEED_BASE = 424242;
 var GEN_OPTS = { maxTokens: 128, temperatureMilli: 700, topK: 40, topPMilli: 900 };
@@ -2701,7 +2708,8 @@ async function genLoadLocalFiles(packFile, tokFile){
   var tokBytes = new Uint8Array(await tokFile.arrayBuffer());
   return genLoadLocalBytes(packBytes, tokBytes, { source: 'local files ' + packFile.name + ' + ' + tokFile.name });
 }
-/* ---- Hosted pack source (Phase 5, Crew E) ----
+/* ---- Hosted pack source (Phase 5, Crew E; tokenizer wiring
+ * completed 2026-12-09) ----
  * The published Qwen2.5-1.5B U4 release (shards/HOSTING.md, Model 2)
  * as a selectable pack source beside the local-supply path. The flow
  * is the loader contract from HOSTING.md: fetch the manifest from
@@ -2711,19 +2719,27 @@ async function genLoadLocalFiles(packFile, tokFile){
  * the whole load), reassemble the pack bytes, check the assembled
  * length and SHA-256 against the manifest, then hand the bytes to
  * the same genLoadLocalBytes path the local files use.
- * The hosted release carries no tokenizer table, so the tokenizer
- * bytes are still supplied locally, exactly as in the local flow;
- * the function says so rather than pretending otherwise.
+ * The tokenizer table rides in the same release as the asset named
+ * in GEN_MODEL.tokenizer (added 2026-12-09): when the caller does
+ * not supply tokenizer bytes, genLoadHosted fetches that asset and
+ * verifies its length and SHA-256 before use. A caller may still
+ * supply tokenizer bytes itself (a visitor's local file overrides;
+ * the batteries use the seam), and then no tokenizer fetch happens.
  * genLoaderModule is the seam: in the browser it is filled by a lazy
  * dynamic import of ../shards/loader.js (an ES module; this page is
  * classic scripts); the smoke batteries inject the real module with
- * a mocked fetch, so no battery touches the live network. */
+ * a mocked fetch, so no battery touches the live network.
+ * opts.onProgress(stage, info), when given, is called as the load
+ * proceeds ('manifest', 'tokenizer', 'shard' with {done,total},
+ * 'assembled') so the UI can show the download honestly. */
 var GEN_PACK_SOURCES = [
   { id: 'local', label: 'Local files (a pack file and a tokenizer table file, read on this machine, never uploaded)' },
-  { id: 'hosted-qwen2.5-1.5b-u4', label: 'Hosted release: Qwen2.5-1.5B-Instruct, U4 (GitHub release weights-qwen2.5-1.5b-u4-v1; shards SHA-verified as they download; the tokenizer table is still supplied locally)',
+  { id: 'hosted-qwen2.5-1.5b-u4', label: 'Hosted release: Qwen2.5-1.5B-Instruct, U4 (GitHub release weights-qwen2.5-1.5b-u4-v1; pack shards and the tokenizer table download from the release, each SHA-256 verified as it arrives; nothing is uploaded)',
     baseUrl: GEN_MODEL.baseUrl, manifest: GEN_MODEL.manifest,
     generation: '5ffe91cf6e137a3d',
-    packSha256: 'c057dfd7c81ebd794a7ecd43fc267cb63819172b69d26ce99d4f80720bb95239' }
+    packSha256: 'c057dfd7c81ebd794a7ecd43fc267cb63819172b69d26ce99d4f80720bb95239',
+    tokenizer: GEN_MODEL.tokenizer, tokenizerBytes: GEN_MODEL.tokenizerBytes,
+    tokenizerSha256: GEN_MODEL.tokenizerSha256 }
 ];
 var genLoaderModule = null;
 async function loadGenLoaderModule(){
@@ -2733,14 +2749,14 @@ async function loadGenLoaderModule(){
 }
 async function genLoadHosted(tokBytes, opts){
   opts = opts || {};
+  var progress = typeof opts.onProgress === 'function' ? opts.onProgress : function(){};
   var source = GEN_PACK_SOURCES.filter(function(s){ return s.id === 'hosted-qwen2.5-1.5b-u4'; })[0];
-  if (!tokBytes || !tokBytes.length)
-    return { ok: false, error: 'the hosted release carries no tokenizer table; supply the tokenizer bytes locally (the hosted flow downloads and verifies the pack only)' };
   var L;
   try { L = await loadGenLoaderModule(); }
   catch (e) { return { ok: false, error: 'the shard loader module could not be loaded: ' + (e && e.message ? e.message : e) }; }
   var manifest;
   try {
+    progress('manifest', {});
     var res = await fetch(source.baseUrl + source.manifest);
     if (!res || !res.ok) return { ok: false, error: 'manifest fetch failed: HTTP ' + (res ? res.status : 'no response') };
     manifest = await res.json();
@@ -2750,11 +2766,35 @@ async function genLoadHosted(tokBytes, opts){
   var expectedSha = opts.expectedPackSha256 || source.packSha256;
   if (manifest.pack.pack_sha256 !== expectedSha)
     return { ok: false, error: 'the fetched manifest names a different pack than the recorded release (pack SHA-256 mismatch)' };
+  /* Tokenizer: caller-supplied bytes win (a local file overrides);
+   * otherwise the table is fetched from the same release and held
+   * to its recorded length and SHA-256 before it is used. */
+  if (!tokBytes || !tokBytes.length) {
+    var tokFile = opts.tokenizerFile || source.tokenizer;
+    var tokSha = opts.tokenizerSha256 || source.tokenizerSha256;
+    var tokLen = opts.tokenizerBytes || source.tokenizerBytes;
+    try {
+      progress('tokenizer', { file: tokFile });
+      var tres = await fetch(source.baseUrl + tokFile);
+      if (!tres || !tres.ok) return { ok: false, error: 'tokenizer fetch failed: HTTP ' + (tres ? tres.status : 'no response') + ' for ' + tokFile };
+      tokBytes = new Uint8Array(await tres.arrayBuffer());
+    } catch (e) { return { ok: false, error: 'tokenizer fetch failed: ' + (e && e.message ? e.message : e) }; }
+    if (tokLen && tokBytes.length !== tokLen)
+      return { ok: false, error: 'downloaded tokenizer is ' + tokBytes.length + ' bytes; the release record says ' + tokLen };
+    var tokDigest = await sha256BytesHex(tokBytes);
+    if (tokSha && tokDigest !== tokSha)
+      return { ok: false, error: 'downloaded tokenizer SHA-256 does not match the release record' };
+    xlog('gen_hosted_tokenizer', { ok: true, source: source.id, file: tokFile,
+      bytes: tokBytes.length, sha256: tokDigest, origin: 'release asset, length and SHA-256 verified' });
+  }
   var pack;
   try {
     pack = await L.ShardPack.open({ manifest: manifest, source: new L.UrlSource(source.baseUrl) });
     var parts = [], total = 0;
-    for await (var part of pack.streamPack()) { parts.push(part); total += part.length; }
+    for await (var part of pack.streamPack()) {
+      parts.push(part); total += part.length;
+      progress('shard', { done: parts.length, total: manifest.shards.length, bytes: total });
+    }
     if (total !== manifest.pack.pack_bytes)
       return { ok: false, error: 'assembled pack is ' + total + ' bytes; the manifest says ' + manifest.pack.pack_bytes };
     var bytes = new Uint8Array(total), at = 0;
@@ -2762,6 +2802,7 @@ async function genLoadHosted(tokBytes, opts){
     var digest = await sha256BytesHex(bytes);
     if (digest !== manifest.pack.pack_sha256)
       return { ok: false, error: 'assembled pack SHA-256 does not match the manifest' };
+    progress('assembled', { packBytes: total, shards: manifest.shards.length });
     xlog('gen_hosted_load', { ok: true, source: source.id, baseUrl: source.baseUrl,
       manifest: source.manifest, generation: source.generation,
       shards: manifest.shards.length, packBytes: total, packSha256: digest,
@@ -7771,12 +7812,18 @@ function init(){
     sendChat(input.value, null);
     input.value = '';
   });
-  /* Generation pack loading (Phase 5): the source select offers the
-   * local-supply path and the hosted release; the load button runs
-   * the chosen flow. In the hosted flow the pack file input is not
-   * used (the pack downloads, SHA-verified shard by shard); the
-   * tokenizer table file is required either way, because the hosted
-   * release carries no tokenizer. */
+  /* Generation pack loading (Phase 5; hosted wiring completed
+   * 2026-12-09): the source select offers the local-supply path and
+   * the hosted release; the load button runs the chosen flow. In the
+   * hosted flow neither file input is required: the pack downloads
+   * from the release (SHA-verified shard by shard) and the tokenizer
+   * table downloads from the same release (length and SHA-256
+   * verified). A tokenizer file picked anyway overrides the release
+   * copy. The local flow still needs both files, read on this
+   * machine and never uploaded. (Before 2026-12-09 this handler
+   * demanded a local tokenizer file before dispatching at all, which
+   * made the hosted button a no-op for any visitor without one; the
+   * hosted-wiring battery now guards the dispatch.) */
   var genSrcSel = document.getElementById('genPackSource');
   if (genSrcSel) {
     GEN_PACK_SOURCES.forEach(function(s){
@@ -7791,20 +7838,27 @@ function init(){
   if (genLoadBtn) genLoadBtn.addEventListener('click', async function(){
     var status = document.getElementById('genPackStatus');
     var setStatus = function(t){ if (status) status.textContent = t; };
+    var isHosted = !!genSrcSel && genSrcSel.value === 'hosted-qwen2.5-1.5b-u4';
     var tokInput = document.getElementById('genTokFile');
     var tokFile = tokInput && tokInput.files && tokInput.files[0];
-    if (!tokFile) { setStatus('A tokenizer table file is needed either way: the hosted release carries no tokenizer, and the local flow needs both files.'); return; }
+    var packInput = document.getElementById('genPackFile');
+    var packFile = packInput && packInput.files && packInput.files[0];
+    if (!isHosted) {
+      if (!packFile) { setStatus('Pick a pack file as well, or choose the hosted release as the source.'); return; }
+      if (!tokFile) { setStatus('Pick a tokenizer table file as well: the local flow needs both files. (The hosted release source needs no local files: its pack and tokenizer download from the release, verified.)'); return; }
+    }
     genLoadBtn.disabled = true;
     try {
       var r;
-      if (genSrcSel && genSrcSel.value === 'hosted-qwen2.5-1.5b-u4') {
-        setStatus('Downloading the hosted pack, verifying every shard...');
-        var tokBytes = new Uint8Array(await tokFile.arrayBuffer());
-        r = await genLoadHosted(tokBytes, {});
+      if (isHosted) {
+        var tokBytes = tokFile ? new Uint8Array(await tokFile.arrayBuffer()) : null;
+        r = await genLoadHosted(tokBytes, { onProgress: function(stage, info){
+          if (stage === 'manifest') setStatus('Fetching the release manifest...');
+          else if (stage === 'tokenizer') setStatus('Downloading the tokenizer table from the release and verifying its SHA-256...');
+          else if (stage === 'shard') setStatus('Downloading the hosted pack: shard ' + info.done + ' of ' + info.total + ', each SHA-256 verified as it arrives...');
+          else if (stage === 'assembled') setStatus('Pack assembled and verified against the manifest; binding it in the engine...');
+        }});
       } else {
-        var packInput = document.getElementById('genPackFile');
-        var packFile = packInput && packInput.files && packInput.files[0];
-        if (!packFile) { setStatus('Pick a pack file as well, or choose the hosted release as the source.'); genLoadBtn.disabled = false; return; }
         r = await genLoadLocalFiles(packFile, tokFile);
       }
       setStatus(r.ok ? 'Pack bound: ' + genPack.source + '. Replies now come from the model, badged model output.'
