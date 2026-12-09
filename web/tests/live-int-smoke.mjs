@@ -99,95 +99,133 @@ const LIVE = process.env.TPW_LIVE_PACKS === '1';
   check(app.el('breedRun').textContent.includes('demo'), 'page: the demo breed button stays labelled demo');
 }
 
-/* ---- (d) heavy: real seating, isolation evidence, first tokens ---- */
+/* ---- (d) heavy: real seating, isolation evidence, first tokens ----
+ * Each heavy stage runs in its OWN Node process (the orchestrator
+ * below respawns this file with TPW_LIVE_STAGE set): a seated pack's
+ * hemisphere copies plus a second pack's generation state in one
+ * process exceeded the bench memory envelope during the first
+ * evidence run (OOM-killed after the U4 seat checks passed), so no
+ * stage shares a process with another. Stage fragments land in
+ * TPW_LIVE_FRAGDIR and the orchestrator merges them into
+ * live-int-results.json. */
+const STAGE = process.env.TPW_LIVE_STAGE || '';
+const PROMPTS = [
+  '<|im_start|>user\nWhat is the capital of France?<|im_end|>\n<|im_start|>assistant\n',
+  '<|im_start|>user\nWhat is two plus two?<|im_end|>\n<|im_start|>assistant\n'
+];
+async function stageBridge() {
+  const wasm = readFileSync(path.join(WEB_DIR, '..', 'engine-wasm', 'build', 'engine.wasm'));
+  const bridge = E.create({});
+  const load = await bridge.load(wasm);
+  if (!load.ok) throw new Error('engine load failed: ' + load.error);
+  return bridge;
+}
+async function firstTokens(bridge, packPath, packName) {
+  const bytes = readFileSync(packPath);
+  const a = bridge.memfsAdd(packName, bytes); if (!a.ok) throw new Error('memfsAdd: ' + a.error);
+  const t = bridge.memfsAdd('tok.qwt', readFileSync(TOK)); if (!t.ok) throw new Error('memfsAdd tok: ' + t.error);
+  const init = bridge.genInit(packName, 'tok.qwt'); if (!init.ok) throw new Error('genInit: ' + init.error);
+  const out = [];
+  for (const prompt of PROMPTS) {
+    const begun = bridge.genBegin(prompt, { seed: 424242, maxTokens: 1, temperatureMilli: 0, topK: 0, topPMilli: 0 });
+    if (!begun.ok) throw new Error('genBegin: ' + begun.error);
+    const step = bridge.genNext();
+    if (!step.ok) throw new Error('genNext: ' + step.error);
+    out.push({ prompt, token: step.token });
+  }
+  return out;
+}
+function writeFrag(name, data) {
+  const dir = process.env.TPW_LIVE_FRAGDIR;
+  if (dir) writeFileSync(path.join(dir, name + '.json'), JSON.stringify(data, null, 2));
+}
 if (!LIVE) {
   console.log('SKIP  heavy real-pack sections: set TPW_LIVE_PACKS=1 to seat the bench packs and run the first-token table (minutes at wasm speed)');
   check(true, 'heavy real-pack sections skipped by gate (printed reason above); the coordinator evidence run sets TPW_LIVE_PACKS=1');
-} else {
-  const wasm = readFileSync(path.join(WEB_DIR, '..', 'engine-wasm', 'build', 'engine.wasm'));
-  const results = { parents: {}, child: null, firstTokens: [] };
-  async function firstToken(bridge, packPath, packName, prompt) {
-    const bytes = readFileSync(packPath);
-    const a = bridge.memfsAdd(packName, bytes); if (!a.ok) return { error: a.error };
-    const t = bridge.memfsAdd('tok.qwt', readFileSync(TOK)); if (!t.ok) return { error: t.error };
-    const init = bridge.genInit(packName, 'tok.qwt'); if (!init.ok) return { error: init.error };
-    const begun = bridge.genBegin(prompt, { seed: 424242, maxTokens: 1, temperatureMilli: 0, topK: 0, topPMilli: 0 });
-    if (!begun.ok) return { error: begun.error };
-    const step = bridge.genNext();
-    if (!step.ok) return { error: step.error };
-    return { token: step.token };
-  }
-  const PROMPTS = [
-    '<|im_start|>user\nWhat is the capital of France?<|im_end|>\n<|im_start|>assistant\n',
-    '<|im_start|>user\nWhat is two plus two?<|im_end|>\n<|im_start|>assistant\n'
-  ];
-  /* (d1) native seat of the U4 pack, journal evidence */
-  {
-    const bridge = E.create({});
-    check((await bridge.load(wasm)).ok, 'heavy: engine loads for native seat of the U4 pack');
-    const before = bridge.journalExport();
-    const bytes = readFileSync(PACK_U4);
-    check(bridge.memfsAdd('u4.nq2', bytes).ok, 'heavy: U4 pack registered in memfs (' + bytes.length + ' bytes)');
-    const seated = bridge.seat('u4.nq2');
-    check(seated.ok && seated.sealed === true && seated.path === 'native',
-      'heavy: qwen2.5-1.5b-u4.nq2 seats through the native seat path (journal-sealed)' + (seated.ok ? '' : ': ' + seated.error));
-    check(bridge.beingVerify() === 1, 'heavy: tpw_being_verify passes after the native seat');
-    const after = bridge.journalExport();
-    check(after.ok && before.ok && after.entries.length > before.entries.length,
-      'heavy: the journal gained seat records (' + (before.ok ? before.entries.length : '?') + ' -> ' + (after.ok ? after.entries.length : '?') + ' entries)');
-    const payloadText = after.entries.map((e) => e.payloadHex).join(' ');
-    check(after.verify && after.verify.liveChain === 1 && after.verify.fileReplay && after.verify.fileReplay.ok,
-      'heavy: journal verifies live and by file replay after seating');
-    results.parents.u4 = { generation: '5ffe91cf6e137a3d', seated: seated.ok, journalEntriesBefore: before.entries.length, journalEntriesAfter: after.entries.length, payloadSeen: payloadText.length > 0 };
-    /* first tokens for parent U4 in the same session */
-    for (const prompt of PROMPTS) {
-      const r = await firstToken(bridge, PACK_U4, 'u4.nq2', prompt);
-      results.firstTokens.push({ pack: 'qwen2.5-1.5b-u4', prompt, token: r.token, error: r.error || null });
-      check(r.token !== undefined, 'heavy: U4 first token on a standard prompt: ' + JSON.stringify(r));
-    }
-  }
-  /* (d2) Nemotron UDEC8: native seat per the tpw_api comments (the
-   * port's seat route accepts flag 32); its architecture has NO
-   * forward pass in this engine, so no generation is attempted or
-   * claimed for it. */
-  if (existsSync(PACK_NEMO)) {
-    const bridge = E.create({});
-    check((await bridge.load(wasm)).ok, 'heavy: engine loads for Nemotron seating');
+} else if (STAGE === 'seat-u4') {
+  const bridge = await stageBridge();
+  const before = bridge.journalExport();
+  const bytes = readFileSync(PACK_U4);
+  check(bridge.memfsAdd('u4.nq2', bytes).ok, 'heavy seat-u4: U4 pack registered in memfs (' + bytes.length + ' bytes)');
+  const seated = bridge.seat('u4.nq2');
+  check(seated.ok && seated.sealed === true && seated.path === 'native',
+    'heavy seat-u4: qwen2.5-1.5b-u4.nq2 seats through the native seat path (journal-sealed)' + (seated.ok ? '' : ': ' + seated.error));
+  check(bridge.beingVerify() === 1, 'heavy seat-u4: tpw_being_verify passes after the native seat');
+  const after = bridge.journalExport();
+  check(after.ok && before.ok && after.entries.length > before.entries.length,
+    'heavy seat-u4: the journal gained seat records (' + (before.ok ? before.entries.length : '?') + ' -> ' + (after.ok ? after.entries.length : '?') + ' entries)');
+  check(after.verify && after.verify.liveChain === 1 && after.verify.fileReplay && after.verify.fileReplay.ok,
+    'heavy seat-u4: journal verifies live and by file replay after seating');
+  /* Isolation/contribution evidence: the API exposes no per-seat
+   * readback surface, so isolation is evidenced by the sealed journal
+   * records above (one pack seated in left, right and metacognate
+   * seats by the single native call) and, in the gen stages, by
+   * generation bound to a pack producing that pack's tokens. */
+  writeFrag('seat-u4', { generation: '5ffe91cf6e137a3d', seated: seated.ok, sealed: true,
+    journalEntriesBefore: before.entries.length, journalEntriesAfter: after.entries.length,
+    kindsAfter: after.entries.map((e) => e.kind) });
+} else if (STAGE === 'seat-nemo') {
+  /* Nemotron UDEC8: native seat per the tpw_api comments (the port's
+   * seat route accepts flag 32); its architecture has NO forward pass
+   * in this engine, so no generation is attempted or claimed. */
+  if (!existsSync(PACK_NEMO)) { console.log('SKIP  Nemotron pack not present'); check(true, 'heavy seat-nemo: skipped, pack absent'); }
+  else {
+    const bridge = await stageBridge();
     const bytes = readFileSync(PACK_NEMO);
-    check(bridge.memfsAdd('nemo.nq2', bytes).ok, 'heavy: Nemotron pack registered in memfs (' + bytes.length + ' bytes)');
+    check(bridge.memfsAdd('nemo.nq2', bytes).ok, 'heavy seat-nemo: Nemotron pack registered in memfs (' + bytes.length + ' bytes)');
     const seated = bridge.seat('nemo.nq2');
     if (seated.ok) {
       check(seated.sealed === true && bridge.beingVerify() === 1,
-        'heavy: nemotron-flash-1b-udec8.nq2 seats through the native seat path (flag 32) and the journal verifies; its architecture has no forward pass in this engine and none is claimed');
-      results.parents.nemotron = { generation: '6f44f14867f37eff', seatedVia: 'native', sealed: true };
+        'heavy seat-nemo: nemotron-flash-1b-udec8.nq2 seats through the native seat path (flag 32) and the journal verifies; its architecture has no forward pass in this engine and none is claimed');
+      writeFrag('seat-nemo', { generation: '6f44f14867f37eff', seatedVia: 'native', sealed: true });
     } else {
       const bound = bridge.seatUdec('nemo.nq2');
       check(bound.ok && bound.sealed === false,
-        'heavy: native seat refused the Nemotron pack ("' + seated.error + '"); the adapter bind (NOT journal-sealed) accepted it' + (bound.ok ? '' : ': ' + bound.error));
-      results.parents.nemotron = { generation: '6f44f14867f37eff', seatedVia: 'adapter-bind', sealed: false, nativeSeatError: seated.error };
+        'heavy seat-nemo: native seat refused ("' + seated.error + '"); the adapter bind (NOT journal-sealed) accepted it' + (bound.ok ? '' : ': ' + bound.error));
+      writeFrag('seat-nemo', { generation: '6f44f14867f37eff', seatedVia: 'adapter-bind', sealed: false, nativeSeatError: seated.error });
     }
-  } else {
-    console.log('SKIP  Nemotron pack not present at ' + PACK_NEMO);
-    check(true, 'heavy: Nemotron seating skipped, pack absent (printed reason above)');
   }
-  /* (d3) UDEC8 parent + child: first tokens, child seat */
-  for (const [label, packPath] of [['qwen2.5-1.5b-udec8', PACK_UDEC8], ['child-udec8', PACK_CHILD]]) {
-    if (!existsSync(packPath)) { console.log('SKIP  pack not present: ' + packPath); check(true, 'heavy: first-token run skipped for absent pack ' + label); continue; }
-    const bridge = E.create({});
-    check((await bridge.load(wasm)).ok, 'heavy: engine loads for ' + label);
-    for (const prompt of PROMPTS) {
-      const r = await firstToken(bridge, packPath, 'p.nq2', prompt);
-      results.firstTokens.push({ pack: label, prompt, token: r.token, error: r.error || null });
-      check(r.token !== undefined, 'heavy: ' + label + ' first token on a standard prompt: ' + JSON.stringify(r));
-    }
-    if (label === 'child-udec8') {
-      const bytes = readFileSync(packPath);
-      check(bridge.memfsAdd('child.nq2', bytes).ok, 'heavy: child pack registered in memfs');
-      const seated = bridge.seat('child.nq2');
-      check(seated.ok && bridge.beingVerify() === 1,
-        'heavy: the recombinant child seats through the native seat path and the journal verifies' + (seated.ok ? '' : ': ' + seated.error));
-      results.child = { seated: seated.ok, verified: bridge.beingVerify() === 1 };
-    }
+} else if (STAGE === 'seat-child') {
+  if (!existsSync(PACK_CHILD)) { console.log('SKIP  child pack not present'); check(true, 'heavy seat-child: skipped, pack absent'); }
+  else {
+    const bridge = await stageBridge();
+    const bytes = readFileSync(PACK_CHILD);
+    check(bridge.memfsAdd('child.nq2', bytes).ok, 'heavy seat-child: child pack registered in memfs (' + bytes.length + ' bytes)');
+    const seated = bridge.seat('child.nq2');
+    check(seated.ok && bridge.beingVerify() === 1,
+      'heavy seat-child: the recombinant child seats through the native seat path and the journal verifies' + (seated.ok ? '' : ': ' + seated.error));
+    writeFrag('seat-child', { seated: seated.ok, verified: bridge.beingVerify() === 1 });
+  }
+} else if (STAGE.startsWith('gen-')) {
+  const table = { 'gen-u4': ['qwen2.5-1.5b-u4', PACK_U4], 'gen-udec8': ['qwen2.5-1.5b-udec8', PACK_UDEC8], 'gen-child': ['child-udec8', PACK_CHILD] };
+  const [label, packPath] = table[STAGE];
+  if (!existsSync(packPath)) { console.log('SKIP  pack not present: ' + packPath); check(true, 'heavy ' + STAGE + ': skipped, pack absent'); }
+  else {
+    const bridge = await stageBridge();
+    const toks = await firstTokens(bridge, packPath, 'p.nq2');
+    toks.forEach((r) => check(typeof r.token === 'number' && r.token >= 0, 'heavy ' + STAGE + ': ' + label + ' first token ' + r.token + ' on prompt ' + JSON.stringify(r.prompt.slice(13, 45))));
+    writeFrag(STAGE, { pack: label, firstTokens: toks });
+  }
+} else if (LIVE) {
+  /* Orchestrator: respawn this file per stage, merge fragments. */
+  const { spawnSync } = await import('node:child_process');
+  const { mkdtempSync, readFileSync: rf, readdirSync } = await import('node:fs');
+  const { tmpdir } = await import('node:os');
+  const fragDir = mkdtempSync(path.join(tmpdir(), 'live-int-frags-'));
+  const stages = ['seat-u4', 'seat-nemo', 'gen-u4', 'gen-udec8', 'gen-child', 'seat-child'];
+  const results = { parents: {}, child: null, firstTokens: [] };
+  for (const stage of stages) {
+    console.log('\n--- heavy stage: ' + stage + ' ---');
+    const r = spawnSync(process.execPath, ['--max-old-space-size=4096', new URL(import.meta.url).pathname],
+      { stdio: 'inherit', env: { ...process.env, TPW_LIVE_PACKS: '1', TPW_LIVE_STAGE: stage, TPW_LIVE_FRAGDIR: fragDir } });
+    check(r.status === 0, 'heavy stage ' + stage + ' passed in its own process');
+  }
+  for (const f of readdirSync(fragDir)) {
+    const frag = JSON.parse(rf(path.join(fragDir, f), 'utf8'));
+    if (f === 'seat-u4.json') results.parents.u4 = frag;
+    else if (f === 'seat-nemo.json') results.parents.nemotron = frag;
+    else if (f === 'seat-child.json') results.child = frag;
+    else if (frag.firstTokens) frag.firstTokens.forEach((t) => results.firstTokens.push({ pack: frag.pack, ...t }));
   }
   writeFileSync(path.join(WEB_DIR, 'tests', 'live-int-results.json'), JSON.stringify(results, null, 2));
   console.log('first-token table: ' + JSON.stringify(results.firstTokens));
