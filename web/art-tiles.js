@@ -202,10 +202,16 @@
     ctx.fillStyle = '#D96C86'; ctx.beginPath(); ctx.ellipse(x + 17, y + 10, 6, 2, 0, 0, Math.PI * 2); ctx.fill();
     k.R(x + 38, y + 8, 3, 6, '#FFD93C'); k.R(x + 37, y + 14, 5, 2, '#FFF4E0'); k.OR(x + 37, y + 14, 5, 2);
   }
-  /* The kitchen runner (study port, study coordinates). */
-  function paintKitchenRunner(k){
-    k.R(96, 426, 96, 12, '#A62B25'); k.OR(96, 426, 96, 12);
-    k.R(100, 429, 88, 6, '#B03A5B'); k.R(128, 431, 32, 2, '#FFD93C');
+  /* The kitchen runner (study port). Parameterized by the coordinator
+   * at integration: the study baked its own kitchen's coordinates in;
+   * production's kitchen sits elsewhere on the plan, so the runner
+   * takes an origin. Called with no origin it paints at the study's
+   * position (96,426), exactly as the study drew it. */
+  function paintKitchenRunner(k, x, y){
+    if (x === undefined) x = 96;
+    if (y === undefined) y = 426;
+    k.R(x, y, 96, 12, '#A62B25'); k.OR(x, y, 96, 12);
+    k.R(x + 4, y + 3, 88, 6, '#B03A5B'); k.R(x + 32, y + 5, 32, 2, '#FFD93C');
   }
   /* The studio's paint drops (study: paintHouse layer 2). */
   function paintDrops(k, x, y){
