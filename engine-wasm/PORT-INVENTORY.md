@@ -212,6 +212,37 @@ Tensorpets, so there is one canonical source):
 | `src/harness/body.c` + `include/pchie_c/body.h` (body schema work @ 502b72d) | KEEP (vendored byte-identical) | The modular body schema (Gizmo Modular Body System Brief v0.1, section 7's AvatarState): the harness-held AnimState, its six components, the deterministic expression composer, and the appearance read through the bound avatar record. Depends only on already-vendored `chain`, `common`, `reflect` (the avatar state/record reads) and `sha256` (through reflect.h); no stdio, no new platform surface at all. Wired like Stage C and the dream port: the session-held body is bound at `tpw_pet_open` to the session's avatar (`g_avatar`) and journal (`g_sess.sys.journal`), and `pchie_body_open` seals the BODY_BOOTSTRAP (event 33) exactly once on the first open of a stateless body, never re-sealed (a restored body is marked opened without sealing); `tpw_pet_close` resets the binding with the session. Its transitions seal BODY_STATE (event 32). Event 31 is the dream module's PONDER OWED; the body's codes were ratified natively as 32/33 for that reason. API: `tpw_pet_body_snapshot` (+ `is_open`), the appearance getters (`appearance_state`, `form`, `digest`, `outfit_count`/`outfit`, `accessory_count`/`accessory`), the AnimState getters (position, facing, posture, activity, animation, frame, tick lo/hi, clip tick), the component getters (`component_count`, `comp_present`, `comp_anchor_x/y`, `comp_part`), the composed-expression getters (`expr_top`, `expr_top_value`, `expr_eye/mouth/head/posture_mod/arms/indicator`), the verbs `tpw_pet_body_tick`, `tpw_pet_body_step`, `tpw_pet_body_apply`, `tpw_pet_body_update_expression`, and the ten vocabulary name getters. The page reports the room's activity execution through these verbs (one step per completed journey with the full anchor delta, one apply per pose, one tick per page tick, one alignment apply when the engine loads) and reads the worn outfit from the body's appearance getters; the gaps in that agreement are named in BUILD-REPORT.md. Fail-closed throughout: plain -1 + `tpw_last_error` |
 | `src/harness/glimmer_process.c` | REDESIGN | fork/exec/pipe child-process engine driver (CreateProcess on Windows). A browser tab has no child processes: replaced by the in-process adapter, `src/tpw_adapter.c`, behind the same `pchie_rec_interp_ops` table |
 
+## The generation campaign (2026-12-08, JD's order: builds 1 to 5)
+
+Generation landed as the port's OWN new modules (not vendored; there is
+no upstream counterpart yet, so there is nothing to diverge from... the
+convergence direction runs the other way, and the C shapes here follow
+JD's pipeline rule: the native-shaped C interface first, the web bridge
+wearing the same shape):
+
+| Module | What it is |
+|---|---|
+| `src/gen/qwen_tok.{h,c}` | Qwen-family byte-level BPE tokenizer in pure C. The definition is NOT compiled in: `qwen_tok_load` consumes a compact QWT1 table generated from a checkpoint's tokenizer.json by `test/make_qwen_tok_table.py` (3,170,792 bytes for Qwen2.5-1.5B-Instruct; the same loader serves Qwen3's table). Byte-exact parity against the reference `tokenizers` library: 76/76 fixed corpus cases and 3000/3000 seeded fuzz cases on BOTH checkpoints, encode and decode (`test/tok_test.c`, vectors in `test/tok-vectors/`). One stated limit: tokenizer.json declares an NFC normalizer; this encoder does not renormalize and expects NFC input. |
+| `src/gen/qwen_fwd.{h,c}` | The Qwen2.5 forward pass (Qwen2ForCausalLM: 28 layers, hidden 1536, 12q/2kv GQA, head_dim 128, intermediate 8960, RoPE theta 1e6 rotate-half, RMSNorm eps 1e-6, SwiGLU, q/k/v biases, tied embeddings) over a packed U4 pack (flag 8 only), computing on the packed weights through NTSE's `u_pack.h` surface: codes stream in row blocks and decode on the fly, nothing is expanded wholesale. KV cache bounded at 2048 positions, push fails closed beyond it. Verified natively against an independent same-pack numpy reference: identical greedy ids, token for token (`test/fwd_test.c`). No bf16 reference exists on the bench (no torch), so pack-vs-bf16 divergence is unmeasured, not assumed. The U4 pack is coarse (manifest rel L2 median 0.126) and the verified output shows it early ("The capital of France is 1"); that is the pack speaking, both implementations agree. Speed is scalar-doctrine: about 5.3 s/token natively on the shared bench; this is a correctness build. |
+| `src/pchie/being_gen.c` + `include/pchie_c/gen.h` | GENERATE as a harness operation, shaped like the dream/body modules: bound to the session journal, fail-closed, one terminal seal per generation. Event code **34 GENERATE** (the ledger now runs: reflective 23..26, rest/dream 27..31, body 32/33, generate 34). Payload: pack generation hash, the caller's seed, prompt token count + SHA-256 over the prompt ids, the sampling parameters in milli fixed point, the produced token ids (EOS included), the stop reason. Sampling is the module's own splitmix64 stream seeded ONLY from the sealed seed; temperature 0 is greedy argmax, ties to the lowest id. Hard caps: 512 produced tokens, 4096 prompt tokens. A failed generation seals nothing. Prompt construction is the CALLER's business (persona conditioning is composed into the prompt string by the caller; the seal hashes the exact prompt ids used). |
+| `src/tpw_api.c` generation section | The boundary: `tpw_being_gen_init` (opens the forward on a memfs pack path, loads the QWT1 table from a memfs entry, opens the gen handle bound to the session journal when one is open; rebound at every `tpw_being_open`, unbound at `tpw_being_close`), `tpw_being_gen_begin` (prompt as bytes, the u64 seed as two 32-bit halves), `tpw_being_gen_next`, `tpw_being_gen_output_text` (the decoded text so far; the stop tokens are skipped in this TEXT surface only, the sealed ids carry them), `tpw_being_gen_state` (the page contract's numbering: 0 unbound, 1 ready, 2 generating, 3 done, -1 error; the module's own 0/1/2 is translated at this line), plus stop-reason and output-id getters and `tpw_being_gen_close`. |
+
+Two honest scopings. (a) Generation v1 does NOT run through the
+adapter's `interpret` op or the metacognate compose placeholder: the
+gen handle binds the pack given to `tpw_being_gen_init` directly, one
+pack speaking through the harness. The two-hemisphere interpret/compose
+layer is designed for (the gen payload already seals the pack
+generation) but is not what v1 does, and `interpret` still refuses with
+its plain-words error. (b) The web bridge's `memfsAdd` had a live bug
+this campaign caught: it freed the allocation it had just registered
+as a memfs ref, leaving the entry aliasing reusable memory; the
+forward pass's KV allocation then overwrote the registered tokenizer
+table and the first integrated `genInit` failed closed on the
+corruption. `memfsAdd` no longer frees on success (ownership passes to
+the memfs entry, exactly the ref semantics above); the coordinator's
+real-pack check (`test/gen_wasm_check.mjs`, needs the local pack, runs
+in minutes at wasm speed) is the regression proof.
+
 ### The adapter (`tpw_adapter.c`)
 
 - `load_pack`: verify-then-bind. UDEC packs verify with `ud_open`, uniform
@@ -351,6 +382,11 @@ not:
 1. The transformer forward (from `nq2_glimmer_live.c`): attention, KV cache,
    sampling, standing on the decode + DTC layers here; `interpret` then stops
    refusing. Includes the tokenizer table feed for `glimmer_tok.h`.
+   (2026-12-08: the Qwen2.5 forward + tokenizer + GENERATE op landed as
+   the port's own modules, see the generation campaign section above;
+   what remains of this item is the GLIMMER forward behind `interpret`
+   itself, the two-hemisphere composition, and the Qwen3/Nemotron
+   architectures.)
 2. Upstream: adopt the flag-32 extension into bolt-pch-ie's `nq2_stream`
    (diff enclosed, round-trip verified; see the seat-gap section). The
    port side is done: UDEC seats through the harness's journal-sealed

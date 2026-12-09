@@ -561,11 +561,18 @@ function createEngineBridge(opts) {
       if (typeof ex.tpw_memfs_add !== 'function') return { ok: false, missing: true, error: 'tpw_memfs_add export missing' };
       var data = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes || []);
       var dp = writeBytes(data);
-      try {
-        var rc = withStr(name, function (np) { return ex.tpw_memfs_add(np, dp, data.length); });
-        if (rc !== 0) return fail('tpw_memfs_add');
-        return { ok: true, name: name, bytes: data.length };
-      } finally { ex.tpw_free(dp); }
+      var rc = withStr(name, function (np) { return ex.tpw_memfs_add(np, dp, data.length); });
+      if (rc !== 0) { ex.tpw_free(dp); return fail('tpw_memfs_add'); }
+      /* NO free on success: tpw_memfs_add registers a ref entry, a
+       * zero-copy alias of this very allocation (see PORT-INVENTORY,
+       * the platform shim). Freeing it would leave the entry pointing
+       * at reusable memory, and the next engine allocation would
+       * overwrite the registered bytes (this exact failure killed the
+       * first integrated genInit: the forward pass's KV allocation
+       * landed on the freed tokenizer table). Ownership of the
+       * allocation passes to the memfs entry; registering the same
+       * name again replaces the ref. */
+      return { ok: true, name: name, bytes: data.length };
     },
     genState: function () {
       if (!ex || !this.genAvailable()) return -1;

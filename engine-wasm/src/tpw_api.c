@@ -53,6 +53,20 @@
  *                 body ever seals. Transitions and steps seal
  *                 BODY_STATE (32). Event codes 32..33 (body.h). Same
  *                 fail-closed convention.
+ *   generation  : tpw_being_gen_init (bind a pack + tokenizer table to
+ *                 the GENERATE op), tpw_being_gen_begin, tpw_being_gen_next,
+ *                 tpw_being_gen_output_text (+ stop reason / output id
+ *                 getters), tpw_being_gen_state, tpw_being_gen_close. The
+ *                 generator is held alongside the session exactly like
+ *                 the dreamer: its handle borrows the forward pass and
+ *                 the tokenizer, is bound to the session's journal when
+ *                 one is open (rebound at every tpw_being_open, unbound
+ *                 at tpw_being_close), and a completed generation seals
+ *                 one GENERATE record (event 34, gen.h). State numbers
+ *                 at this boundary are the page contract's: 0 unbound,
+ *                 1 ready, 2 generating, 3 done, -1 error (the module's
+ *                 own 0/1/2 numbering is translated here). Same
+ *                 fail-closed convention.
  *   tests       : tpw_test_make_udec_pack, tpw_test_make_uniform_pack,
  *                 tpw_selftest
  *
@@ -78,6 +92,9 @@
 #include "pchie_c/reflect.h"
 #include "pchie_c/dream.h"
 #include "pchie_c/body.h"
+#include "pchie_c/gen.h"
+#include "gen/qwen_fwd.h"
+#include "gen/qwen_tok.h"
 
 #define TPW_DEFAULT_SEAT_FAMILY 32   /* UDEC */
 #define TPW_DEFAULT_SEAT_BITS 8      /* UDEC8; UDEC12 is the step-up */
@@ -299,6 +316,23 @@ static void tpw_body_reset(void);
  * body holder through this accessor. */
 static pchie_body *tpw_body_holder(void);
 
+/* The generation holder (defined with its API, further down). Unlike
+ * the holders above it is NOT created at session open: the page binds
+ * it explicitly with tpw_being_gen_init once a pack and a tokenizer
+ * table are loaded. What session open/close own is only its journal
+ * binding, rebound here so a completed generation always seals into
+ * the CURRENT session's journal, and unbound at close so the handle
+ * never points into a closed session. */
+static qwen_fwd *g_gen_fwd;
+static qwen_tok *g_gen_tok;
+static pchie_gen *g_gen;
+static void tpw_gen_bind(void) {
+    if (g_gen) pchie_gen_bind_journal(g_gen, &g_sess.sys.journal);
+}
+static void tpw_gen_unbind(void) {
+    if (g_gen) pchie_gen_bind_journal(g_gen, NULL);
+}
+
 int tpw_being_open(const char *self_dir, const char *persona) {
     if (g_being_open) { pchie_being_session_close(&g_sess); g_being_open = 0; }
     memset(&g_sess, 0, sizeof g_sess);
@@ -319,6 +353,7 @@ int tpw_being_open(const char *self_dir, const char *persona) {
     if (tpw_reflect_bind() != 0) return -1;
     if (tpw_dream_bind() != 0) return -1;
     if (tpw_body_bind() != 0) return -1;
+    tpw_gen_bind();
     if (self_dir && *self_dir) {
         if (!pchie_being_session_load_self(&g_sess, self_dir, persona ? persona : "", &err)) {
             set_err(err.msg);
@@ -328,6 +363,7 @@ int tpw_being_open(const char *self_dir, const char *persona) {
     return 0;
 }
 void tpw_being_close(void) {
+    tpw_gen_unbind();
     tpw_reflect_reset();
     tpw_dream_reset();
     tpw_body_reset();
@@ -943,6 +979,145 @@ int tpw_being_body_head_name(int v, char *out, size_t cap) { return tpw_body_nam
 int tpw_being_body_posture_mod_name(int v, char *out, size_t cap) { return tpw_body_name(pchie_posture_modifier_name, v, out, cap, "tpw_being_body_posture_mod_name"); }
 int tpw_being_body_arm_name(int v, char *out, size_t cap) { return tpw_body_name(pchie_arm_position_name, v, out, cap, "tpw_being_body_arm_name"); }
 int tpw_being_body_indicator_name(int v, char *out, size_t cap) { return tpw_body_name(pchie_indicator_name, v, out, cap, "tpw_being_body_indicator_name"); }
+
+/* ---------------- generation API ----------------
+ * The boundary over pchie_gen (event 34, gen.h), qwen_fwd (the Qwen2.5
+ * forward pass over a packed U4 pack) and qwen_tok (the Qwen BPE
+ * tokenizer). The page's contract, fixed with the web lane:
+ *   tpw_being_gen_init(pack_path, tok_path): open the forward pass on
+ *     the pack at pack_path (read through the stdio shim over the
+ *     memfs, the nq2_stream style) and load the tokenizer from the
+ *     QWT1 table registered in the memfs under tok_path, then open the
+ *     GENERATE handle over both, bound to the session journal when a
+ *     session is open (NULL journal otherwise: an unsealed run, the
+ *     avatar convention). Any previous binding is closed first.
+ *   tpw_being_gen_begin(prompt, prompt_len, seed_lo, seed_hi,
+ *     max_tokens, temperature_milli, top_k, top_p_milli): the prompt
+ *     arrives as bytes (not NUL-terminated); the seed arrives as two
+ *     32-bit halves of one u64. 0 on success.
+ *   tpw_being_gen_next(): the next token id, or -1 when the generation
+ *     finished (the GENERATE record sealed by that call) or failed
+ *     (state -1 here, the reason in tpw_last_error).
+ *   tpw_being_gen_output_text(out, cap): the decoded text of the ids
+ *     produced so far; returns the byte count excluding the NUL. The
+ *     stop tokens (the EOS set) are skipped in this TEXT surface only,
+ *     as chat displays do; the sealed record and the id getters below
+ *     carry every produced id, EOS included.
+ *   tpw_being_gen_state(): 0 unbound, 1 ready, 2 generating, 3 done,
+ *     -1 error (translated from the module's numbering at this line).
+ * Fail-closed throughout, like the siblings. */
+static void tpw_gen_reset(void) {
+    if (g_gen) pchie_gen_close(g_gen);
+    g_gen = NULL;
+    if (g_gen_fwd) qwen_fwd_close(g_gen_fwd);
+    g_gen_fwd = NULL;
+    if (g_gen_tok) qwen_tok_free(g_gen_tok);
+    g_gen_tok = NULL;
+}
+int tpw_being_gen_init(const char *pack_path, const char *tok_path) {
+    tpw_gen_reset();
+    if (!pack_path || !*pack_path || !tok_path || !*tok_path) {
+        set_err("tpw_being_gen_init: a pack path and a tokenizer table path are required");
+        return -1;
+    }
+    if (qwen_fwd_open(&g_gen_fwd, pack_path) != 0) {
+        char b[512];
+        snprintf(b, sizeof b, "tpw_being_gen_init: the forward pass refused the pack at %s", pack_path);
+        set_err(b);
+        tpw_gen_reset();
+        return -1;
+    }
+    tpw_mfile *tf = tpw_memfs_find(tok_path);
+    if (!tf || tf->is_dir) {
+        char b[512];
+        snprintf(b, sizeof b, "tpw_being_gen_init: no tokenizer table in the memory file system at %s", tok_path);
+        set_err(b);
+        tpw_gen_reset();
+        return -1;
+    }
+    if (qwen_tok_load(&g_gen_tok, tf->data, (unsigned long)tf->len) != 0) {
+        set_err("tpw_being_gen_init: the tokenizer table is malformed");
+        tpw_gen_reset();
+        return -1;
+    }
+    pchie_err err;
+    pchie_err_clear(&err);
+    if (pchie_gen_open(&g_gen, g_being_open ? &g_sess.sys.journal : NULL,
+                       g_gen_fwd, g_gen_tok, &err) != 0) {
+        set_err(err.msg);
+        tpw_gen_reset();
+        return -1;
+    }
+    return 0;
+}
+int tpw_being_gen_begin(const char *prompt, int prompt_len, uint32_t seed_lo, uint32_t seed_hi,
+                        int max_tokens, int temperature_milli, int top_k, int top_p_milli) {
+    if (!g_gen) { set_err("tpw_being_gen_begin: generation is not bound (tpw_being_gen_init first)"); return -1; }
+    if (!prompt || prompt_len < 0) { set_err("tpw_being_gen_begin: a prompt is required"); return -1; }
+    char *buf = (char *)malloc((size_t)prompt_len + 1);
+    if (!buf) { set_err("tpw_being_gen_begin: out of memory"); return -1; }
+    memcpy(buf, prompt, (size_t)prompt_len);
+    buf[prompt_len] = '\0';
+    unsigned long long seed = ((unsigned long long)seed_hi << 32) | (unsigned long long)seed_lo;
+    pchie_err err;
+    pchie_err_clear(&err);
+    int rc = pchie_gen_begin(g_gen, buf, seed, max_tokens, temperature_milli, top_k, top_p_milli, &err);
+    free(buf);
+    if (rc != 0) { set_err(err.msg); return -1; }
+    return 0;
+}
+int tpw_being_gen_next(void) {
+    if (!g_gen) { set_err("tpw_being_gen_next: generation is not bound"); return -1; }
+    int t = pchie_gen_next(g_gen);
+    if (t < 0 && pchie_gen_state(g_gen) == PCHIE_GEN_STATE_ERROR) set_err(pchie_gen_error(g_gen));
+    return t;
+}
+int tpw_being_gen_output_text(char *out, int cap) {
+    if (!g_gen) { set_err("tpw_being_gen_output_text: generation is not bound"); return -1; }
+    if (!out || cap <= 0) { set_err("tpw_being_gen_output_text: an output buffer is required"); return -1; }
+    const int *ids = NULL;
+    int count = 0;
+    if (pchie_gen_output_ids(g_gen, &ids, &count) != 0) { set_err("tpw_being_gen_output_text: no production to read"); return -1; }
+    if (count == 0) { out[0] = '\0'; return 0; }
+    /* The text surface skips the stop tokens; the sealed ids do not. */
+    int *vis = (int *)malloc((size_t)count * sizeof(int));
+    if (!vis) { set_err("tpw_being_gen_output_text: out of memory"); return -1; }
+    int nv = 0;
+    for (int i = 0; i < count; i++)
+        if (ids[i] != PCHIE_GEN_EOS_IM_END && ids[i] != PCHIE_GEN_EOS_ENDOFTEXT) vis[nv++] = ids[i];
+    int rc = nv ? qwen_tok_decode(g_gen_tok, vis, nv, out, cap) : (out[0] = '\0', 0);
+    free(vis);
+    if (rc == -2) return (int)strlen(out); /* truncated to the buffer; the bytes written are the answer */
+    if (rc < 0) { set_err("tpw_being_gen_output_text: decode failed"); return -1; }
+    return rc;
+}
+int tpw_being_gen_state(void) {
+    if (!g_gen) return 0; /* unbound */
+    int s = pchie_gen_state(g_gen);
+    if (s == PCHIE_GEN_STATE_IDLE) return 1;       /* ready */
+    if (s == PCHIE_GEN_STATE_GENERATING) return 2; /* generating */
+    if (s == PCHIE_GEN_STATE_DONE) return 3;       /* done */
+    return -1;                                     /* error */
+}
+int tpw_being_gen_stop_reason(void) {
+    if (!g_gen) { set_err("tpw_being_gen_stop_reason: generation is not bound"); return -1; }
+    return pchie_gen_stop_reason(g_gen);
+}
+int tpw_being_gen_output_count(void) {
+    if (!g_gen) return -1;
+    const int *ids = NULL;
+    int count = 0;
+    if (pchie_gen_output_ids(g_gen, &ids, &count) != 0) return -1;
+    return count;
+}
+int tpw_being_gen_output_id(int i) {
+    if (!g_gen) return -1;
+    const int *ids = NULL;
+    int count = 0;
+    if (pchie_gen_output_ids(g_gen, &ids, &count) != 0 || i < 0 || i >= count) return -1;
+    return ids[i];
+}
+void tpw_being_gen_close(void) { tpw_gen_reset(); }
 
 /* ---------------- synthetic pack writers (tests + demos) ---------------- */
 /* One shared container writer for both families: the on-disk layout is the

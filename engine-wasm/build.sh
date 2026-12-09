@@ -50,9 +50,13 @@ compile shim/tpw_rt.c
 compile_libm shim/tpw_libm.c
 
 # vendored sources (byte-identical copies; see PORT-INVENTORY.md)
-for f in sha256 common chain pillars metacognate nq2_stream being_seat being_session being_engine_setup interleave_text reflect dream body; do
+for f in sha256 common chain pillars metacognate nq2_stream being_seat being_session being_engine_setup interleave_text reflect dream body being_gen; do
     compile "src/pchie/$f.c"
 done
+
+# the generation campaign's own code: the Qwen tokenizer and forward pass
+compile src/gen/qwen_tok.c
+compile src/gen/qwen_fwd.c
 
 # the port's own code: in-process adapter + exported API
 compile src/tpw_adapter.c
@@ -88,6 +92,8 @@ tpw_being_body_expr_indicator tpw_being_body_tick tpw_being_body_step tpw_being_
 tpw_being_body_facing_name tpw_being_body_posture_name tpw_being_body_activity_name tpw_being_body_clip_name
 tpw_being_body_eye_name tpw_being_body_mouth_name tpw_being_body_head_name tpw_being_body_posture_mod_name
 tpw_being_body_arm_name tpw_being_body_indicator_name
+tpw_being_gen_init tpw_being_gen_begin tpw_being_gen_next tpw_being_gen_output_text tpw_being_gen_state
+tpw_being_gen_stop_reason tpw_being_gen_output_count tpw_being_gen_output_id tpw_being_gen_close
 tpw_test_make_udec_pack tpw_test_make_uniform_pack tpw_selftest
 exp log sin cos tanh pow atan2 sqrt floor"
 EXARGS=""
