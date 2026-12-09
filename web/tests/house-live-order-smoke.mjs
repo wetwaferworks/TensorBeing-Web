@@ -377,7 +377,7 @@ function countInRect(x0, y0, x1, y1, pred) {
   return n;
 }
 const isSofaGold = (px) => px[3] > 200 && px[0] > 200 && px[1] > 130 && px[1] < 195 && px[2] > 30 && px[2] < 110;
-const isRugViolet = (px) => px[3] > 200 && px[0] > 90 && px[0] < 170 && px[1] > 50 && px[1] < 120 && px[2] > 160;
+const isRunnerMagenta = (px) => px[3] > 200 && px[0] > 150 && px[1] < 95 && px[2] > 60 && px[2] < 150;
 const isGinger = (px) => px[3] > 200 && px[0] > 180 && px[1] > 100 && px[1] < 180 && px[2] < 110;
 function snap(x, y) { eng.camera.setFree(true); eng.camera.snapTo(x, y); eng.render(); }
 
@@ -387,8 +387,12 @@ snap(160, 197);
 {
   const gold = countInRect(258 - 160, 252 - 197, 258 - 160 + 84, 252 - 197 + 42, isSofaGold);
   check(gold > 200, 'frame home: the sofa gold shows in the home view (' + gold + ' px)');
-  const rug = countInRect(320 - 160 - 40, 317 - 197 - 20, 320 - 160 + 40, 317 - 197 + 20, isRugViolet);
-  check(rug > 150, 'frame home: the rug decal shows under the being (' + rug + ' px)');
+  /* The violet home rug is painted first, then the hall runner
+   * over it (the production scene's own layering, same in the
+   * campaign frames): the decal layer's witness at the being's
+   * feet is the runner's magenta beside the being. */
+  const runner = countInRect(320 - 160 - 55, 317 - 197 - 20, 320 - 160 - 15, 317 - 197 + 20, isRunnerMagenta);
+  check(runner > 150, 'frame home: the runner decal shows at the being’s feet (' + runner + ' px)');
   const framePath = path.join(HERE, 'frames', 'frame-live-home.png');
   fs.mkdirSync(path.join(HERE, 'frames'), { recursive: true });
   fs.writeFileSync(framePath, encodePNG(view));

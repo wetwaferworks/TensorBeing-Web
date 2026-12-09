@@ -574,13 +574,28 @@ Engine.prototype.stop = function () {
 };
 
 /* ================= exports ================= */
+/* The art lanes load BEFORE this file in the page (index.html:
+ * art-tiles.js, art-chars.js, then house-engine.js) and register
+ * PXH.artA / PXH.chars onto the shared window.PXH object. This
+ * block must ADOPT those registrations, never clobber them:
+ * replacing root.PXH wholesale here once left the live page with
+ * artA null (no furniture pieces, no decals, Miso and JD undrawn)
+ * while every battery, which injects this file first, stayed
+ * green. Merge: keep whatever the earlier lanes registered, then
+ * lay the engine's own exports over it. */
+var priorPXH = root.PXH || {};
 var PXH = {
   kit: kit, makeCanvas: makeCanvas, setCanvasFactory: setCanvasFactory,
   shade: shade, hash2: hash2, drawMap: drawMap,
   Engine: Engine, Camera: Camera,
   STEP: STEP,
-  artA: null   /* the art lane registers {PIECES, ...} here when it lands */
+  artA: priorPXH.artA || null   /* the art lane registers {PIECES, ...} here when it lands */
 };
+for (var priorKey in priorPXH) {
+  if (Object.prototype.hasOwnProperty.call(priorPXH, priorKey) && !(priorKey in PXH)) {
+    PXH[priorKey] = priorPXH[priorKey];
+  }
+}
 root.PXH = PXH;
 if (typeof module !== 'undefined' && module.exports) module.exports = PXH;
 
