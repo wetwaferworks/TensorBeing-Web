@@ -5035,12 +5035,42 @@ function setBeingGround(ptPct, legSec){
   }
   positionBeingOverlays();
 }
+/* The .actorcap overlays live in the room scene, whose box the
+ * canvas fills: their % coordinates are VIEWPORT percentages, so
+ * an anchor must be computed through the camera from the actor's
+ * live ground point. (This once positioned them in world-percent
+ * space: with a 320x240 viewport into the 640x480 world, the
+ * being's ponder caption landed up and to the LEFT of the being
+ * with its anchor at the being's feet, and it never followed.)
+ * liftPx is how far above the ground point the element's bottom
+ * edge sits; the CSS translate(-50%,-100%) does the rest. */
+function overlayAnchor(wx, wy, liftPx){
+  var eng = house.engine;
+  var cam = eng ? eng.camera : null;
+  var vw = cam ? cam.viewW : 320, vh = cam ? cam.viewH : 240;
+  return { left: (wx - (cam ? cam.x : 0)) / vw * 100,
+           top: (wy - liftPx - (cam ? cam.y : 0)) / vh * 100 };
+}
 function positionBeingOverlays(){
-  var x = house.beingPos.x / 6.4, y = house.beingPos.y / 4.8;
-  [['beingCaption', 15], ['sleepZ', 13], ['dreamFrag', 17]].forEach(function(pair){
+  var eng = house.engine;
+  var being = eng && eng.actor('being');
+  var bx = being ? being.x : house.beingPos.x, by = being ? being.y : house.beingPos.y;
+  [['beingCaption', 54], ['sleepZ', 62], ['dreamFrag', 74]].forEach(function(pair){
     var el = document.getElementById(pair[0]);
-    if (el) { el.style.left = x + '%'; el.style.top = Math.max(2, y - pair[1]) + '%'; }
+    if (el) { var p = overlayAnchor(bx, by, pair[1]); el.style.left = p.left + '%'; el.style.top = p.top + '%'; }
   });
+  var cap = document.getElementById('catCaption');
+  if (cap && !cap.hidden) {
+    var miso = eng && eng.actor('miso');
+    var mx = miso ? miso.x : catPos.x * 6.4, my = miso ? miso.y : catPos.y * 4.8;
+    var mp = overlayAnchor(mx, my, 34);
+    cap.style.left = mp.left + '%'; cap.style.top = mp.top + '%';
+  }
+  var jcap = document.getElementById('jdCaption');
+  if (jcap && !jcap.hidden) {
+    var jd = eng && eng.actor('jd');
+    if (jd) { var jp = overlayAnchor(jd.x, jd.y, 54); jcap.style.left = jp.left + '%'; jcap.style.top = jp.top + '%'; }
+  }
 }
 /* ---- actor draws ---- */
 function drawBeingActor(ctx, sx, sy, tSec){
@@ -5189,6 +5219,7 @@ function buildHouse(){
     var being = eng.addActor({ id: 'being', x: house.beingPos.x, y: house.beingPos.y, speed: 120, draw: drawBeingActor });
     eng.camera.target = being;   /* the calm follow: lerp + clamp, never a snap */
     eng.addActor({ id: 'miso', x: catPos.x * 6.4, y: catPos.y * 4.8, speed: 60, draw: drawMisoActor });
+    eng.addUpdatable(function(){ positionBeingOverlays(); });  /* speech rides the actors, through the camera, every step */
     STATIONS.forEach(function(st){ eng.addHitRegion({ id: 'station:' + st.id, x: st.hit.x, y: st.hit.y, w: st.hit.w, h: st.hit.h }); });
     Object.keys(CATSPOT_HITS).forEach(function(spot){
       var r = CATSPOT_HITS[spot];
@@ -5210,8 +5241,26 @@ function buildHouse(){
 var traveling = false;
 var travelTimer = null;
 var lastInteract = Date.now();
+/* The ruled stroll (art-study law): 48 px/s, one full walk cycle
+ * per 16px traveled (the engine advances walkPhase by
+ * distance/16 itself). A journey's duration is its ROUTE LENGTH
+ * at that speed, so a cross-house walk visibly takes real
+ * seconds, doorway by doorway. Under prefers-reduced-motion the
+ * walk becomes a brisk glide (240 px/s) that still traverses the
+ * whole route frame by frame; it never snaps. (This replaces a
+ * fixed 3300ms for any journey, and a 60ms total under reduced
+ * motion, which set leg speeds in the thousands of px/s: the
+ * teleport JD reported.) */
+var STROLL_PX_S = 48, GLIDE_PX_S = 240;
+function travelSpeed(){
+  return (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) ? GLIDE_PX_S : STROLL_PX_S;
+}
+/* Expected duration (ms) of the journey travelTo last started;
+ * travelPromise's safety timeout reads it, so the fallback scales
+ * with the journey instead of assuming a fixed-length trip. */
+var currentTravelMs = 0;
 function travelMs(){
-  return (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) ? 60 : 3300;
+  return currentTravelMs > 0 ? currentTravelMs : 3300;
 }
 var PLACE_LABELS = {
   home:'the rug', closet:'the closet', mirror:'the mirror',
@@ -5230,12 +5279,19 @@ function travelTo(place, done){
    * The environment drives this (Brief section 8); no inference is
    * involved in a single step. The route goes through doorways:
    * computeTravelPath returns the doorway waypoints between the two
-   * rooms, and the walk visits each in turn within the same total
-   * travel time a single-room walk used to take. */
+   * rooms, and the walk visits each in turn. Each leg lasts its own
+   * route distance at the travel speed, so a long journey takes
+   * longer than a short hop, at one honest pace throughout. */
   var pts = computeTravelPath(beingPlace, place);
   lastTravelPath = pts.slice();
-  var total = travelMs();
-  var legMs = Math.max(10, Math.round(total / pts.length));
+  var speed = travelSpeed();
+  var prevPt = ANCHORS[beingPlace] || pts[0];
+  var legSecs = pts.map(function(pt){
+    var d = Math.hypot((pt.x - prevPt.x) * 6.4, (pt.y - prevPt.y) * 4.8);
+    prevPt = pt;
+    return Math.max(0.05, d / speed);
+  });
+  currentTravelMs = Math.round(legSecs.reduce(function(s, v){ return s + v; }, 0) * 1000);
   traveling = true;
   if (travelTimer) clearTimeout(travelTimer);
   var idx = 0;
@@ -5247,19 +5303,21 @@ function travelTo(place, done){
       if (done) done();
       return;
     }
-    var pt = pts[idx]; idx += 1;
+    var pt = pts[idx];
+    var legSec = legSecs[idx]; idx += 1;
     var fromA = ANCHORS[beingPlace] || pt;
     var tdx = pt.x - fromA.x, tdy = pt.y - fromA.y;
     if (tdx || tdy) bodyFacing = Math.abs(tdx) > Math.abs(tdy)
       ? (tdx > 0 ? 'right' : 'left') : (tdy > 0 ? 'down' : 'up');
     bodySetPose('walk');
     /* The engine actor walks the leg: its target is the waypoint,
-     * its speed the leg distance over the leg's seconds, so the
-     * picture arrives when this timer does. The timing spine
-     * (travelMs total, per-leg setTimeout, done -> visitStation)
-     * is unchanged. */
-    setBeingGround(pt, legMs / 1000);
-    travelTimer = setTimeout(step, legMs);
+     * its speed the leg distance over the leg's seconds (the
+     * travel speed, by construction), so the picture arrives when
+     * this timer does. The timing spine (per-leg setTimeout,
+     * done -> visitStation) is unchanged; only the durations are
+     * per-leg distances now instead of one fixed total. */
+    setBeingGround(pt, legSec);
+    travelTimer = setTimeout(step, Math.round(legSec * 1000));
   };
   step();
 }
@@ -7045,9 +7103,11 @@ function jdBubble(text){
   var v = VISITORS.jd;
   var cap = document.getElementById(v.captionId);
   if (!cap) return;
-  cap.style.left = v.pos.x + '%'; cap.style.top = Math.max(2, v.pos.y - 14) + '%';
   cap.textContent = text;
   cap.hidden = false;
+  var jdA = house.engine && house.engine.actor('jd');
+  var jp = jdA ? overlayAnchor(jdA.x, jdA.y, 54) : overlayAnchor(v.pos.x * 6.4, v.pos.y * 4.8, 54);
+  cap.style.left = jp.left + '%'; cap.style.top = jp.top + '%';
   if (jdCaptionTimer) clearTimeout(jdCaptionTimer);
   jdCaptionTimer = setTimeout(function(){ cap.hidden = true; }, 5200);
 }
@@ -7391,9 +7451,9 @@ function catMoveTo(x, y, fast){
 function catSay(text, ms){
   var cap = document.getElementById('catCaption');
   if (!cap) return;
-  cap.style.left = catPos.x + '%'; cap.style.top = Math.max(2, catPos.y - 13) + '%';
   cap.textContent = text;
   cap.hidden = false;
+  positionBeingOverlays();  /* anchors the caption over Miso, through the camera */
   if (catCaptionTimer) clearTimeout(catCaptionTimer);
   catCaptionTimer = setTimeout(function(){ cap.hidden = true; }, ms || 2600);
 }
