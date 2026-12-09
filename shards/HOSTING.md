@@ -8,22 +8,63 @@ loader configuration the site needs.
 
 ## Loader configuration (the whole contract)
 
-`loader.js` `UrlSource` takes one base URL per model. It fetches the
-manifest from `base + "<generation>.manifest.json"` and each shard from
-`base + "<generation>-sNNNN.nq2s"`, verifying every shard's SHA-256
-against the manifest before any tensor is read.
+`loader.js` `ShardPack` reads through any source object with
+`get(name)`; `UrlSource` (one base URL per model) is the generic
+one, used by the node-side tooling against local servers. Every
+shard's SHA-256 is verified against the manifest before any tensor
+is read, whichever source serves the bytes.
 
-```js
-import { UrlSource, ShardLoader } from "./shards/loader.js";
+The **web page's** hosted route is narrower, because a browser is
+not Node: see the CORS diagnosis below. As shipped (2026-12-09),
+`web/app.js` `genLoadHosted` fetches, for Model 2:
 
-// pick one model:
-const source = new UrlSource(MODEL.baseUrl);
-const manifest = await (await fetch(MODEL.baseUrl + MODEL.manifest)).json();
-const loader = new ShardLoader(manifest, [source]);
-```
+- the manifest **same-origin**: `shards/manifests/5ffe91cf6e137a3d.manifest.json`
+  in this repository, held to the recorded generation and pack
+  SHA-256 before anything trusts it;
+- the tokenizer table **same-origin**: `engine-wasm/test/tok-vectors/qwen25.qwt`
+  in this repository (the file the release asset was uploaded
+  from), held to its recorded length and SHA-256;
+- the shards through the **GitHub API asset index**: the
+  release-by-tag lookup (`api.github.com`, which answers with
+  `Access-Control-Allow-Origin: *`) resolves each shard's asset
+  URL, and the loader streams them in order, verifying each
+  shard's SHA-256 exactly as with any other source.
 
-Release asset URLs follow GitHub's fixed pattern:
-`https://github.com/wetwaferworks/TensorBeing-Web/releases/download/<tag>/<filename>`
+Release asset URLs follow GitHub's fixed pattern
+(`https://github.com/wetwaferworks/TensorBeing-Web/releases/download/<tag>/<filename>`)
+for **browser navigation and non-browser tools**. They are not a
+fetch route for a web page, per the diagnosis below.
+
+## Browser CORS diagnosis (2026-12-09)
+
+Established in a real Chromium, from a page context, after the
+deployed site failed its live acceptance test in three browser
+environments while the Node proof passed (Node's fetch does not
+enforce CORS; a browser's does):
+
+| Route | In a browser |
+| --- | --- |
+| `github.com/.../releases/download/<tag>/<file>` | **Refused.** The 302 to release storage carries no `Access-Control-Allow-Origin`; the browser kills the fetch (`Failed to fetch`) before the manifest arrives. |
+| `api.github.com/.../releases/tags/<tag>` (metadata) | **Works.** HTTP 200, `Access-Control-Allow-Origin: *`. |
+| `api.github.com/.../releases/assets/<id>` with `Accept: application/octet-stream` | **Refused at the last hop.** Both redirects carry `Access-Control-Allow-Origin: *`, but the final payload response from release storage (an Azure-blob signed URL) carries none: `MissingAllowOriginHeader`. |
+| GitHub Pages payloads (any Pages site) | **Work.** Responses carry `Access-Control-Allow-Origin: *`. (This repo's own `*.github.io` address is unusable as a mirror: it redirects to the custom domain, and that redirect hop carries no CORS header.) |
+| Hugging Face Hub file resolve | **Works.** The 307 and the payload response both echo the request origin in `Access-Control-Allow-Origin` (small file and the LFS-shaped resolve chain both observed). |
+
+Conclusion: **GitHub release asset bytes cannot be downloaded by
+any web page today**, on either route. The page therefore loads
+what a browser lawfully can (above) and, when the shard fetch is
+refused, says so in those words. The remaining step is a hosting
+decision, not a code fix. Candidates, each verified CORS-clean or
+first-party above: a dedicated Pages-served weights mirror (Pages
+payloads are CORS-clean; costs a second repo carrying ~800 MB of
+binaries in git and stays under Pages' size guidance only for the
+one wired model), a Hugging Face Hub weights shelf (CORS-clean,
+the standard browser-model host; JD's HF shelf ruling is already
+pending), or a first-party relay under JD's own domain (full
+control; one more moving part to run). Until one is chosen, the
+local-file source remains the working way to bind the pack in a
+browser, and the hosted load's manifest, tokenizer, verification
+and journal stages all run for real.
 
 ## Model 1: Qwen3-1.7B, UDEC8
 
@@ -45,7 +86,7 @@ Release asset URLs follow GitHub's fixed pattern:
 - Shards: 25 files, `5ffe91cf6e137a3d-s0000.nq2s` ... `5ffe91cf6e137a3d-s0024.nq2s`
 - Generation: `5ffe91cf6e137a3d`
 - Pack SHA-256: `c057dfd7c81ebd794a7ecd43fc267cb63819172b69d26ce99d4f80720bb95239`
-- Tokenizer: `tokenizer-qwen2.5.qwt1` (asset in the same release, added 2026-12-09), 3,170,792 bytes, SHA-256 `1af4fd6101d914bc1344eef98d1bcd0436418f9eae5bec919d36d6db0186bdbc`. The QWT1 table the page's forward needs; the hosted load path fetches and verifies it from the release, so a visitor needs no local file.
+- Tokenizer: `tokenizer-qwen2.5.qwt1` (asset in the same release, added 2026-12-09), 3,170,792 bytes, SHA-256 `1af4fd6101d914bc1344eef98d1bcd0436418f9eae5bec919d36d6db0186bdbc`. The QWT1 table the page's forward needs. The hosted load path fetches it same-origin (the repository's `engine-wasm/test/tok-vectors/qwen25.qwt`, the file this asset was uploaded from) and verifies its length and SHA-256, so a visitor needs no local file; the release asset remains the canonical published copy.
 - Total hosted bytes: 796,049,688 (shards) + manifest + tokenizer
 - Format: U4 .nq2 (uniform family, flag 8, 4 bits), 338 tensors, 1,543,714,304 weights
 - Source model: `Qwen/Qwen2.5-1.5B-Instruct`, (c) Qwen / Alibaba, Apache License 2.0
@@ -67,7 +108,10 @@ Release asset URLs follow GitHub's fixed pattern:
 Weights converted with NTSE's own quantizers, validated with NTSE
 `pk_check` (container verify + generation recompute), decode spot-checked
 against the original bf16 checkpoints, sharded with `split_nq2`, and every
-shard SHA-256 verified against its manifest. The in-browser engine does
-not yet run the Qwen3, Qwen2.5, or Nemotron-Flash architectures...
-generation support is the follow-on work; the loader side needs only the
-base URL above.
+shard SHA-256 verified against its manifest. The in-browser engine runs
+the Qwen2.5 architecture (Model 2 is the wired web model); the Qwen3 and
+Nemotron-Flash packs are hosted for the native stack, and their
+architectures are not in the web forward. The loader side needs the
+route recorded above: same-origin manifest and tokenizer, the GitHub
+API asset index for the shards, and a CORS-clean mirror decision still
+open for the shard bytes themselves.

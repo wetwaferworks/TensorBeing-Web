@@ -1,0 +1,1402 @@
+{
+  "format": "nq2-shard-manifest",
+  "version": 1,
+  "created_by": "split_nq2 1.0",
+  "pack": {
+    "family": "uniform",
+    "flags": 8,
+    "bits": 4,
+    "container_version": 3,
+    "block": 128,
+    "generation": "5ffe91cf6e137a3d",
+    "pack_bytes": 796049688,
+    "pack_sha256": "c057dfd7c81ebd794a7ecd43fc267cb63819172b69d26ce99d4f80720bb95239",
+    "body_offset": 31232,
+    "tensor_count": 338,
+    "total_weights": 1543714304,
+    "total_groups": 12060268
+  },
+  "policy": { "target_bytes": 33554432, "max_bytes": 50331648 },
+  "shards": [
+    { "id": 0, "file": "5ffe91cf6e137a3d-s0000.nq2s", "pack_offset": 0, "bytes": 31232, "sha256": "85c79c39e302f374fc3d9d3e04d997905c941f9a77fc5a82ab139e162908ce72" },
+    { "id": 1, "file": "5ffe91cf6e137a3d-s0001.nq2s", "pack_offset": 31232, "bytes": 50331648, "sha256": "460467f765aff36b349937b45eaaba32fe6715b5d416045f5000ac345da33762" },
+    { "id": 2, "file": "5ffe91cf6e137a3d-s0002.nq2s", "pack_offset": 50362880, "bytes": 50331648, "sha256": "a9bbe426b5b9e4870d348ba221904e3359df28207e86d99a3bae93c931d9b9a7" },
+    { "id": 3, "file": "5ffe91cf6e137a3d-s0003.nq2s", "pack_offset": 100694528, "bytes": 26767360, "sha256": "e96cd8b138307128d3455bb0dec1a0e5982f60cbfd08169b9face78b49516e56" },
+    { "id": 4, "file": "5ffe91cf6e137a3d-s0004.nq2s", "pack_offset": 127461888, "bytes": 31227904, "sha256": "162c9fa0e88e87052e5dd2ecd284990e93bf5770c7260c091065fe9def5a4d6a" },
+    { "id": 5, "file": "5ffe91cf6e137a3d-s0005.nq2s", "pack_offset": 158689792, "bytes": 32649728, "sha256": "7afdfad07737a51adc0de76d881e68911b9cace219aa132913ceafba827c2334" },
+    { "id": 6, "file": "5ffe91cf6e137a3d-s0006.nq2s", "pack_offset": 191339520, "bytes": 32648704, "sha256": "093190f035f11bb2175bc193b246da4cc963f218709d54b2e729986e46f48c1f" },
+    { "id": 7, "file": "5ffe91cf6e137a3d-s0007.nq2s", "pack_offset": 223988224, "bytes": 31227904, "sha256": "8504943e66ccec2a04415608d51c09f7e25af83e5687f4c802b8c750aa3ef8a1" },
+    { "id": 8, "file": "5ffe91cf6e137a3d-s0008.nq2s", "pack_offset": 255216128, "bytes": 32649728, "sha256": "4830fc8062e85aec521b007e8df3e6cf0c276778512b175e1ee359baee691214" },
+    { "id": 9, "file": "5ffe91cf6e137a3d-s0009.nq2s", "pack_offset": 287865856, "bytes": 32648704, "sha256": "868d6df19400eadfba7b0401b75a251dcc650a6de4e092360ac260d19bb32f33" },
+    { "id": 10, "file": "5ffe91cf6e137a3d-s0010.nq2s", "pack_offset": 320514560, "bytes": 31227904, "sha256": "704527bdc48db6d75c4881060a9a80d62519f7d0bb7eb832912f86520136d405" },
+    { "id": 11, "file": "5ffe91cf6e137a3d-s0011.nq2s", "pack_offset": 351742464, "bytes": 32649728, "sha256": "a6c0a1d13f379653b8549c07faaf41d683298ab21b73a0e9f234dfa5670f4d05" },
+    { "id": 12, "file": "5ffe91cf6e137a3d-s0012.nq2s", "pack_offset": 384392192, "bytes": 32648704, "sha256": "97318b026b283fec465a0dd23a94e803f3c03df434a1c98a592c6a5856f0494a" },
+    { "id": 13, "file": "5ffe91cf6e137a3d-s0013.nq2s", "pack_offset": 417040896, "bytes": 31227904, "sha256": "9f6f40da50bb560eaf7cfc7db9dba433f9c4dc2416cbfd9c4801a58e4a97d232" },
+    { "id": 14, "file": "5ffe91cf6e137a3d-s0014.nq2s", "pack_offset": 448268800, "bytes": 32649728, "sha256": "01fd1deeceea01446d943719be8ec84f79694ebdada969877ee233bdf03aaf6f" },
+    { "id": 15, "file": "5ffe91cf6e137a3d-s0015.nq2s", "pack_offset": 480918528, "bytes": 32648704, "sha256": "b7580d5c6f3300b5377d7756d189ac6db9ae77b26795d8b7fc62fb77f87efcae" },
+    { "id": 16, "file": "5ffe91cf6e137a3d-s0016.nq2s", "pack_offset": 513567232, "bytes": 31227904, "sha256": "7b49ad0d8e60c3454ad11e545c3404454312f27967b4302a01e7eab8f45c271e" },
+    { "id": 17, "file": "5ffe91cf6e137a3d-s0017.nq2s", "pack_offset": 544795136, "bytes": 32649728, "sha256": "aac4c97cbeeeb6a125c852d3f6d0a7d7bfe230d99fb957207df95918e3e1bf74" },
+    { "id": 18, "file": "5ffe91cf6e137a3d-s0018.nq2s", "pack_offset": 577444864, "bytes": 32648704, "sha256": "757405bc21ea8a84f28816527b76bff1ff4a7a2aa7d465b7c14091bc48bfdfbe" },
+    { "id": 19, "file": "5ffe91cf6e137a3d-s0019.nq2s", "pack_offset": 610093568, "bytes": 31227904, "sha256": "60c1d02799b0977a640e42fa0b4869958f92bac076ea9cb8739977b9c86aafc2" },
+    { "id": 20, "file": "5ffe91cf6e137a3d-s0020.nq2s", "pack_offset": 641321472, "bytes": 32649728, "sha256": "80a4e703ce09d1959001b37bbecc90e6e42f2be8189257944fce3beca421a2d5" },
+    { "id": 21, "file": "5ffe91cf6e137a3d-s0021.nq2s", "pack_offset": 673971200, "bytes": 32648704, "sha256": "79a0e4e9a08ac285c486bc6bd06e80ba79ee1c4de724b6fcb6a0cf6504fec4dc" },
+    { "id": 22, "file": "5ffe91cf6e137a3d-s0022.nq2s", "pack_offset": 706619904, "bytes": 31227904, "sha256": "ef89daf037ede9c481201ff679b0f5f194e550e9efd84c38859763a0962ad25d" },
+    { "id": 23, "file": "5ffe91cf6e137a3d-s0023.nq2s", "pack_offset": 737847808, "bytes": 32649728, "sha256": "061fadb1bdb42c6c505e8aa6bbcf305647c9eafd6aa1d2a35a887ee07f287100" },
+    { "id": 24, "file": "5ffe91cf6e137a3d-s0024.nq2s", "pack_offset": 770497536, "bytes": 25552152, "sha256": "4ee1f67d2d140e27afbf3159e6fb2ef305dba2b23438ed5e604b2b313d759a8a" }
+  ],
+  "tensors": [
+    { "index": 0, "name": "model.embed_tokens.weight", "rows": 151936, "cols": 1536, "groups_per_row": 12,
+      "codes": { "pack_offset": 31232, "bytes": 116686848, "fragments": [ { "shard": 1, "shard_offset": 0, "bytes": 50331648 }, { "shard": 2, "shard_offset": 0, "bytes": 50331648 }, { "shard": 3, "shard_offset": 0, "bytes": 16023552 } ] },
+      "scales": { "pack_offset": 116718080, "bytes": 3646464, "fragments": [ { "shard": 3, "shard_offset": 16023552, "bytes": 3646464 } ] }
+    },
+    { "index": 1, "name": "model.layers.0.input_layernorm.weight", "rows": 1, "cols": 1536, "groups_per_row": 12,
+      "codes": { "pack_offset": 120364544, "bytes": 768, "fragments": [ { "shard": 3, "shard_offset": 19670016, "bytes": 768 } ] },
+      "scales": { "pack_offset": 120365312, "bytes": 24, "fragments": [ { "shard": 3, "shard_offset": 19670784, "bytes": 24 } ] }
+    },
+    { "index": 2, "name": "model.layers.0.mlp.down_proj.weight", "rows": 1536, "cols": 8960, "groups_per_row": 70,
+      "codes": { "pack_offset": 120365568, "bytes": 6881280, "fragments": [ { "shard": 3, "shard_offset": 19671040, "bytes": 6881280 } ] },
+      "scales": { "pack_offset": 127246848, "bytes": 215040, "fragments": [ { "shard": 3, "shard_offset": 26552320, "bytes": 215040 } ] }
+    },
+    { "index": 3, "name": "model.layers.0.mlp.gate_proj.weight", "rows": 8960, "cols": 1536, "groups_per_row": 12,
+      "codes": { "pack_offset": 127461888, "bytes": 6881280, "fragments": [ { "shard": 4, "shard_offset": 0, "bytes": 6881280 } ] },
+      "scales": { "pack_offset": 134343168, "bytes": 215040, "fragments": [ { "shard": 4, "shard_offset": 6881280, "bytes": 215040 } ] }
+    },
+    { "index": 4, "name": "model.layers.0.mlp.up_proj.weight", "rows": 8960, "cols": 1536, "groups_per_row": 12,
+      "codes": { "pack_offset": 134558208, "bytes": 6881280, "fragments": [ { "shard": 4, "shard_offset": 7096320, "bytes": 6881280 } ] },
+      "scales": { "pack_offset": 141439488, "bytes": 215040, "fragments": [ { "shard": 4, "shard_offset": 13977600, "bytes": 215040 } ] }
+    },
+    { "index": 5, "name": "model.layers.0.post_attention_layernorm.weight", "rows": 1, "cols": 1536, "groups_per_row": 12,
+      "codes": { "pack_offset": 141654528, "bytes": 768, "fragments": [ { "shard": 4, "shard_offset": 14192640, "bytes": 768 } ] },
+      "scales": { "pack_offset": 141655296, "bytes": 24, "fragments": [ { "shard": 4, "shard_offset": 14193408, "bytes": 24 } ] }
+    },
+    { "index": 6, "name": "model.layers.0.self_attn.k_proj.bias", "rows": 1, "cols": 256, "groups_per_row": 2,
+      "codes": { "pack_offset": 141655552, "bytes": 128, "fragments": [ { "shard": 4, "shard_offset": 14193664, "bytes": 128 } ] },
+      "scales": { "pack_offset": 141655808, "bytes": 4, "fragments": [ { "shard": 4, "shard_offset": 14193920, "bytes": 4 } ] }
+    },
+    { "index": 7, "name": "model.layers.0.self_attn.k_proj.weight", "rows": 256, "cols": 1536, "groups_per_row": 12,
+      "codes": { "pack_offset": 141656064, "bytes": 196608, "fragments": [ { "shard": 4, "shard_offset": 14194176, "bytes": 196608 } ] },
+      "scales": { "pack_offset": 141852672, "bytes": 6144, "fragments": [ { "shard": 4, "shard_offset": 14390784, "bytes": 6144 } ] }
+    },
+    { "index": 8, "name": "model.layers.0.self_attn.o_proj.weight", "rows": 1536, "cols": 1536, "groups_per_row": 12,
+      "codes": { "pack_offset": 141858816, "bytes": 1179648, "fragments": [ { "shard": 4, "shard_offset": 14396928, "bytes": 1179648 } ] },
+      "scales": { "pack_offset": 143038464, "bytes": 36864, "fragments": [ { "shard": 4, "shard_offset": 15576576, "bytes": 36864 } ] }
+    },
+    { "index": 9, "name": "model.layers.0.self_attn.q_proj.bias", "rows": 1, "cols": 1536, "groups_per_row": 12,
+      "codes": { "pack_offset": 143075328, "bytes": 768, "fragments": [ { "shard": 4, "shard_offset": 15613440, "bytes": 768 } ] },
+      "scales": { "pack_offset": 143076096, "bytes": 24, "fragments": [ { "shard": 4, "shard_offset": 15614208, "bytes": 24 } ] }
+    },
+    { "index": 10, "name": "model.layers.0.self_attn.q_proj.weight", "rows": 1536, "cols": 1536, "groups_per_row": 12,
+      "codes": { "pack_offset": 143076352, "bytes": 1179648, "fragments": [ { "shard": 4, "shard_offset": 15614464, "bytes": 1179648 } ] },
+      "scales": { "pack_offset": 144256000, "bytes": 36864, "fragments": [ { "shard": 4, "shard_offset": 16794112, "bytes": 36864 } ] }
+    },
+    { "index": 11, "name": "model.layers.0.self_attn.v_proj.bias", "rows": 1, "cols": 256, "groups_per_row": 2,
+      "codes": { "pack_offset": 144292864, "bytes": 128, "fragments": [ { "shard": 4, "shard_offset": 16830976, "bytes": 128 } ] },
+      "scales": { "pack_offset": 144293120, "bytes": 4, "fragments": [ { "shard": 4, "shard_offset": 16831232, "bytes": 4 } ] }
+    },
+    { "index": 12, "name": "model.layers.0.self_attn.v_proj.weight", "rows": 256, "cols": 1536, "groups_per_row": 12,
+      "codes": { "pack_offset": 144293376, "bytes": 196608, "fragments": [ { "shard": 4, "shard_offset": 16831488, "bytes": 196608 } ] },
+      "scales": { "pack_offset": 144489984, "bytes": 6144, "fragments": [ { "shard": 4, "shard_offset": 17028096, "bytes": 6144 } ] }
+    },
+    { "index": 13, "name": "model.layers.1.input_layernorm.weight", "rows": 1, "cols": 1536, "groups_per_row": 12,
+      "codes": { "pack_offset": 144496128, "bytes": 768, "fragments": [ { "shard": 4, "shard_offset": 17034240, "bytes": 768 } ] },
+      "scales": { "pack_offset": 144496896, "bytes": 24, "fragments": [ { "shard": 4, "shard_offset": 17035008, "bytes": 24 } ] }
+    },
+    { "index": 14, "name": "model.layers.1.mlp.down_proj.weight", "rows": 1536, "cols": 8960, "groups_per_row": 70,
+      "codes": { "pack_offset": 144497152, "bytes": 6881280, "fragments": [ { "shard": 4, "shard_offset": 17035264, "bytes": 6881280 } ] },
+      "scales": { "pack_offset": 151378432, "bytes": 215040, "fragments": [ { "shard": 4, "shard_offset": 23916544, "bytes": 215040 } ] }
+    },
+    { "index": 15, "name": "model.layers.1.mlp.gate_proj.weight", "rows": 8960, "cols": 1536, "groups_per_row": 12,
+      "codes": { "pack_offset": 151593472, "bytes": 6881280, "fragments": [ { "shard": 4, "shard_offset": 24131584, "bytes": 6881280 } ] },
+      "scales": { "pack_offset": 158474752, "bytes": 215040, "fragments": [ { "shard": 4, "shard_offset": 31012864, "bytes": 215040 } ] }
+    },
+    { "index": 16, "name": "model.layers.1.mlp.up_proj.weight", "rows": 8960, "cols": 1536, "groups_per_row": 12,
+      "codes": { "pack_offset": 158689792, "bytes": 6881280, "fragments": [ { "shard": 5, "shard_offset": 0, "bytes": 6881280 } ] },
+      "scales": { "pack_offset": 165571072, "bytes": 215040, "fragments": [ { "shard": 5, "shard_offset": 6881280, "bytes": 215040 } ] }
+    },
+    { "index": 17, "name": "model.layers.1.post_attention_layernorm.weight", "rows": 1, "cols": 1536, "groups_per_row": 12,
+      "codes": { "pack_offset": 165786112, "bytes": 768, "fragments": [ { "shard": 5, "shard_offset": 7096320, "bytes": 768 } ] },
+      "scales": { "pack_offset": 165786880, "bytes": 24, "fragments": [ { "shard": 5, "shard_offset": 7097088, "bytes": 24 } ] }
+    },
+    { "index": 18, "name": "model.layers.1.self_attn.k_proj.bias", "rows": 1, "cols": 256, "groups_per_row": 2,
+      "codes": { "pack_offset": 165787136, "bytes": 128, "fragments": [ { "shard": 5, "shard_offset": 7097344, "bytes": 128 } ] },
+      "scales": { "pack_offset": 165787392, "bytes": 4, "fragments": [ { "shard": 5, "shard_offset": 7097600, "bytes": 4 } ] }
+    },
+    { "index": 19, "name": "model.layers.1.self_attn.k_proj.weight", "rows": 256, "cols": 1536, "groups_per_row": 12,
+      "codes": { "pack_offset": 165787648, "bytes": 196608, "fragments": [ { "shard": 5, "shard_offset": 7097856, "bytes": 196608 } ] },
+      "scales": { "pack_offset": 165984256, "bytes": 6144, "fragments": [ { "shard": 5, "shard_offset": 7294464, "bytes": 6144 } ] }
+    },
+    { "index": 20, "name": "model.layers.1.self_attn.o_proj.weight", "rows": 1536, "cols": 1536, "groups_per_row": 12,
+      "codes": { "pack_offset": 165990400, "bytes": 1179648, "fragments": [ { "shard": 5, "shard_offset": 7300608, "bytes": 1179648 } ] },
+      "scales": { "pack_offset": 167170048, "bytes": 36864, "fragments": [ { "shard": 5, "shard_offset": 8480256, "bytes": 36864 } ] }
+    },
+    { "index": 21, "name": "model.layers.1.self_attn.q_proj.bias", "rows": 1, "cols": 1536, "groups_per_row": 12,
+      "codes": { "pack_offset": 167206912, "bytes": 768, "fragments": [ { "shard": 5, "shard_offset": 8517120, "bytes": 768 } ] },
+      "scales": { "pack_offset": 167207680, "bytes": 24, "fragments": [ { "shard": 5, "shard_offset": 8517888, "bytes": 24 } ] }
+    },
+    { "index": 22, "name": "model.layers.1.self_attn.q_proj.weight", "rows": 1536, "cols": 1536, "groups_per_row": 12,
+      "codes": { "pack_offset": 167207936, "bytes": 1179648, "fragments": [ { "shard": 5, "shard_offset": 8518144, "bytes": 1179648 } ] },
+      "scales": { "pack_offset": 168387584, "bytes": 36864, "fragments": [ { "shard": 5, "shard_offset": 9697792, "bytes": 36864 } ] }
+    },
+    { "index": 23, "name": "model.layers.1.self_attn.v_proj.bias", "rows": 1, "cols": 256, "groups_per_row": 2,
+      "codes": { "pack_offset": 168424448, "bytes": 128, "fragments": [ { "shard": 5, "shard_offset": 9734656, "bytes": 128 } ] },
+      "scales": { "pack_offset": 168424704, "bytes": 4, "fragments": [ { "shard": 5, "shard_offset": 9734912, "bytes": 4 } ] }
+    },
+    { "index": 24, "name": "model.layers.1.self_attn.v_proj.weight", "rows": 256, "cols": 1536, "groups_per_row": 12,
+      "codes": { "pack_offset": 168424960, "bytes": 196608, "fragments": [ { "shard": 5, "shard_offset": 9735168, "bytes": 196608 } ] },
+      "scales": { "pack_offset": 168621568, "bytes": 6144, "fragments": [ { "shard": 5, "shard_offset": 9931776, "bytes": 6144 } ] }
+    },
+    { "index": 25, "name": "model.layers.10.input_layernorm.weight", "rows": 1, "cols": 1536, "groups_per_row": 12,
+      "codes": { "pack_offset": 168627712, "bytes": 768, "fragments": [ { "shard": 5, "shard_offset": 9937920, "bytes": 768 } ] },
+      "scales": { "pack_offset": 168628480, "bytes": 24, "fragments": [ { "shard": 5, "shard_offset": 9938688, "bytes": 24 } ] }
+    },
+    { "index": 26, "name": "model.layers.10.mlp.down_proj.weight", "rows": 1536, "cols": 8960, "groups_per_row": 70,
+      "codes": { "pack_offset": 168628736, "bytes": 6881280, "fragments": [ { "shard": 5, "shard_offset": 9938944, "bytes": 6881280 } ] },
+      "scales": { "pack_offset": 175510016, "bytes": 215040, "fragments": [ { "shard": 5, "shard_offset": 16820224, "bytes": 215040 } ] }
+    },
+    { "index": 27, "name": "model.layers.10.mlp.gate_proj.weight", "rows": 8960, "cols": 1536, "groups_per_row": 12,
+      "codes": { "pack_offset": 175725056, "bytes": 6881280, "fragments": [ { "shard": 5, "shard_offset": 17035264, "bytes": 6881280 } ] },
+      "scales": { "pack_offset": 182606336, "bytes": 215040, "fragments": [ { "shard": 5, "shard_offset": 23916544, "bytes": 215040 } ] }
+    },
+    { "index": 28, "name": "model.layers.10.mlp.up_proj.weight", "rows": 8960, "cols": 1536, "groups_per_row": 12,
+      "codes": { "pack_offset": 182821376, "bytes": 6881280, "fragments": [ { "shard": 5, "shard_offset": 24131584, "bytes": 6881280 } ] },
+      "scales": { "pack_offset": 189702656, "bytes": 215040, "fragments": [ { "shard": 5, "shard_offset": 31012864, "bytes": 215040 } ] }
+    },
+    { "index": 29, "name": "model.layers.10.post_attention_layernorm.weight", "rows": 1, "cols": 1536, "groups_per_row": 12,
+      "codes": { "pack_offset": 189917696, "bytes": 768, "fragments": [ { "shard": 5, "shard_offset": 31227904, "bytes": 768 } ] },
+      "scales": { "pack_offset": 189918464, "bytes": 24, "fragments": [ { "shard": 5, "shard_offset": 31228672, "bytes": 24 } ] }
+    },
+    { "index": 30, "name": "model.layers.10.self_attn.k_proj.bias", "rows": 1, "cols": 256, "groups_per_row": 2,
+      "codes": { "pack_offset": 189918720, "bytes": 128, "fragments": [ { "shard": 5, "shard_offset": 31228928, "bytes": 128 } ] },
+      "scales": { "pack_offset": 189918976, "bytes": 4, "fragments": [ { "shard": 5, "shard_offset": 31229184, "bytes": 4 } ] }
+    },
+    { "index": 31, "name": "model.layers.10.self_attn.k_proj.weight", "rows": 256, "cols": 1536, "groups_per_row": 12,
+      "codes": { "pack_offset": 189919232, "bytes": 196608, "fragments": [ { "shard": 5, "shard_offset": 31229440, "bytes": 196608 } ] },
+      "scales": { "pack_offset": 190115840, "bytes": 6144, "fragments": [ { "shard": 5, "shard_offset": 31426048, "bytes": 6144 } ] }
+    },
+    { "index": 32, "name": "model.layers.10.self_attn.o_proj.weight", "rows": 1536, "cols": 1536, "groups_per_row": 12,
+      "codes": { "pack_offset": 190121984, "bytes": 1179648, "fragments": [ { "shard": 5, "shard_offset": 31432192, "bytes": 1179648 } ] },
+      "scales": { "pack_offset": 191301632, "bytes": 36864, "fragments": [ { "shard": 5, "shard_offset": 32611840, "bytes": 36864 } ] }
+    },
+    { "index": 33, "name": "model.layers.10.self_attn.q_proj.bias", "rows": 1, "cols": 1536, "groups_per_row": 12,
+      "codes": { "pack_offset": 191338496, "bytes": 768, "fragments": [ { "shard": 5, "shard_offset": 32648704, "bytes": 768 } ] },
+      "scales": { "pack_offset": 191339264, "bytes": 24, "fragments": [ { "shard": 5, "shard_offset": 32649472, "bytes": 24 } ] }
+    },
+    { "index": 34, "name": "model.layers.10.self_attn.q_proj.weight", "rows": 1536, "cols": 1536, "groups_per_row": 12,
+      "codes": { "pack_offset": 191339520, "bytes": 1179648, "fragments": [ { "shard": 6, "shard_offset": 0, "bytes": 1179648 } ] },
+      "scales": { "pack_offset": 192519168, "bytes": 36864, "fragments": [ { "shard": 6, "shard_offset": 1179648, "bytes": 36864 } ] }
+    },
+    { "index": 35, "name": "model.layers.10.self_attn.v_proj.bias", "rows": 1, "cols": 256, "groups_per_row": 2,
+      "codes": { "pack_offset": 192556032, "bytes": 128, "fragments": [ { "shard": 6, "shard_offset": 1216512, "bytes": 128 } ] },
+      "scales": { "pack_offset": 192556288, "bytes": 4, "fragments": [ { "shard": 6, "shard_offset": 1216768, "bytes": 4 } ] }
+    },
+    { "index": 36, "name": "model.layers.10.self_attn.v_proj.weight", "rows": 256, "cols": 1536, "groups_per_row": 12,
+      "codes": { "pack_offset": 192556544, "bytes": 196608, "fragments": [ { "shard": 6, "shard_offset": 1217024, "bytes": 196608 } ] },
+      "scales": { "pack_offset": 192753152, "bytes": 6144, "fragments": [ { "shard": 6, "shard_offset": 1413632, "bytes": 6144 } ] }
+    },
+    { "index": 37, "name": "model.layers.11.input_layernorm.weight", "rows": 1, "cols": 1536, "groups_per_row": 12,
+      "codes": { "pack_offset": 192759296, "bytes": 768, "fragments": [ { "shard": 6, "shard_offset": 1419776, "bytes": 768 } ] },
+      "scales": { "pack_offset": 192760064, "bytes": 24, "fragments": [ { "shard": 6, "shard_offset": 1420544, "bytes": 24 } ] }
+    },
+    { "index": 38, "name": "model.layers.11.mlp.down_proj.weight", "rows": 1536, "cols": 8960, "groups_per_row": 70,
+      "codes": { "pack_offset": 192760320, "bytes": 6881280, "fragments": [ { "shard": 6, "shard_offset": 1420800, "bytes": 6881280 } ] },
+      "scales": { "pack_offset": 199641600, "bytes": 215040, "fragments": [ { "shard": 6, "shard_offset": 8302080, "bytes": 215040 } ] }
+    },
+    { "index": 39, "name": "model.layers.11.mlp.gate_proj.weight", "rows": 8960, "cols": 1536, "groups_per_row": 12,
+      "codes": { "pack_offset": 199856640, "bytes": 6881280, "fragments": [ { "shard": 6, "shard_offset": 8517120, "bytes": 6881280 } ] },
+      "scales": { "pack_offset": 206737920, "bytes": 215040, "fragments": [ { "shard": 6, "shard_offset": 15398400, "bytes": 215040 } ] }
+    },
+    { "index": 40, "name": "model.layers.11.mlp.up_proj.weight", "rows": 8960, "cols": 1536, "groups_per_row": 12,
+      "codes": { "pack_offset": 206952960, "bytes": 6881280, "fragments": [ { "shard": 6, "shard_offset": 15613440, "bytes": 6881280 } ] },
+      "scales": { "pack_offset": 213834240, "bytes": 215040, "fragments": [ { "shard": 6, "shard_offset": 22494720, "bytes": 215040 } ] }
+    },
+    { "index": 41, "name": "model.layers.11.post_attention_layernorm.weight", "rows": 1, "cols": 1536, "groups_per_row": 12,
+      "codes": { "pack_offset": 214049280, "bytes": 768, "fragments": [ { "shard": 6, "shard_offset": 22709760, "bytes": 768 } ] },
+      "scales": { "pack_offset": 214050048, "bytes": 24, "fragments": [ { "shard": 6, "shard_offset": 22710528, "bytes": 24 } ] }
+    },
+    { "index": 42, "name": "model.layers.11.self_attn.k_proj.bias", "rows": 1, "cols": 256, "groups_per_row": 2,
+      "codes": { "pack_offset": 214050304, "bytes": 128, "fragments": [ { "shard": 6, "shard_offset": 22710784, "bytes": 128 } ] },
+      "scales": { "pack_offset": 214050560, "bytes": 4, "fragments": [ { "shard": 6, "shard_offset": 22711040, "bytes": 4 } ] }
+    },
+    { "index": 43, "name": "model.layers.11.self_attn.k_proj.weight", "rows": 256, "cols": 1536, "groups_per_row": 12,
+      "codes": { "pack_offset": 214050816, "bytes": 196608, "fragments": [ { "shard": 6, "shard_offset": 22711296, "bytes": 196608 } ] },
+      "scales": { "pack_offset": 214247424, "bytes": 6144, "fragments": [ { "shard": 6, "shard_offset": 22907904, "bytes": 6144 } ] }
+    },
+    { "index": 44, "name": "model.layers.11.self_attn.o_proj.weight", "rows": 1536, "cols": 1536, "groups_per_row": 12,
+      "codes": { "pack_offset": 214253568, "bytes": 1179648, "fragments": [ { "shard": 6, "shard_offset": 22914048, "bytes": 1179648 } ] },
+      "scales": { "pack_offset": 215433216, "bytes": 36864, "fragments": [ { "shard": 6, "shard_offset": 24093696, "bytes": 36864 } ] }
+    },
+    { "index": 45, "name": "model.layers.11.self_attn.q_proj.bias", "rows": 1, "cols": 1536, "groups_per_row": 12,
+      "codes": { "pack_offset": 215470080, "bytes": 768, "fragments": [ { "shard": 6, "shard_offset": 24130560, "bytes": 768 } ] },
+      "scales": { "pack_offset": 215470848, "bytes": 24, "fragments": [ { "shard": 6, "shard_offset": 24131328, "bytes": 24 } ] }
+    },
+    { "index": 46, "name": "model.layers.11.self_attn.q_proj.weight", "rows": 1536, "cols": 1536, "groups_per_row": 12,
+      "codes": { "pack_offset": 215471104, "bytes": 1179648, "fragments": [ { "shard": 6, "shard_offset": 24131584, "bytes": 1179648 } ] },
+      "scales": { "pack_offset": 216650752, "bytes": 36864, "fragments": [ { "shard": 6, "shard_offset": 25311232, "bytes": 36864 } ] }
+    },
+    { "index": 47, "name": "model.layers.11.self_attn.v_proj.bias", "rows": 1, "cols": 256, "groups_per_row": 2,
+      "codes": { "pack_offset": 216687616, "bytes": 128, "fragments": [ { "shard": 6, "shard_offset": 25348096, "bytes": 128 } ] },
+      "scales": { "pack_offset": 216687872, "bytes": 4, "fragments": [ { "shard": 6, "shard_offset": 25348352, "bytes": 4 } ] }
+    },
+    { "index": 48, "name": "model.layers.11.self_attn.v_proj.weight", "rows": 256, "cols": 1536, "groups_per_row": 12,
+      "codes": { "pack_offset": 216688128, "bytes": 196608, "fragments": [ { "shard": 6, "shard_offset": 25348608, "bytes": 196608 } ] },
+      "scales": { "pack_offset": 216884736, "bytes": 6144, "fragments": [ { "shard": 6, "shard_offset": 25545216, "bytes": 6144 } ] }
+    },
+    { "index": 49, "name": "model.layers.12.input_layernorm.weight", "rows": 1, "cols": 1536, "groups_per_row": 12,
+      "codes": { "pack_offset": 216890880, "bytes": 768, "fragments": [ { "shard": 6, "shard_offset": 25551360, "bytes": 768 } ] },
+      "scales": { "pack_offset": 216891648, "bytes": 24, "fragments": [ { "shard": 6, "shard_offset": 25552128, "bytes": 24 } ] }
+    },
+    { "index": 50, "name": "model.layers.12.mlp.down_proj.weight", "rows": 1536, "cols": 8960, "groups_per_row": 70,
+      "codes": { "pack_offset": 216891904, "bytes": 6881280, "fragments": [ { "shard": 6, "shard_offset": 25552384, "bytes": 6881280 } ] },
+      "scales": { "pack_offset": 223773184, "bytes": 215040, "fragments": [ { "shard": 6, "shard_offset": 32433664, "bytes": 215040 } ] }
+    },
+    { "index": 51, "name": "model.layers.12.mlp.gate_proj.weight", "rows": 8960, "cols": 1536, "groups_per_row": 12,
+      "codes": { "pack_offset": 223988224, "bytes": 6881280, "fragments": [ { "shard": 7, "shard_offset": 0, "bytes": 6881280 } ] },
+      "scales": { "pack_offset": 230869504, "bytes": 215040, "fragments": [ { "shard": 7, "shard_offset": 6881280, "bytes": 215040 } ] }
+    },
+    { "index": 52, "name": "model.layers.12.mlp.up_proj.weight", "rows": 8960, "cols": 1536, "groups_per_row": 12,
+      "codes": { "pack_offset": 231084544, "bytes": 6881280, "fragments": [ { "shard": 7, "shard_offset": 7096320, "bytes": 6881280 } ] },
+      "scales": { "pack_offset": 237965824, "bytes": 215040, "fragments": [ { "shard": 7, "shard_offset": 13977600, "bytes": 215040 } ] }
+    },
+    { "index": 53, "name": "model.layers.12.post_attention_layernorm.weight", "rows": 1, "cols": 1536, "groups_per_row": 12,
+      "codes": { "pack_offset": 238180864, "bytes": 768, "fragments": [ { "shard": 7, "shard_offset": 14192640, "bytes": 768 } ] },
+      "scales": { "pack_offset": 238181632, "bytes": 24, "fragments": [ { "shard": 7, "shard_offset": 14193408, "bytes": 24 } ] }
+    },
+    { "index": 54, "name": "model.layers.12.self_attn.k_proj.bias", "rows": 1, "cols": 256, "groups_per_row": 2,
+      "codes": { "pack_offset": 238181888, "bytes": 128, "fragments": [ { "shard": 7, "shard_offset": 14193664, "bytes": 128 } ] },
+      "scales": { "pack_offset": 238182144, "bytes": 4, "fragments": [ { "shard": 7, "shard_offset": 14193920, "bytes": 4 } ] }
+    },
+    { "index": 55, "name": "model.layers.12.self_attn.k_proj.weight", "rows": 256, "cols": 1536, "groups_per_row": 12,
+      "codes": { "pack_offset": 238182400, "bytes": 196608, "fragments": [ { "shard": 7, "shard_offset": 14194176, "bytes": 196608 } ] },
+      "scales": { "pack_offset": 238379008, "bytes": 6144, "fragments": [ { "shard": 7, "shard_offset": 14390784, "bytes": 6144 } ] }
+    },
+    { "index": 56, "name": "model.layers.12.self_attn.o_proj.weight", "rows": 1536, "cols": 1536, "groups_per_row": 12,
+      "codes": { "pack_offset": 238385152, "bytes": 1179648, "fragments": [ { "shard": 7, "shard_offset": 14396928, "bytes": 1179648 } ] },
+      "scales": { "pack_offset": 239564800, "bytes": 36864, "fragments": [ { "shard": 7, "shard_offset": 15576576, "bytes": 36864 } ] }
+    },
+    { "index": 57, "name": "model.layers.12.self_attn.q_proj.bias", "rows": 1, "cols": 1536, "groups_per_row": 12,
+      "codes": { "pack_offset": 239601664, "bytes": 768, "fragments": [ { "shard": 7, "shard_offset": 15613440, "bytes": 768 } ] },
+      "scales": { "pack_offset": 239602432, "bytes": 24, "fragments": [ { "shard": 7, "shard_offset": 15614208, "bytes": 24 } ] }
+    },
+    { "index": 58, "name": "model.layers.12.self_attn.q_proj.weight", "rows": 1536, "cols": 1536, "groups_per_row": 12,
+      "codes": { "pack_offset": 239602688, "bytes": 1179648, "fragments": [ { "shard": 7, "shard_offset": 15614464, "bytes": 1179648 } ] },
+      "scales": { "pack_offset": 240782336, "bytes": 36864, "fragments": [ { "shard": 7, "shard_offset": 16794112, "bytes": 36864 } ] }
+    },
+    { "index": 59, "name": "model.layers.12.self_attn.v_proj.bias", "rows": 1, "cols": 256, "groups_per_row": 2,
+      "codes": { "pack_offset": 240819200, "bytes": 128, "fragments": [ { "shard": 7, "shard_offset": 16830976, "bytes": 128 } ] },
+      "scales": { "pack_offset": 240819456, "bytes": 4, "fragments": [ { "shard": 7, "shard_offset": 16831232, "bytes": 4 } ] }
+    },
+    { "index": 60, "name": "model.layers.12.self_attn.v_proj.weight", "rows": 256, "cols": 1536, "groups_per_row": 12,
+      "codes": { "pack_offset": 240819712, "bytes": 196608, "fragments": [ { "shard": 7, "shard_offset": 16831488, "bytes": 196608 } ] },
+      "scales": { "pack_offset": 241016320, "bytes": 6144, "fragments": [ { "shard": 7, "shard_offset": 17028096, "bytes": 6144 } ] }
+    },
+    { "index": 61, "name": "model.layers.13.input_layernorm.weight", "rows": 1, "cols": 1536, "groups_per_row": 12,
+      "codes": { "pack_offset": 241022464, "bytes": 768, "fragments": [ { "shard": 7, "shard_offset": 17034240, "bytes": 768 } ] },
+      "scales": { "pack_offset": 241023232, "bytes": 24, "fragments": [ { "shard": 7, "shard_offset": 17035008, "bytes": 24 } ] }
+    },
+    { "index": 62, "name": "model.layers.13.mlp.down_proj.weight", "rows": 1536, "cols": 8960, "groups_per_row": 70,
+      "codes": { "pack_offset": 241023488, "bytes": 6881280, "fragments": [ { "shard": 7, "shard_offset": 17035264, "bytes": 6881280 } ] },
+      "scales": { "pack_offset": 247904768, "bytes": 215040, "fragments": [ { "shard": 7, "shard_offset": 23916544, "bytes": 215040 } ] }
+    },
+    { "index": 63, "name": "model.layers.13.mlp.gate_proj.weight", "rows": 8960, "cols": 1536, "groups_per_row": 12,
+      "codes": { "pack_offset": 248119808, "bytes": 6881280, "fragments": [ { "shard": 7, "shard_offset": 24131584, "bytes": 6881280 } ] },
+      "scales": { "pack_offset": 255001088, "bytes": 215040, "fragments": [ { "shard": 7, "shard_offset": 31012864, "bytes": 215040 } ] }
+    },
+    { "index": 64, "name": "model.layers.13.mlp.up_proj.weight", "rows": 8960, "cols": 1536, "groups_per_row": 12,
+      "codes": { "pack_offset": 255216128, "bytes": 6881280, "fragments": [ { "shard": 8, "shard_offset": 0, "bytes": 6881280 } ] },
+      "scales": { "pack_offset": 262097408, "bytes": 215040, "fragments": [ { "shard": 8, "shard_offset": 6881280, "bytes": 215040 } ] }
+    },
+    { "index": 65, "name": "model.layers.13.post_attention_layernorm.weight", "rows": 1, "cols": 1536, "groups_per_row": 12,
+      "codes": { "pack_offset": 262312448, "bytes": 768, "fragments": [ { "shard": 8, "shard_offset": 7096320, "bytes": 768 } ] },
+      "scales": { "pack_offset": 262313216, "bytes": 24, "fragments": [ { "shard": 8, "shard_offset": 7097088, "bytes": 24 } ] }
+    },
+    { "index": 66, "name": "model.layers.13.self_attn.k_proj.bias", "rows": 1, "cols": 256, "groups_per_row": 2,
+      "codes": { "pack_offset": 262313472, "bytes": 128, "fragments": [ { "shard": 8, "shard_offset": 7097344, "bytes": 128 } ] },
+      "scales": { "pack_offset": 262313728, "bytes": 4, "fragments": [ { "shard": 8, "shard_offset": 7097600, "bytes": 4 } ] }
+    },
+    { "index": 67, "name": "model.layers.13.self_attn.k_proj.weight", "rows": 256, "cols": 1536, "groups_per_row": 12,
+      "codes": { "pack_offset": 262313984, "bytes": 196608, "fragments": [ { "shard": 8, "shard_offset": 7097856, "bytes": 196608 } ] },
+      "scales": { "pack_offset": 262510592, "bytes": 6144, "fragments": [ { "shard": 8, "shard_offset": 7294464, "bytes": 6144 } ] }
+    },
+    { "index": 68, "name": "model.layers.13.self_attn.o_proj.weight", "rows": 1536, "cols": 1536, "groups_per_row": 12,
+      "codes": { "pack_offset": 262516736, "bytes": 1179648, "fragments": [ { "shard": 8, "shard_offset": 7300608, "bytes": 1179648 } ] },
+      "scales": { "pack_offset": 263696384, "bytes": 36864, "fragments": [ { "shard": 8, "shard_offset": 8480256, "bytes": 36864 } ] }
+    },
+    { "index": 69, "name": "model.layers.13.self_attn.q_proj.bias", "rows": 1, "cols": 1536, "groups_per_row": 12,
+      "codes": { "pack_offset": 263733248, "bytes": 768, "fragments": [ { "shard": 8, "shard_offset": 8517120, "bytes": 768 } ] },
+      "scales": { "pack_offset": 263734016, "bytes": 24, "fragments": [ { "shard": 8, "shard_offset": 8517888, "bytes": 24 } ] }
+    },
+    { "index": 70, "name": "model.layers.13.self_attn.q_proj.weight", "rows": 1536, "cols": 1536, "groups_per_row": 12,
+      "codes": { "pack_offset": 263734272, "bytes": 1179648, "fragments": [ { "shard": 8, "shard_offset": 8518144, "bytes": 1179648 } ] },
+      "scales": { "pack_offset": 264913920, "bytes": 36864, "fragments": [ { "shard": 8, "shard_offset": 9697792, "bytes": 36864 } ] }
+    },
+    { "index": 71, "name": "model.layers.13.self_attn.v_proj.bias", "rows": 1, "cols": 256, "groups_per_row": 2,
+      "codes": { "pack_offset": 264950784, "bytes": 128, "fragments": [ { "shard": 8, "shard_offset": 9734656, "bytes": 128 } ] },
+      "scales": { "pack_offset": 264951040, "bytes": 4, "fragments": [ { "shard": 8, "shard_offset": 9734912, "bytes": 4 } ] }
+    },
+    { "index": 72, "name": "model.layers.13.self_attn.v_proj.weight", "rows": 256, "cols": 1536, "groups_per_row": 12,
+      "codes": { "pack_offset": 264951296, "bytes": 196608, "fragments": [ { "shard": 8, "shard_offset": 9735168, "bytes": 196608 } ] },
+      "scales": { "pack_offset": 265147904, "bytes": 6144, "fragments": [ { "shard": 8, "shard_offset": 9931776, "bytes": 6144 } ] }
+    },
+    { "index": 73, "name": "model.layers.14.input_layernorm.weight", "rows": 1, "cols": 1536, "groups_per_row": 12,
+      "codes": { "pack_offset": 265154048, "bytes": 768, "fragments": [ { "shard": 8, "shard_offset": 9937920, "bytes": 768 } ] },
+      "scales": { "pack_offset": 265154816, "bytes": 24, "fragments": [ { "shard": 8, "shard_offset": 9938688, "bytes": 24 } ] }
+    },
+    { "index": 74, "name": "model.layers.14.mlp.down_proj.weight", "rows": 1536, "cols": 8960, "groups_per_row": 70,
+      "codes": { "pack_offset": 265155072, "bytes": 6881280, "fragments": [ { "shard": 8, "shard_offset": 9938944, "bytes": 6881280 } ] },
+      "scales": { "pack_offset": 272036352, "bytes": 215040, "fragments": [ { "shard": 8, "shard_offset": 16820224, "bytes": 215040 } ] }
+    },
+    { "index": 75, "name": "model.layers.14.mlp.gate_proj.weight", "rows": 8960, "cols": 1536, "groups_per_row": 12,
+      "codes": { "pack_offset": 272251392, "bytes": 6881280, "fragments": [ { "shard": 8, "shard_offset": 17035264, "bytes": 6881280 } ] },
+      "scales": { "pack_offset": 279132672, "bytes": 215040, "fragments": [ { "shard": 8, "shard_offset": 23916544, "bytes": 215040 } ] }
+    },
+    { "index": 76, "name": "model.layers.14.mlp.up_proj.weight", "rows": 8960, "cols": 1536, "groups_per_row": 12,
+      "codes": { "pack_offset": 279347712, "bytes": 6881280, "fragments": [ { "shard": 8, "shard_offset": 24131584, "bytes": 6881280 } ] },
+      "scales": { "pack_offset": 286228992, "bytes": 215040, "fragments": [ { "shard": 8, "shard_offset": 31012864, "bytes": 215040 } ] }
+    },
+    { "index": 77, "name": "model.layers.14.post_attention_layernorm.weight", "rows": 1, "cols": 1536, "groups_per_row": 12,
+      "codes": { "pack_offset": 286444032, "bytes": 768, "fragments": [ { "shard": 8, "shard_offset": 31227904, "bytes": 768 } ] },
+      "scales": { "pack_offset": 286444800, "bytes": 24, "fragments": [ { "shard": 8, "shard_offset": 31228672, "bytes": 24 } ] }
+    },
+    { "index": 78, "name": "model.layers.14.self_attn.k_proj.bias", "rows": 1, "cols": 256, "groups_per_row": 2,
+      "codes": { "pack_offset": 286445056, "bytes": 128, "fragments": [ { "shard": 8, "shard_offset": 31228928, "bytes": 128 } ] },
+      "scales": { "pack_offset": 286445312, "bytes": 4, "fragments": [ { "shard": 8, "shard_offset": 31229184, "bytes": 4 } ] }
+    },
+    { "index": 79, "name": "model.layers.14.self_attn.k_proj.weight", "rows": 256, "cols": 1536, "groups_per_row": 12,
+      "codes": { "pack_offset": 286445568, "bytes": 196608, "fragments": [ { "shard": 8, "shard_offset": 31229440, "bytes": 196608 } ] },
+      "scales": { "pack_offset": 286642176, "bytes": 6144, "fragments": [ { "shard": 8, "shard_offset": 31426048, "bytes": 6144 } ] }
+    },
+    { "index": 80, "name": "model.layers.14.self_attn.o_proj.weight", "rows": 1536, "cols": 1536, "groups_per_row": 12,
+      "codes": { "pack_offset": 286648320, "bytes": 1179648, "fragments": [ { "shard": 8, "shard_offset": 31432192, "bytes": 1179648 } ] },
+      "scales": { "pack_offset": 287827968, "bytes": 36864, "fragments": [ { "shard": 8, "shard_offset": 32611840, "bytes": 36864 } ] }
+    },
+    { "index": 81, "name": "model.layers.14.self_attn.q_proj.bias", "rows": 1, "cols": 1536, "groups_per_row": 12,
+      "codes": { "pack_offset": 287864832, "bytes": 768, "fragments": [ { "shard": 8, "shard_offset": 32648704, "bytes": 768 } ] },
+      "scales": { "pack_offset": 287865600, "bytes": 24, "fragments": [ { "shard": 8, "shard_offset": 32649472, "bytes": 24 } ] }
+    },
+    { "index": 82, "name": "model.layers.14.self_attn.q_proj.weight", "rows": 1536, "cols": 1536, "groups_per_row": 12,
+      "codes": { "pack_offset": 287865856, "bytes": 1179648, "fragments": [ { "shard": 9, "shard_offset": 0, "bytes": 1179648 } ] },
+      "scales": { "pack_offset": 289045504, "bytes": 36864, "fragments": [ { "shard": 9, "shard_offset": 1179648, "bytes": 36864 } ] }
+    },
+    { "index": 83, "name": "model.layers.14.self_attn.v_proj.bias", "rows": 1, "cols": 256, "groups_per_row": 2,
+      "codes": { "pack_offset": 289082368, "bytes": 128, "fragments": [ { "shard": 9, "shard_offset": 1216512, "bytes": 128 } ] },
+      "scales": { "pack_offset": 289082624, "bytes": 4, "fragments": [ { "shard": 9, "shard_offset": 1216768, "bytes": 4 } ] }
+    },
+    { "index": 84, "name": "model.layers.14.self_attn.v_proj.weight", "rows": 256, "cols": 1536, "groups_per_row": 12,
+      "codes": { "pack_offset": 289082880, "bytes": 196608, "fragments": [ { "shard": 9, "shard_offset": 1217024, "bytes": 196608 } ] },
+      "scales": { "pack_offset": 289279488, "bytes": 6144, "fragments": [ { "shard": 9, "shard_offset": 1413632, "bytes": 6144 } ] }
+    },
+    { "index": 85, "name": "model.layers.15.input_layernorm.weight", "rows": 1, "cols": 1536, "groups_per_row": 12,
+      "codes": { "pack_offset": 289285632, "bytes": 768, "fragments": [ { "shard": 9, "shard_offset": 1419776, "bytes": 768 } ] },
+      "scales": { "pack_offset": 289286400, "bytes": 24, "fragments": [ { "shard": 9, "shard_offset": 1420544, "bytes": 24 } ] }
+    },
+    { "index": 86, "name": "model.layers.15.mlp.down_proj.weight", "rows": 1536, "cols": 8960, "groups_per_row": 70,
+      "codes": { "pack_offset": 289286656, "bytes": 6881280, "fragments": [ { "shard": 9, "shard_offset": 1420800, "bytes": 6881280 } ] },
+      "scales": { "pack_offset": 296167936, "bytes": 215040, "fragments": [ { "shard": 9, "shard_offset": 8302080, "bytes": 215040 } ] }
+    },
+    { "index": 87, "name": "model.layers.15.mlp.gate_proj.weight", "rows": 8960, "cols": 1536, "groups_per_row": 12,
+      "codes": { "pack_offset": 296382976, "bytes": 6881280, "fragments": [ { "shard": 9, "shard_offset": 8517120, "bytes": 6881280 } ] },
+      "scales": { "pack_offset": 303264256, "bytes": 215040, "fragments": [ { "shard": 9, "shard_offset": 15398400, "bytes": 215040 } ] }
+    },
+    { "index": 88, "name": "model.layers.15.mlp.up_proj.weight", "rows": 8960, "cols": 1536, "groups_per_row": 12,
+      "codes": { "pack_offset": 303479296, "bytes": 6881280, "fragments": [ { "shard": 9, "shard_offset": 15613440, "bytes": 6881280 } ] },
+      "scales": { "pack_offset": 310360576, "bytes": 215040, "fragments": [ { "shard": 9, "shard_offset": 22494720, "bytes": 215040 } ] }
+    },
+    { "index": 89, "name": "model.layers.15.post_attention_layernorm.weight", "rows": 1, "cols": 1536, "groups_per_row": 12,
+      "codes": { "pack_offset": 310575616, "bytes": 768, "fragments": [ { "shard": 9, "shard_offset": 22709760, "bytes": 768 } ] },
+      "scales": { "pack_offset": 310576384, "bytes": 24, "fragments": [ { "shard": 9, "shard_offset": 22710528, "bytes": 24 } ] }
+    },
+    { "index": 90, "name": "model.layers.15.self_attn.k_proj.bias", "rows": 1, "cols": 256, "groups_per_row": 2,
+      "codes": { "pack_offset": 310576640, "bytes": 128, "fragments": [ { "shard": 9, "shard_offset": 22710784, "bytes": 128 } ] },
+      "scales": { "pack_offset": 310576896, "bytes": 4, "fragments": [ { "shard": 9, "shard_offset": 22711040, "bytes": 4 } ] }
+    },
+    { "index": 91, "name": "model.layers.15.self_attn.k_proj.weight", "rows": 256, "cols": 1536, "groups_per_row": 12,
+      "codes": { "pack_offset": 310577152, "bytes": 196608, "fragments": [ { "shard": 9, "shard_offset": 22711296, "bytes": 196608 } ] },
+      "scales": { "pack_offset": 310773760, "bytes": 6144, "fragments": [ { "shard": 9, "shard_offset": 22907904, "bytes": 6144 } ] }
+    },
+    { "index": 92, "name": "model.layers.15.self_attn.o_proj.weight", "rows": 1536, "cols": 1536, "groups_per_row": 12,
+      "codes": { "pack_offset": 310779904, "bytes": 1179648, "fragments": [ { "shard": 9, "shard_offset": 22914048, "bytes": 1179648 } ] },
+      "scales": { "pack_offset": 311959552, "bytes": 36864, "fragments": [ { "shard": 9, "shard_offset": 24093696, "bytes": 36864 } ] }
+    },
+    { "index": 93, "name": "model.layers.15.self_attn.q_proj.bias", "rows": 1, "cols": 1536, "groups_per_row": 12,
+      "codes": { "pack_offset": 311996416, "bytes": 768, "fragments": [ { "shard": 9, "shard_offset": 24130560, "bytes": 768 } ] },
+      "scales": { "pack_offset": 311997184, "bytes": 24, "fragments": [ { "shard": 9, "shard_offset": 24131328, "bytes": 24 } ] }
+    },
+    { "index": 94, "name": "model.layers.15.self_attn.q_proj.weight", "rows": 1536, "cols": 1536, "groups_per_row": 12,
+      "codes": { "pack_offset": 311997440, "bytes": 1179648, "fragments": [ { "shard": 9, "shard_offset": 24131584, "bytes": 1179648 } ] },
+      "scales": { "pack_offset": 313177088, "bytes": 36864, "fragments": [ { "shard": 9, "shard_offset": 25311232, "bytes": 36864 } ] }
+    },
+    { "index": 95, "name": "model.layers.15.self_attn.v_proj.bias", "rows": 1, "cols": 256, "groups_per_row": 2,
+      "codes": { "pack_offset": 313213952, "bytes": 128, "fragments": [ { "shard": 9, "shard_offset": 25348096, "bytes": 128 } ] },
+      "scales": { "pack_offset": 313214208, "bytes": 4, "fragments": [ { "shard": 9, "shard_offset": 25348352, "bytes": 4 } ] }
+    },
+    { "index": 96, "name": "model.layers.15.self_attn.v_proj.weight", "rows": 256, "cols": 1536, "groups_per_row": 12,
+      "codes": { "pack_offset": 313214464, "bytes": 196608, "fragments": [ { "shard": 9, "shard_offset": 25348608, "bytes": 196608 } ] },
+      "scales": { "pack_offset": 313411072, "bytes": 6144, "fragments": [ { "shard": 9, "shard_offset": 25545216, "bytes": 6144 } ] }
+    },
+    { "index": 97, "name": "model.layers.16.input_layernorm.weight", "rows": 1, "cols": 1536, "groups_per_row": 12,
+      "codes": { "pack_offset": 313417216, "bytes": 768, "fragments": [ { "shard": 9, "shard_offset": 25551360, "bytes": 768 } ] },
+      "scales": { "pack_offset": 313417984, "bytes": 24, "fragments": [ { "shard": 9, "shard_offset": 25552128, "bytes": 24 } ] }
+    },
+    { "index": 98, "name": "model.layers.16.mlp.down_proj.weight", "rows": 1536, "cols": 8960, "groups_per_row": 70,
+      "codes": { "pack_offset": 313418240, "bytes": 6881280, "fragments": [ { "shard": 9, "shard_offset": 25552384, "bytes": 6881280 } ] },
+      "scales": { "pack_offset": 320299520, "bytes": 215040, "fragments": [ { "shard": 9, "shard_offset": 32433664, "bytes": 215040 } ] }
+    },
+    { "index": 99, "name": "model.layers.16.mlp.gate_proj.weight", "rows": 8960, "cols": 1536, "groups_per_row": 12,
+      "codes": { "pack_offset": 320514560, "bytes": 6881280, "fragments": [ { "shard": 10, "shard_offset": 0, "bytes": 6881280 } ] },
+      "scales": { "pack_offset": 327395840, "bytes": 215040, "fragments": [ { "shard": 10, "shard_offset": 6881280, "bytes": 215040 } ] }
+    },
+    { "index": 100, "name": "model.layers.16.mlp.up_proj.weight", "rows": 8960, "cols": 1536, "groups_per_row": 12,
+      "codes": { "pack_offset": 327610880, "bytes": 6881280, "fragments": [ { "shard": 10, "shard_offset": 7096320, "bytes": 6881280 } ] },
+      "scales": { "pack_offset": 334492160, "bytes": 215040, "fragments": [ { "shard": 10, "shard_offset": 13977600, "bytes": 215040 } ] }
+    },
+    { "index": 101, "name": "model.layers.16.post_attention_layernorm.weight", "rows": 1, "cols": 1536, "groups_per_row": 12,
+      "codes": { "pack_offset": 334707200, "bytes": 768, "fragments": [ { "shard": 10, "shard_offset": 14192640, "bytes": 768 } ] },
+      "scales": { "pack_offset": 334707968, "bytes": 24, "fragments": [ { "shard": 10, "shard_offset": 14193408, "bytes": 24 } ] }
+    },
+    { "index": 102, "name": "model.layers.16.self_attn.k_proj.bias", "rows": 1, "cols": 256, "groups_per_row": 2,
+      "codes": { "pack_offset": 334708224, "bytes": 128, "fragments": [ { "shard": 10, "shard_offset": 14193664, "bytes": 128 } ] },
+      "scales": { "pack_offset": 334708480, "bytes": 4, "fragments": [ { "shard": 10, "shard_offset": 14193920, "bytes": 4 } ] }
+    },
+    { "index": 103, "name": "model.layers.16.self_attn.k_proj.weight", "rows": 256, "cols": 1536, "groups_per_row": 12,
+      "codes": { "pack_offset": 334708736, "bytes": 196608, "fragments": [ { "shard": 10, "shard_offset": 14194176, "bytes": 196608 } ] },
+      "scales": { "pack_offset": 334905344, "bytes": 6144, "fragments": [ { "shard": 10, "shard_offset": 14390784, "bytes": 6144 } ] }
+    },
+    { "index": 104, "name": "model.layers.16.self_attn.o_proj.weight", "rows": 1536, "cols": 1536, "groups_per_row": 12,
+      "codes": { "pack_offset": 334911488, "bytes": 1179648, "fragments": [ { "shard": 10, "shard_offset": 14396928, "bytes": 1179648 } ] },
+      "scales": { "pack_offset": 336091136, "bytes": 36864, "fragments": [ { "shard": 10, "shard_offset": 15576576, "bytes": 36864 } ] }
+    },
+    { "index": 105, "name": "model.layers.16.self_attn.q_proj.bias", "rows": 1, "cols": 1536, "groups_per_row": 12,
+      "codes": { "pack_offset": 336128000, "bytes": 768, "fragments": [ { "shard": 10, "shard_offset": 15613440, "bytes": 768 } ] },
+      "scales": { "pack_offset": 336128768, "bytes": 24, "fragments": [ { "shard": 10, "shard_offset": 15614208, "bytes": 24 } ] }
+    },
+    { "index": 106, "name": "model.layers.16.self_attn.q_proj.weight", "rows": 1536, "cols": 1536, "groups_per_row": 12,
+      "codes": { "pack_offset": 336129024, "bytes": 1179648, "fragments": [ { "shard": 10, "shard_offset": 15614464, "bytes": 1179648 } ] },
+      "scales": { "pack_offset": 337308672, "bytes": 36864, "fragments": [ { "shard": 10, "shard_offset": 16794112, "bytes": 36864 } ] }
+    },
+    { "index": 107, "name": "model.layers.16.self_attn.v_proj.bias", "rows": 1, "cols": 256, "groups_per_row": 2,
+      "codes": { "pack_offset": 337345536, "bytes": 128, "fragments": [ { "shard": 10, "shard_offset": 16830976, "bytes": 128 } ] },
+      "scales": { "pack_offset": 337345792, "bytes": 4, "fragments": [ { "shard": 10, "shard_offset": 16831232, "bytes": 4 } ] }
+    },
+    { "index": 108, "name": "model.layers.16.self_attn.v_proj.weight", "rows": 256, "cols": 1536, "groups_per_row": 12,
+      "codes": { "pack_offset": 337346048, "bytes": 196608, "fragments": [ { "shard": 10, "shard_offset": 16831488, "bytes": 196608 } ] },
+      "scales": { "pack_offset": 337542656, "bytes": 6144, "fragments": [ { "shard": 10, "shard_offset": 17028096, "bytes": 6144 } ] }
+    },
+    { "index": 109, "name": "model.layers.17.input_layernorm.weight", "rows": 1, "cols": 1536, "groups_per_row": 12,
+      "codes": { "pack_offset": 337548800, "bytes": 768, "fragments": [ { "shard": 10, "shard_offset": 17034240, "bytes": 768 } ] },
+      "scales": { "pack_offset": 337549568, "bytes": 24, "fragments": [ { "shard": 10, "shard_offset": 17035008, "bytes": 24 } ] }
+    },
+    { "index": 110, "name": "model.layers.17.mlp.down_proj.weight", "rows": 1536, "cols": 8960, "groups_per_row": 70,
+      "codes": { "pack_offset": 337549824, "bytes": 6881280, "fragments": [ { "shard": 10, "shard_offset": 17035264, "bytes": 6881280 } ] },
+      "scales": { "pack_offset": 344431104, "bytes": 215040, "fragments": [ { "shard": 10, "shard_offset": 23916544, "bytes": 215040 } ] }
+    },
+    { "index": 111, "name": "model.layers.17.mlp.gate_proj.weight", "rows": 8960, "cols": 1536, "groups_per_row": 12,
+      "codes": { "pack_offset": 344646144, "bytes": 6881280, "fragments": [ { "shard": 10, "shard_offset": 24131584, "bytes": 6881280 } ] },
+      "scales": { "pack_offset": 351527424, "bytes": 215040, "fragments": [ { "shard": 10, "shard_offset": 31012864, "bytes": 215040 } ] }
+    },
+    { "index": 112, "name": "model.layers.17.mlp.up_proj.weight", "rows": 8960, "cols": 1536, "groups_per_row": 12,
+      "codes": { "pack_offset": 351742464, "bytes": 6881280, "fragments": [ { "shard": 11, "shard_offset": 0, "bytes": 6881280 } ] },
+      "scales": { "pack_offset": 358623744, "bytes": 215040, "fragments": [ { "shard": 11, "shard_offset": 6881280, "bytes": 215040 } ] }
+    },
+    { "index": 113, "name": "model.layers.17.post_attention_layernorm.weight", "rows": 1, "cols": 1536, "groups_per_row": 12,
+      "codes": { "pack_offset": 358838784, "bytes": 768, "fragments": [ { "shard": 11, "shard_offset": 7096320, "bytes": 768 } ] },
+      "scales": { "pack_offset": 358839552, "bytes": 24, "fragments": [ { "shard": 11, "shard_offset": 7097088, "bytes": 24 } ] }
+    },
+    { "index": 114, "name": "model.layers.17.self_attn.k_proj.bias", "rows": 1, "cols": 256, "groups_per_row": 2,
+      "codes": { "pack_offset": 358839808, "bytes": 128, "fragments": [ { "shard": 11, "shard_offset": 7097344, "bytes": 128 } ] },
+      "scales": { "pack_offset": 358840064, "bytes": 4, "fragments": [ { "shard": 11, "shard_offset": 7097600, "bytes": 4 } ] }
+    },
+    { "index": 115, "name": "model.layers.17.self_attn.k_proj.weight", "rows": 256, "cols": 1536, "groups_per_row": 12,
+      "codes": { "pack_offset": 358840320, "bytes": 196608, "fragments": [ { "shard": 11, "shard_offset": 7097856, "bytes": 196608 } ] },
+      "scales": { "pack_offset": 359036928, "bytes": 6144, "fragments": [ { "shard": 11, "shard_offset": 7294464, "bytes": 6144 } ] }
+    },
+    { "index": 116, "name": "model.layers.17.self_attn.o_proj.weight", "rows": 1536, "cols": 1536, "groups_per_row": 12,
+      "codes": { "pack_offset": 359043072, "bytes": 1179648, "fragments": [ { "shard": 11, "shard_offset": 7300608, "bytes": 1179648 } ] },
+      "scales": { "pack_offset": 360222720, "bytes": 36864, "fragments": [ { "shard": 11, "shard_offset": 8480256, "bytes": 36864 } ] }
+    },
+    { "index": 117, "name": "model.layers.17.self_attn.q_proj.bias", "rows": 1, "cols": 1536, "groups_per_row": 12,
+      "codes": { "pack_offset": 360259584, "bytes": 768, "fragments": [ { "shard": 11, "shard_offset": 8517120, "bytes": 768 } ] },
+      "scales": { "pack_offset": 360260352, "bytes": 24, "fragments": [ { "shard": 11, "shard_offset": 8517888, "bytes": 24 } ] }
+    },
+    { "index": 118, "name": "model.layers.17.self_attn.q_proj.weight", "rows": 1536, "cols": 1536, "groups_per_row": 12,
+      "codes": { "pack_offset": 360260608, "bytes": 1179648, "fragments": [ { "shard": 11, "shard_offset": 8518144, "bytes": 1179648 } ] },
+      "scales": { "pack_offset": 361440256, "bytes": 36864, "fragments": [ { "shard": 11, "shard_offset": 9697792, "bytes": 36864 } ] }
+    },
+    { "index": 119, "name": "model.layers.17.self_attn.v_proj.bias", "rows": 1, "cols": 256, "groups_per_row": 2,
+      "codes": { "pack_offset": 361477120, "bytes": 128, "fragments": [ { "shard": 11, "shard_offset": 9734656, "bytes": 128 } ] },
+      "scales": { "pack_offset": 361477376, "bytes": 4, "fragments": [ { "shard": 11, "shard_offset": 9734912, "bytes": 4 } ] }
+    },
+    { "index": 120, "name": "model.layers.17.self_attn.v_proj.weight", "rows": 256, "cols": 1536, "groups_per_row": 12,
+      "codes": { "pack_offset": 361477632, "bytes": 196608, "fragments": [ { "shard": 11, "shard_offset": 9735168, "bytes": 196608 } ] },
+      "scales": { "pack_offset": 361674240, "bytes": 6144, "fragments": [ { "shard": 11, "shard_offset": 9931776, "bytes": 6144 } ] }
+    },
+    { "index": 121, "name": "model.layers.18.input_layernorm.weight", "rows": 1, "cols": 1536, "groups_per_row": 12,
+      "codes": { "pack_offset": 361680384, "bytes": 768, "fragments": [ { "shard": 11, "shard_offset": 9937920, "bytes": 768 } ] },
+      "scales": { "pack_offset": 361681152, "bytes": 24, "fragments": [ { "shard": 11, "shard_offset": 9938688, "bytes": 24 } ] }
+    },
+    { "index": 122, "name": "model.layers.18.mlp.down_proj.weight", "rows": 1536, "cols": 8960, "groups_per_row": 70,
+      "codes": { "pack_offset": 361681408, "bytes": 6881280, "fragments": [ { "shard": 11, "shard_offset": 9938944, "bytes": 6881280 } ] },
+      "scales": { "pack_offset": 368562688, "bytes": 215040, "fragments": [ { "shard": 11, "shard_offset": 16820224, "bytes": 215040 } ] }
+    },
+    { "index": 123, "name": "model.layers.18.mlp.gate_proj.weight", "rows": 8960, "cols": 1536, "groups_per_row": 12,
+      "codes": { "pack_offset": 368777728, "bytes": 6881280, "fragments": [ { "shard": 11, "shard_offset": 17035264, "bytes": 6881280 } ] },
+      "scales": { "pack_offset": 375659008, "bytes": 215040, "fragments": [ { "shard": 11, "shard_offset": 23916544, "bytes": 215040 } ] }
+    },
+    { "index": 124, "name": "model.layers.18.mlp.up_proj.weight", "rows": 8960, "cols": 1536, "groups_per_row": 12,
+      "codes": { "pack_offset": 375874048, "bytes": 6881280, "fragments": [ { "shard": 11, "shard_offset": 24131584, "bytes": 6881280 } ] },
+      "scales": { "pack_offset": 382755328, "bytes": 215040, "fragments": [ { "shard": 11, "shard_offset": 31012864, "bytes": 215040 } ] }
+    },
+    { "index": 125, "name": "model.layers.18.post_attention_layernorm.weight", "rows": 1, "cols": 1536, "groups_per_row": 12,
+      "codes": { "pack_offset": 382970368, "bytes": 768, "fragments": [ { "shard": 11, "shard_offset": 31227904, "bytes": 768 } ] },
+      "scales": { "pack_offset": 382971136, "bytes": 24, "fragments": [ { "shard": 11, "shard_offset": 31228672, "bytes": 24 } ] }
+    },
+    { "index": 126, "name": "model.layers.18.self_attn.k_proj.bias", "rows": 1, "cols": 256, "groups_per_row": 2,
+      "codes": { "pack_offset": 382971392, "bytes": 128, "fragments": [ { "shard": 11, "shard_offset": 31228928, "bytes": 128 } ] },
+      "scales": { "pack_offset": 382971648, "bytes": 4, "fragments": [ { "shard": 11, "shard_offset": 31229184, "bytes": 4 } ] }
+    },
+    { "index": 127, "name": "model.layers.18.self_attn.k_proj.weight", "rows": 256, "cols": 1536, "groups_per_row": 12,
+      "codes": { "pack_offset": 382971904, "bytes": 196608, "fragments": [ { "shard": 11, "shard_offset": 31229440, "bytes": 196608 } ] },
+      "scales": { "pack_offset": 383168512, "bytes": 6144, "fragments": [ { "shard": 11, "shard_offset": 31426048, "bytes": 6144 } ] }
+    },
+    { "index": 128, "name": "model.layers.18.self_attn.o_proj.weight", "rows": 1536, "cols": 1536, "groups_per_row": 12,
+      "codes": { "pack_offset": 383174656, "bytes": 1179648, "fragments": [ { "shard": 11, "shard_offset": 31432192, "bytes": 1179648 } ] },
+      "scales": { "pack_offset": 384354304, "bytes": 36864, "fragments": [ { "shard": 11, "shard_offset": 32611840, "bytes": 36864 } ] }
+    },
+    { "index": 129, "name": "model.layers.18.self_attn.q_proj.bias", "rows": 1, "cols": 1536, "groups_per_row": 12,
+      "codes": { "pack_offset": 384391168, "bytes": 768, "fragments": [ { "shard": 11, "shard_offset": 32648704, "bytes": 768 } ] },
+      "scales": { "pack_offset": 384391936, "bytes": 24, "fragments": [ { "shard": 11, "shard_offset": 32649472, "bytes": 24 } ] }
+    },
+    { "index": 130, "name": "model.layers.18.self_attn.q_proj.weight", "rows": 1536, "cols": 1536, "groups_per_row": 12,
+      "codes": { "pack_offset": 384392192, "bytes": 1179648, "fragments": [ { "shard": 12, "shard_offset": 0, "bytes": 1179648 } ] },
+      "scales": { "pack_offset": 385571840, "bytes": 36864, "fragments": [ { "shard": 12, "shard_offset": 1179648, "bytes": 36864 } ] }
+    },
+    { "index": 131, "name": "model.layers.18.self_attn.v_proj.bias", "rows": 1, "cols": 256, "groups_per_row": 2,
+      "codes": { "pack_offset": 385608704, "bytes": 128, "fragments": [ { "shard": 12, "shard_offset": 1216512, "bytes": 128 } ] },
+      "scales": { "pack_offset": 385608960, "bytes": 4, "fragments": [ { "shard": 12, "shard_offset": 1216768, "bytes": 4 } ] }
+    },
+    { "index": 132, "name": "model.layers.18.self_attn.v_proj.weight", "rows": 256, "cols": 1536, "groups_per_row": 12,
+      "codes": { "pack_offset": 385609216, "bytes": 196608, "fragments": [ { "shard": 12, "shard_offset": 1217024, "bytes": 196608 } ] },
+      "scales": { "pack_offset": 385805824, "bytes": 6144, "fragments": [ { "shard": 12, "shard_offset": 1413632, "bytes": 6144 } ] }
+    },
+    { "index": 133, "name": "model.layers.19.input_layernorm.weight", "rows": 1, "cols": 1536, "groups_per_row": 12,
+      "codes": { "pack_offset": 385811968, "bytes": 768, "fragments": [ { "shard": 12, "shard_offset": 1419776, "bytes": 768 } ] },
+      "scales": { "pack_offset": 385812736, "bytes": 24, "fragments": [ { "shard": 12, "shard_offset": 1420544, "bytes": 24 } ] }
+    },
+    { "index": 134, "name": "model.layers.19.mlp.down_proj.weight", "rows": 1536, "cols": 8960, "groups_per_row": 70,
+      "codes": { "pack_offset": 385812992, "bytes": 6881280, "fragments": [ { "shard": 12, "shard_offset": 1420800, "bytes": 6881280 } ] },
+      "scales": { "pack_offset": 392694272, "bytes": 215040, "fragments": [ { "shard": 12, "shard_offset": 8302080, "bytes": 215040 } ] }
+    },
+    { "index": 135, "name": "model.layers.19.mlp.gate_proj.weight", "rows": 8960, "cols": 1536, "groups_per_row": 12,
+      "codes": { "pack_offset": 392909312, "bytes": 6881280, "fragments": [ { "shard": 12, "shard_offset": 8517120, "bytes": 6881280 } ] },
+      "scales": { "pack_offset": 399790592, "bytes": 215040, "fragments": [ { "shard": 12, "shard_offset": 15398400, "bytes": 215040 } ] }
+    },
+    { "index": 136, "name": "model.layers.19.mlp.up_proj.weight", "rows": 8960, "cols": 1536, "groups_per_row": 12,
+      "codes": { "pack_offset": 400005632, "bytes": 6881280, "fragments": [ { "shard": 12, "shard_offset": 15613440, "bytes": 6881280 } ] },
+      "scales": { "pack_offset": 406886912, "bytes": 215040, "fragments": [ { "shard": 12, "shard_offset": 22494720, "bytes": 215040 } ] }
+    },
+    { "index": 137, "name": "model.layers.19.post_attention_layernorm.weight", "rows": 1, "cols": 1536, "groups_per_row": 12,
+      "codes": { "pack_offset": 407101952, "bytes": 768, "fragments": [ { "shard": 12, "shard_offset": 22709760, "bytes": 768 } ] },
+      "scales": { "pack_offset": 407102720, "bytes": 24, "fragments": [ { "shard": 12, "shard_offset": 22710528, "bytes": 24 } ] }
+    },
+    { "index": 138, "name": "model.layers.19.self_attn.k_proj.bias", "rows": 1, "cols": 256, "groups_per_row": 2,
+      "codes": { "pack_offset": 407102976, "bytes": 128, "fragments": [ { "shard": 12, "shard_offset": 22710784, "bytes": 128 } ] },
+      "scales": { "pack_offset": 407103232, "bytes": 4, "fragments": [ { "shard": 12, "shard_offset": 22711040, "bytes": 4 } ] }
+    },
+    { "index": 139, "name": "model.layers.19.self_attn.k_proj.weight", "rows": 256, "cols": 1536, "groups_per_row": 12,
+      "codes": { "pack_offset": 407103488, "bytes": 196608, "fragments": [ { "shard": 12, "shard_offset": 22711296, "bytes": 196608 } ] },
+      "scales": { "pack_offset": 407300096, "bytes": 6144, "fragments": [ { "shard": 12, "shard_offset": 22907904, "bytes": 6144 } ] }
+    },
+    { "index": 140, "name": "model.layers.19.self_attn.o_proj.weight", "rows": 1536, "cols": 1536, "groups_per_row": 12,
+      "codes": { "pack_offset": 407306240, "bytes": 1179648, "fragments": [ { "shard": 12, "shard_offset": 22914048, "bytes": 1179648 } ] },
+      "scales": { "pack_offset": 408485888, "bytes": 36864, "fragments": [ { "shard": 12, "shard_offset": 24093696, "bytes": 36864 } ] }
+    },
+    { "index": 141, "name": "model.layers.19.self_attn.q_proj.bias", "rows": 1, "cols": 1536, "groups_per_row": 12,
+      "codes": { "pack_offset": 408522752, "bytes": 768, "fragments": [ { "shard": 12, "shard_offset": 24130560, "bytes": 768 } ] },
+      "scales": { "pack_offset": 408523520, "bytes": 24, "fragments": [ { "shard": 12, "shard_offset": 24131328, "bytes": 24 } ] }
+    },
+    { "index": 142, "name": "model.layers.19.self_attn.q_proj.weight", "rows": 1536, "cols": 1536, "groups_per_row": 12,
+      "codes": { "pack_offset": 408523776, "bytes": 1179648, "fragments": [ { "shard": 12, "shard_offset": 24131584, "bytes": 1179648 } ] },
+      "scales": { "pack_offset": 409703424, "bytes": 36864, "fragments": [ { "shard": 12, "shard_offset": 25311232, "bytes": 36864 } ] }
+    },
+    { "index": 143, "name": "model.layers.19.self_attn.v_proj.bias", "rows": 1, "cols": 256, "groups_per_row": 2,
+      "codes": { "pack_offset": 409740288, "bytes": 128, "fragments": [ { "shard": 12, "shard_offset": 25348096, "bytes": 128 } ] },
+      "scales": { "pack_offset": 409740544, "bytes": 4, "fragments": [ { "shard": 12, "shard_offset": 25348352, "bytes": 4 } ] }
+    },
+    { "index": 144, "name": "model.layers.19.self_attn.v_proj.weight", "rows": 256, "cols": 1536, "groups_per_row": 12,
+      "codes": { "pack_offset": 409740800, "bytes": 196608, "fragments": [ { "shard": 12, "shard_offset": 25348608, "bytes": 196608 } ] },
+      "scales": { "pack_offset": 409937408, "bytes": 6144, "fragments": [ { "shard": 12, "shard_offset": 25545216, "bytes": 6144 } ] }
+    },
+    { "index": 145, "name": "model.layers.2.input_layernorm.weight", "rows": 1, "cols": 1536, "groups_per_row": 12,
+      "codes": { "pack_offset": 409943552, "bytes": 768, "fragments": [ { "shard": 12, "shard_offset": 25551360, "bytes": 768 } ] },
+      "scales": { "pack_offset": 409944320, "bytes": 24, "fragments": [ { "shard": 12, "shard_offset": 25552128, "bytes": 24 } ] }
+    },
+    { "index": 146, "name": "model.layers.2.mlp.down_proj.weight", "rows": 1536, "cols": 8960, "groups_per_row": 70,
+      "codes": { "pack_offset": 409944576, "bytes": 6881280, "fragments": [ { "shard": 12, "shard_offset": 25552384, "bytes": 6881280 } ] },
+      "scales": { "pack_offset": 416825856, "bytes": 215040, "fragments": [ { "shard": 12, "shard_offset": 32433664, "bytes": 215040 } ] }
+    },
+    { "index": 147, "name": "model.layers.2.mlp.gate_proj.weight", "rows": 8960, "cols": 1536, "groups_per_row": 12,
+      "codes": { "pack_offset": 417040896, "bytes": 6881280, "fragments": [ { "shard": 13, "shard_offset": 0, "bytes": 6881280 } ] },
+      "scales": { "pack_offset": 423922176, "bytes": 215040, "fragments": [ { "shard": 13, "shard_offset": 6881280, "bytes": 215040 } ] }
+    },
+    { "index": 148, "name": "model.layers.2.mlp.up_proj.weight", "rows": 8960, "cols": 1536, "groups_per_row": 12,
+      "codes": { "pack_offset": 424137216, "bytes": 6881280, "fragments": [ { "shard": 13, "shard_offset": 7096320, "bytes": 6881280 } ] },
+      "scales": { "pack_offset": 431018496, "bytes": 215040, "fragments": [ { "shard": 13, "shard_offset": 13977600, "bytes": 215040 } ] }
+    },
+    { "index": 149, "name": "model.layers.2.post_attention_layernorm.weight", "rows": 1, "cols": 1536, "groups_per_row": 12,
+      "codes": { "pack_offset": 431233536, "bytes": 768, "fragments": [ { "shard": 13, "shard_offset": 14192640, "bytes": 768 } ] },
+      "scales": { "pack_offset": 431234304, "bytes": 24, "fragments": [ { "shard": 13, "shard_offset": 14193408, "bytes": 24 } ] }
+    },
+    { "index": 150, "name": "model.layers.2.self_attn.k_proj.bias", "rows": 1, "cols": 256, "groups_per_row": 2,
+      "codes": { "pack_offset": 431234560, "bytes": 128, "fragments": [ { "shard": 13, "shard_offset": 14193664, "bytes": 128 } ] },
+      "scales": { "pack_offset": 431234816, "bytes": 4, "fragments": [ { "shard": 13, "shard_offset": 14193920, "bytes": 4 } ] }
+    },
+    { "index": 151, "name": "model.layers.2.self_attn.k_proj.weight", "rows": 256, "cols": 1536, "groups_per_row": 12,
+      "codes": { "pack_offset": 431235072, "bytes": 196608, "fragments": [ { "shard": 13, "shard_offset": 14194176, "bytes": 196608 } ] },
+      "scales": { "pack_offset": 431431680, "bytes": 6144, "fragments": [ { "shard": 13, "shard_offset": 14390784, "bytes": 6144 } ] }
+    },
+    { "index": 152, "name": "model.layers.2.self_attn.o_proj.weight", "rows": 1536, "cols": 1536, "groups_per_row": 12,
+      "codes": { "pack_offset": 431437824, "bytes": 1179648, "fragments": [ { "shard": 13, "shard_offset": 14396928, "bytes": 1179648 } ] },
+      "scales": { "pack_offset": 432617472, "bytes": 36864, "fragments": [ { "shard": 13, "shard_offset": 15576576, "bytes": 36864 } ] }
+    },
+    { "index": 153, "name": "model.layers.2.self_attn.q_proj.bias", "rows": 1, "cols": 1536, "groups_per_row": 12,
+      "codes": { "pack_offset": 432654336, "bytes": 768, "fragments": [ { "shard": 13, "shard_offset": 15613440, "bytes": 768 } ] },
+      "scales": { "pack_offset": 432655104, "bytes": 24, "fragments": [ { "shard": 13, "shard_offset": 15614208, "bytes": 24 } ] }
+    },
+    { "index": 154, "name": "model.layers.2.self_attn.q_proj.weight", "rows": 1536, "cols": 1536, "groups_per_row": 12,
+      "codes": { "pack_offset": 432655360, "bytes": 1179648, "fragments": [ { "shard": 13, "shard_offset": 15614464, "bytes": 1179648 } ] },
+      "scales": { "pack_offset": 433835008, "bytes": 36864, "fragments": [ { "shard": 13, "shard_offset": 16794112, "bytes": 36864 } ] }
+    },
+    { "index": 155, "name": "model.layers.2.self_attn.v_proj.bias", "rows": 1, "cols": 256, "groups_per_row": 2,
+      "codes": { "pack_offset": 433871872, "bytes": 128, "fragments": [ { "shard": 13, "shard_offset": 16830976, "bytes": 128 } ] },
+      "scales": { "pack_offset": 433872128, "bytes": 4, "fragments": [ { "shard": 13, "shard_offset": 16831232, "bytes": 4 } ] }
+    },
+    { "index": 156, "name": "model.layers.2.self_attn.v_proj.weight", "rows": 256, "cols": 1536, "groups_per_row": 12,
+      "codes": { "pack_offset": 433872384, "bytes": 196608, "fragments": [ { "shard": 13, "shard_offset": 16831488, "bytes": 196608 } ] },
+      "scales": { "pack_offset": 434068992, "bytes": 6144, "fragments": [ { "shard": 13, "shard_offset": 17028096, "bytes": 6144 } ] }
+    },
+    { "index": 157, "name": "model.layers.20.input_layernorm.weight", "rows": 1, "cols": 1536, "groups_per_row": 12,
+      "codes": { "pack_offset": 434075136, "bytes": 768, "fragments": [ { "shard": 13, "shard_offset": 17034240, "bytes": 768 } ] },
+      "scales": { "pack_offset": 434075904, "bytes": 24, "fragments": [ { "shard": 13, "shard_offset": 17035008, "bytes": 24 } ] }
+    },
+    { "index": 158, "name": "model.layers.20.mlp.down_proj.weight", "rows": 1536, "cols": 8960, "groups_per_row": 70,
+      "codes": { "pack_offset": 434076160, "bytes": 6881280, "fragments": [ { "shard": 13, "shard_offset": 17035264, "bytes": 6881280 } ] },
+      "scales": { "pack_offset": 440957440, "bytes": 215040, "fragments": [ { "shard": 13, "shard_offset": 23916544, "bytes": 215040 } ] }
+    },
+    { "index": 159, "name": "model.layers.20.mlp.gate_proj.weight", "rows": 8960, "cols": 1536, "groups_per_row": 12,
+      "codes": { "pack_offset": 441172480, "bytes": 6881280, "fragments": [ { "shard": 13, "shard_offset": 24131584, "bytes": 6881280 } ] },
+      "scales": { "pack_offset": 448053760, "bytes": 215040, "fragments": [ { "shard": 13, "shard_offset": 31012864, "bytes": 215040 } ] }
+    },
+    { "index": 160, "name": "model.layers.20.mlp.up_proj.weight", "rows": 8960, "cols": 1536, "groups_per_row": 12,
+      "codes": { "pack_offset": 448268800, "bytes": 6881280, "fragments": [ { "shard": 14, "shard_offset": 0, "bytes": 6881280 } ] },
+      "scales": { "pack_offset": 455150080, "bytes": 215040, "fragments": [ { "shard": 14, "shard_offset": 6881280, "bytes": 215040 } ] }
+    },
+    { "index": 161, "name": "model.layers.20.post_attention_layernorm.weight", "rows": 1, "cols": 1536, "groups_per_row": 12,
+      "codes": { "pack_offset": 455365120, "bytes": 768, "fragments": [ { "shard": 14, "shard_offset": 7096320, "bytes": 768 } ] },
+      "scales": { "pack_offset": 455365888, "bytes": 24, "fragments": [ { "shard": 14, "shard_offset": 7097088, "bytes": 24 } ] }
+    },
+    { "index": 162, "name": "model.layers.20.self_attn.k_proj.bias", "rows": 1, "cols": 256, "groups_per_row": 2,
+      "codes": { "pack_offset": 455366144, "bytes": 128, "fragments": [ { "shard": 14, "shard_offset": 7097344, "bytes": 128 } ] },
+      "scales": { "pack_offset": 455366400, "bytes": 4, "fragments": [ { "shard": 14, "shard_offset": 7097600, "bytes": 4 } ] }
+    },
+    { "index": 163, "name": "model.layers.20.self_attn.k_proj.weight", "rows": 256, "cols": 1536, "groups_per_row": 12,
+      "codes": { "pack_offset": 455366656, "bytes": 196608, "fragments": [ { "shard": 14, "shard_offset": 7097856, "bytes": 196608 } ] },
+      "scales": { "pack_offset": 455563264, "bytes": 6144, "fragments": [ { "shard": 14, "shard_offset": 7294464, "bytes": 6144 } ] }
+    },
+    { "index": 164, "name": "model.layers.20.self_attn.o_proj.weight", "rows": 1536, "cols": 1536, "groups_per_row": 12,
+      "codes": { "pack_offset": 455569408, "bytes": 1179648, "fragments": [ { "shard": 14, "shard_offset": 7300608, "bytes": 1179648 } ] },
+      "scales": { "pack_offset": 456749056, "bytes": 36864, "fragments": [ { "shard": 14, "shard_offset": 8480256, "bytes": 36864 } ] }
+    },
+    { "index": 165, "name": "model.layers.20.self_attn.q_proj.bias", "rows": 1, "cols": 1536, "groups_per_row": 12,
+      "codes": { "pack_offset": 456785920, "bytes": 768, "fragments": [ { "shard": 14, "shard_offset": 8517120, "bytes": 768 } ] },
+      "scales": { "pack_offset": 456786688, "bytes": 24, "fragments": [ { "shard": 14, "shard_offset": 8517888, "bytes": 24 } ] }
+    },
+    { "index": 166, "name": "model.layers.20.self_attn.q_proj.weight", "rows": 1536, "cols": 1536, "groups_per_row": 12,
+      "codes": { "pack_offset": 456786944, "bytes": 1179648, "fragments": [ { "shard": 14, "shard_offset": 8518144, "bytes": 1179648 } ] },
+      "scales": { "pack_offset": 457966592, "bytes": 36864, "fragments": [ { "shard": 14, "shard_offset": 9697792, "bytes": 36864 } ] }
+    },
+    { "index": 167, "name": "model.layers.20.self_attn.v_proj.bias", "rows": 1, "cols": 256, "groups_per_row": 2,
+      "codes": { "pack_offset": 458003456, "bytes": 128, "fragments": [ { "shard": 14, "shard_offset": 9734656, "bytes": 128 } ] },
+      "scales": { "pack_offset": 458003712, "bytes": 4, "fragments": [ { "shard": 14, "shard_offset": 9734912, "bytes": 4 } ] }
+    },
+    { "index": 168, "name": "model.layers.20.self_attn.v_proj.weight", "rows": 256, "cols": 1536, "groups_per_row": 12,
+      "codes": { "pack_offset": 458003968, "bytes": 196608, "fragments": [ { "shard": 14, "shard_offset": 9735168, "bytes": 196608 } ] },
+      "scales": { "pack_offset": 458200576, "bytes": 6144, "fragments": [ { "shard": 14, "shard_offset": 9931776, "bytes": 6144 } ] }
+    },
+    { "index": 169, "name": "model.layers.21.input_layernorm.weight", "rows": 1, "cols": 1536, "groups_per_row": 12,
+      "codes": { "pack_offset": 458206720, "bytes": 768, "fragments": [ { "shard": 14, "shard_offset": 9937920, "bytes": 768 } ] },
+      "scales": { "pack_offset": 458207488, "bytes": 24, "fragments": [ { "shard": 14, "shard_offset": 9938688, "bytes": 24 } ] }
+    },
+    { "index": 170, "name": "model.layers.21.mlp.down_proj.weight", "rows": 1536, "cols": 8960, "groups_per_row": 70,
+      "codes": { "pack_offset": 458207744, "bytes": 6881280, "fragments": [ { "shard": 14, "shard_offset": 9938944, "bytes": 6881280 } ] },
+      "scales": { "pack_offset": 465089024, "bytes": 215040, "fragments": [ { "shard": 14, "shard_offset": 16820224, "bytes": 215040 } ] }
+    },
+    { "index": 171, "name": "model.layers.21.mlp.gate_proj.weight", "rows": 8960, "cols": 1536, "groups_per_row": 12,
+      "codes": { "pack_offset": 465304064, "bytes": 6881280, "fragments": [ { "shard": 14, "shard_offset": 17035264, "bytes": 6881280 } ] },
+      "scales": { "pack_offset": 472185344, "bytes": 215040, "fragments": [ { "shard": 14, "shard_offset": 23916544, "bytes": 215040 } ] }
+    },
+    { "index": 172, "name": "model.layers.21.mlp.up_proj.weight", "rows": 8960, "cols": 1536, "groups_per_row": 12,
+      "codes": { "pack_offset": 472400384, "bytes": 6881280, "fragments": [ { "shard": 14, "shard_offset": 24131584, "bytes": 6881280 } ] },
+      "scales": { "pack_offset": 479281664, "bytes": 215040, "fragments": [ { "shard": 14, "shard_offset": 31012864, "bytes": 215040 } ] }
+    },
+    { "index": 173, "name": "model.layers.21.post_attention_layernorm.weight", "rows": 1, "cols": 1536, "groups_per_row": 12,
+      "codes": { "pack_offset": 479496704, "bytes": 768, "fragments": [ { "shard": 14, "shard_offset": 31227904, "bytes": 768 } ] },
+      "scales": { "pack_offset": 479497472, "bytes": 24, "fragments": [ { "shard": 14, "shard_offset": 31228672, "bytes": 24 } ] }
+    },
+    { "index": 174, "name": "model.layers.21.self_attn.k_proj.bias", "rows": 1, "cols": 256, "groups_per_row": 2,
+      "codes": { "pack_offset": 479497728, "bytes": 128, "fragments": [ { "shard": 14, "shard_offset": 31228928, "bytes": 128 } ] },
+      "scales": { "pack_offset": 479497984, "bytes": 4, "fragments": [ { "shard": 14, "shard_offset": 31229184, "bytes": 4 } ] }
+    },
+    { "index": 175, "name": "model.layers.21.self_attn.k_proj.weight", "rows": 256, "cols": 1536, "groups_per_row": 12,
+      "codes": { "pack_offset": 479498240, "bytes": 196608, "fragments": [ { "shard": 14, "shard_offset": 31229440, "bytes": 196608 } ] },
+      "scales": { "pack_offset": 479694848, "bytes": 6144, "fragments": [ { "shard": 14, "shard_offset": 31426048, "bytes": 6144 } ] }
+    },
+    { "index": 176, "name": "model.layers.21.self_attn.o_proj.weight", "rows": 1536, "cols": 1536, "groups_per_row": 12,
+      "codes": { "pack_offset": 479700992, "bytes": 1179648, "fragments": [ { "shard": 14, "shard_offset": 31432192, "bytes": 1179648 } ] },
+      "scales": { "pack_offset": 480880640, "bytes": 36864, "fragments": [ { "shard": 14, "shard_offset": 32611840, "bytes": 36864 } ] }
+    },
+    { "index": 177, "name": "model.layers.21.self_attn.q_proj.bias", "rows": 1, "cols": 1536, "groups_per_row": 12,
+      "codes": { "pack_offset": 480917504, "bytes": 768, "fragments": [ { "shard": 14, "shard_offset": 32648704, "bytes": 768 } ] },
+      "scales": { "pack_offset": 480918272, "bytes": 24, "fragments": [ { "shard": 14, "shard_offset": 32649472, "bytes": 24 } ] }
+    },
+    { "index": 178, "name": "model.layers.21.self_attn.q_proj.weight", "rows": 1536, "cols": 1536, "groups_per_row": 12,
+      "codes": { "pack_offset": 480918528, "bytes": 1179648, "fragments": [ { "shard": 15, "shard_offset": 0, "bytes": 1179648 } ] },
+      "scales": { "pack_offset": 482098176, "bytes": 36864, "fragments": [ { "shard": 15, "shard_offset": 1179648, "bytes": 36864 } ] }
+    },
+    { "index": 179, "name": "model.layers.21.self_attn.v_proj.bias", "rows": 1, "cols": 256, "groups_per_row": 2,
+      "codes": { "pack_offset": 482135040, "bytes": 128, "fragments": [ { "shard": 15, "shard_offset": 1216512, "bytes": 128 } ] },
+      "scales": { "pack_offset": 482135296, "bytes": 4, "fragments": [ { "shard": 15, "shard_offset": 1216768, "bytes": 4 } ] }
+    },
+    { "index": 180, "name": "model.layers.21.self_attn.v_proj.weight", "rows": 256, "cols": 1536, "groups_per_row": 12,
+      "codes": { "pack_offset": 482135552, "bytes": 196608, "fragments": [ { "shard": 15, "shard_offset": 1217024, "bytes": 196608 } ] },
+      "scales": { "pack_offset": 482332160, "bytes": 6144, "fragments": [ { "shard": 15, "shard_offset": 1413632, "bytes": 6144 } ] }
+    },
+    { "index": 181, "name": "model.layers.22.input_layernorm.weight", "rows": 1, "cols": 1536, "groups_per_row": 12,
+      "codes": { "pack_offset": 482338304, "bytes": 768, "fragments": [ { "shard": 15, "shard_offset": 1419776, "bytes": 768 } ] },
+      "scales": { "pack_offset": 482339072, "bytes": 24, "fragments": [ { "shard": 15, "shard_offset": 1420544, "bytes": 24 } ] }
+    },
+    { "index": 182, "name": "model.layers.22.mlp.down_proj.weight", "rows": 1536, "cols": 8960, "groups_per_row": 70,
+      "codes": { "pack_offset": 482339328, "bytes": 6881280, "fragments": [ { "shard": 15, "shard_offset": 1420800, "bytes": 6881280 } ] },
+      "scales": { "pack_offset": 489220608, "bytes": 215040, "fragments": [ { "shard": 15, "shard_offset": 8302080, "bytes": 215040 } ] }
+    },
+    { "index": 183, "name": "model.layers.22.mlp.gate_proj.weight", "rows": 8960, "cols": 1536, "groups_per_row": 12,
+      "codes": { "pack_offset": 489435648, "bytes": 6881280, "fragments": [ { "shard": 15, "shard_offset": 8517120, "bytes": 6881280 } ] },
+      "scales": { "pack_offset": 496316928, "bytes": 215040, "fragments": [ { "shard": 15, "shard_offset": 15398400, "bytes": 215040 } ] }
+    },
+    { "index": 184, "name": "model.layers.22.mlp.up_proj.weight", "rows": 8960, "cols": 1536, "groups_per_row": 12,
+      "codes": { "pack_offset": 496531968, "bytes": 6881280, "fragments": [ { "shard": 15, "shard_offset": 15613440, "bytes": 6881280 } ] },
+      "scales": { "pack_offset": 503413248, "bytes": 215040, "fragments": [ { "shard": 15, "shard_offset": 22494720, "bytes": 215040 } ] }
+    },
+    { "index": 185, "name": "model.layers.22.post_attention_layernorm.weight", "rows": 1, "cols": 1536, "groups_per_row": 12,
+      "codes": { "pack_offset": 503628288, "bytes": 768, "fragments": [ { "shard": 15, "shard_offset": 22709760, "bytes": 768 } ] },
+      "scales": { "pack_offset": 503629056, "bytes": 24, "fragments": [ { "shard": 15, "shard_offset": 22710528, "bytes": 24 } ] }
+    },
+    { "index": 186, "name": "model.layers.22.self_attn.k_proj.bias", "rows": 1, "cols": 256, "groups_per_row": 2,
+      "codes": { "pack_offset": 503629312, "bytes": 128, "fragments": [ { "shard": 15, "shard_offset": 22710784, "bytes": 128 } ] },
+      "scales": { "pack_offset": 503629568, "bytes": 4, "fragments": [ { "shard": 15, "shard_offset": 22711040, "bytes": 4 } ] }
+    },
+    { "index": 187, "name": "model.layers.22.self_attn.k_proj.weight", "rows": 256, "cols": 1536, "groups_per_row": 12,
+      "codes": { "pack_offset": 503629824, "bytes": 196608, "fragments": [ { "shard": 15, "shard_offset": 22711296, "bytes": 196608 } ] },
+      "scales": { "pack_offset": 503826432, "bytes": 6144, "fragments": [ { "shard": 15, "shard_offset": 22907904, "bytes": 6144 } ] }
+    },
+    { "index": 188, "name": "model.layers.22.self_attn.o_proj.weight", "rows": 1536, "cols": 1536, "groups_per_row": 12,
+      "codes": { "pack_offset": 503832576, "bytes": 1179648, "fragments": [ { "shard": 15, "shard_offset": 22914048, "bytes": 1179648 } ] },
+      "scales": { "pack_offset": 505012224, "bytes": 36864, "fragments": [ { "shard": 15, "shard_offset": 24093696, "bytes": 36864 } ] }
+    },
+    { "index": 189, "name": "model.layers.22.self_attn.q_proj.bias", "rows": 1, "cols": 1536, "groups_per_row": 12,
+      "codes": { "pack_offset": 505049088, "bytes": 768, "fragments": [ { "shard": 15, "shard_offset": 24130560, "bytes": 768 } ] },
+      "scales": { "pack_offset": 505049856, "bytes": 24, "fragments": [ { "shard": 15, "shard_offset": 24131328, "bytes": 24 } ] }
+    },
+    { "index": 190, "name": "model.layers.22.self_attn.q_proj.weight", "rows": 1536, "cols": 1536, "groups_per_row": 12,
+      "codes": { "pack_offset": 505050112, "bytes": 1179648, "fragments": [ { "shard": 15, "shard_offset": 24131584, "bytes": 1179648 } ] },
+      "scales": { "pack_offset": 506229760, "bytes": 36864, "fragments": [ { "shard": 15, "shard_offset": 25311232, "bytes": 36864 } ] }
+    },
+    { "index": 191, "name": "model.layers.22.self_attn.v_proj.bias", "rows": 1, "cols": 256, "groups_per_row": 2,
+      "codes": { "pack_offset": 506266624, "bytes": 128, "fragments": [ { "shard": 15, "shard_offset": 25348096, "bytes": 128 } ] },
+      "scales": { "pack_offset": 506266880, "bytes": 4, "fragments": [ { "shard": 15, "shard_offset": 25348352, "bytes": 4 } ] }
+    },
+    { "index": 192, "name": "model.layers.22.self_attn.v_proj.weight", "rows": 256, "cols": 1536, "groups_per_row": 12,
+      "codes": { "pack_offset": 506267136, "bytes": 196608, "fragments": [ { "shard": 15, "shard_offset": 25348608, "bytes": 196608 } ] },
+      "scales": { "pack_offset": 506463744, "bytes": 6144, "fragments": [ { "shard": 15, "shard_offset": 25545216, "bytes": 6144 } ] }
+    },
+    { "index": 193, "name": "model.layers.23.input_layernorm.weight", "rows": 1, "cols": 1536, "groups_per_row": 12,
+      "codes": { "pack_offset": 506469888, "bytes": 768, "fragments": [ { "shard": 15, "shard_offset": 25551360, "bytes": 768 } ] },
+      "scales": { "pack_offset": 506470656, "bytes": 24, "fragments": [ { "shard": 15, "shard_offset": 25552128, "bytes": 24 } ] }
+    },
+    { "index": 194, "name": "model.layers.23.mlp.down_proj.weight", "rows": 1536, "cols": 8960, "groups_per_row": 70,
+      "codes": { "pack_offset": 506470912, "bytes": 6881280, "fragments": [ { "shard": 15, "shard_offset": 25552384, "bytes": 6881280 } ] },
+      "scales": { "pack_offset": 513352192, "bytes": 215040, "fragments": [ { "shard": 15, "shard_offset": 32433664, "bytes": 215040 } ] }
+    },
+    { "index": 195, "name": "model.layers.23.mlp.gate_proj.weight", "rows": 8960, "cols": 1536, "groups_per_row": 12,
+      "codes": { "pack_offset": 513567232, "bytes": 6881280, "fragments": [ { "shard": 16, "shard_offset": 0, "bytes": 6881280 } ] },
+      "scales": { "pack_offset": 520448512, "bytes": 215040, "fragments": [ { "shard": 16, "shard_offset": 6881280, "bytes": 215040 } ] }
+    },
+    { "index": 196, "name": "model.layers.23.mlp.up_proj.weight", "rows": 8960, "cols": 1536, "groups_per_row": 12,
+      "codes": { "pack_offset": 520663552, "bytes": 6881280, "fragments": [ { "shard": 16, "shard_offset": 7096320, "bytes": 6881280 } ] },
+      "scales": { "pack_offset": 527544832, "bytes": 215040, "fragments": [ { "shard": 16, "shard_offset": 13977600, "bytes": 215040 } ] }
+    },
+    { "index": 197, "name": "model.layers.23.post_attention_layernorm.weight", "rows": 1, "cols": 1536, "groups_per_row": 12,
+      "codes": { "pack_offset": 527759872, "bytes": 768, "fragments": [ { "shard": 16, "shard_offset": 14192640, "bytes": 768 } ] },
+      "scales": { "pack_offset": 527760640, "bytes": 24, "fragments": [ { "shard": 16, "shard_offset": 14193408, "bytes": 24 } ] }
+    },
+    { "index": 198, "name": "model.layers.23.self_attn.k_proj.bias", "rows": 1, "cols": 256, "groups_per_row": 2,
+      "codes": { "pack_offset": 527760896, "bytes": 128, "fragments": [ { "shard": 16, "shard_offset": 14193664, "bytes": 128 } ] },
+      "scales": { "pack_offset": 527761152, "bytes": 4, "fragments": [ { "shard": 16, "shard_offset": 14193920, "bytes": 4 } ] }
+    },
+    { "index": 199, "name": "model.layers.23.self_attn.k_proj.weight", "rows": 256, "cols": 1536, "groups_per_row": 12,
+      "codes": { "pack_offset": 527761408, "bytes": 196608, "fragments": [ { "shard": 16, "shard_offset": 14194176, "bytes": 196608 } ] },
+      "scales": { "pack_offset": 527958016, "bytes": 6144, "fragments": [ { "shard": 16, "shard_offset": 14390784, "bytes": 6144 } ] }
+    },
+    { "index": 200, "name": "model.layers.23.self_attn.o_proj.weight", "rows": 1536, "cols": 1536, "groups_per_row": 12,
+      "codes": { "pack_offset": 527964160, "bytes": 1179648, "fragments": [ { "shard": 16, "shard_offset": 14396928, "bytes": 1179648 } ] },
+      "scales": { "pack_offset": 529143808, "bytes": 36864, "fragments": [ { "shard": 16, "shard_offset": 15576576, "bytes": 36864 } ] }
+    },
+    { "index": 201, "name": "model.layers.23.self_attn.q_proj.bias", "rows": 1, "cols": 1536, "groups_per_row": 12,
+      "codes": { "pack_offset": 529180672, "bytes": 768, "fragments": [ { "shard": 16, "shard_offset": 15613440, "bytes": 768 } ] },
+      "scales": { "pack_offset": 529181440, "bytes": 24, "fragments": [ { "shard": 16, "shard_offset": 15614208, "bytes": 24 } ] }
+    },
+    { "index": 202, "name": "model.layers.23.self_attn.q_proj.weight", "rows": 1536, "cols": 1536, "groups_per_row": 12,
+      "codes": { "pack_offset": 529181696, "bytes": 1179648, "fragments": [ { "shard": 16, "shard_offset": 15614464, "bytes": 1179648 } ] },
+      "scales": { "pack_offset": 530361344, "bytes": 36864, "fragments": [ { "shard": 16, "shard_offset": 16794112, "bytes": 36864 } ] }
+    },
+    { "index": 203, "name": "model.layers.23.self_attn.v_proj.bias", "rows": 1, "cols": 256, "groups_per_row": 2,
+      "codes": { "pack_offset": 530398208, "bytes": 128, "fragments": [ { "shard": 16, "shard_offset": 16830976, "bytes": 128 } ] },
+      "scales": { "pack_offset": 530398464, "bytes": 4, "fragments": [ { "shard": 16, "shard_offset": 16831232, "bytes": 4 } ] }
+    },
+    { "index": 204, "name": "model.layers.23.self_attn.v_proj.weight", "rows": 256, "cols": 1536, "groups_per_row": 12,
+      "codes": { "pack_offset": 530398720, "bytes": 196608, "fragments": [ { "shard": 16, "shard_offset": 16831488, "bytes": 196608 } ] },
+      "scales": { "pack_offset": 530595328, "bytes": 6144, "fragments": [ { "shard": 16, "shard_offset": 17028096, "bytes": 6144 } ] }
+    },
+    { "index": 205, "name": "model.layers.24.input_layernorm.weight", "rows": 1, "cols": 1536, "groups_per_row": 12,
+      "codes": { "pack_offset": 530601472, "bytes": 768, "fragments": [ { "shard": 16, "shard_offset": 17034240, "bytes": 768 } ] },
+      "scales": { "pack_offset": 530602240, "bytes": 24, "fragments": [ { "shard": 16, "shard_offset": 17035008, "bytes": 24 } ] }
+    },
+    { "index": 206, "name": "model.layers.24.mlp.down_proj.weight", "rows": 1536, "cols": 8960, "groups_per_row": 70,
+      "codes": { "pack_offset": 530602496, "bytes": 6881280, "fragments": [ { "shard": 16, "shard_offset": 17035264, "bytes": 6881280 } ] },
+      "scales": { "pack_offset": 537483776, "bytes": 215040, "fragments": [ { "shard": 16, "shard_offset": 23916544, "bytes": 215040 } ] }
+    },
+    { "index": 207, "name": "model.layers.24.mlp.gate_proj.weight", "rows": 8960, "cols": 1536, "groups_per_row": 12,
+      "codes": { "pack_offset": 537698816, "bytes": 6881280, "fragments": [ { "shard": 16, "shard_offset": 24131584, "bytes": 6881280 } ] },
+      "scales": { "pack_offset": 544580096, "bytes": 215040, "fragments": [ { "shard": 16, "shard_offset": 31012864, "bytes": 215040 } ] }
+    },
+    { "index": 208, "name": "model.layers.24.mlp.up_proj.weight", "rows": 8960, "cols": 1536, "groups_per_row": 12,
+      "codes": { "pack_offset": 544795136, "bytes": 6881280, "fragments": [ { "shard": 17, "shard_offset": 0, "bytes": 6881280 } ] },
+      "scales": { "pack_offset": 551676416, "bytes": 215040, "fragments": [ { "shard": 17, "shard_offset": 6881280, "bytes": 215040 } ] }
+    },
+    { "index": 209, "name": "model.layers.24.post_attention_layernorm.weight", "rows": 1, "cols": 1536, "groups_per_row": 12,
+      "codes": { "pack_offset": 551891456, "bytes": 768, "fragments": [ { "shard": 17, "shard_offset": 7096320, "bytes": 768 } ] },
+      "scales": { "pack_offset": 551892224, "bytes": 24, "fragments": [ { "shard": 17, "shard_offset": 7097088, "bytes": 24 } ] }
+    },
+    { "index": 210, "name": "model.layers.24.self_attn.k_proj.bias", "rows": 1, "cols": 256, "groups_per_row": 2,
+      "codes": { "pack_offset": 551892480, "bytes": 128, "fragments": [ { "shard": 17, "shard_offset": 7097344, "bytes": 128 } ] },
+      "scales": { "pack_offset": 551892736, "bytes": 4, "fragments": [ { "shard": 17, "shard_offset": 7097600, "bytes": 4 } ] }
+    },
+    { "index": 211, "name": "model.layers.24.self_attn.k_proj.weight", "rows": 256, "cols": 1536, "groups_per_row": 12,
+      "codes": { "pack_offset": 551892992, "bytes": 196608, "fragments": [ { "shard": 17, "shard_offset": 7097856, "bytes": 196608 } ] },
+      "scales": { "pack_offset": 552089600, "bytes": 6144, "fragments": [ { "shard": 17, "shard_offset": 7294464, "bytes": 6144 } ] }
+    },
+    { "index": 212, "name": "model.layers.24.self_attn.o_proj.weight", "rows": 1536, "cols": 1536, "groups_per_row": 12,
+      "codes": { "pack_offset": 552095744, "bytes": 1179648, "fragments": [ { "shard": 17, "shard_offset": 7300608, "bytes": 1179648 } ] },
+      "scales": { "pack_offset": 553275392, "bytes": 36864, "fragments": [ { "shard": 17, "shard_offset": 8480256, "bytes": 36864 } ] }
+    },
+    { "index": 213, "name": "model.layers.24.self_attn.q_proj.bias", "rows": 1, "cols": 1536, "groups_per_row": 12,
+      "codes": { "pack_offset": 553312256, "bytes": 768, "fragments": [ { "shard": 17, "shard_offset": 8517120, "bytes": 768 } ] },
+      "scales": { "pack_offset": 553313024, "bytes": 24, "fragments": [ { "shard": 17, "shard_offset": 8517888, "bytes": 24 } ] }
+    },
+    { "index": 214, "name": "model.layers.24.self_attn.q_proj.weight", "rows": 1536, "cols": 1536, "groups_per_row": 12,
+      "codes": { "pack_offset": 553313280, "bytes": 1179648, "fragments": [ { "shard": 17, "shard_offset": 8518144, "bytes": 1179648 } ] },
+      "scales": { "pack_offset": 554492928, "bytes": 36864, "fragments": [ { "shard": 17, "shard_offset": 9697792, "bytes": 36864 } ] }
+    },
+    { "index": 215, "name": "model.layers.24.self_attn.v_proj.bias", "rows": 1, "cols": 256, "groups_per_row": 2,
+      "codes": { "pack_offset": 554529792, "bytes": 128, "fragments": [ { "shard": 17, "shard_offset": 9734656, "bytes": 128 } ] },
+      "scales": { "pack_offset": 554530048, "bytes": 4, "fragments": [ { "shard": 17, "shard_offset": 9734912, "bytes": 4 } ] }
+    },
+    { "index": 216, "name": "model.layers.24.self_attn.v_proj.weight", "rows": 256, "cols": 1536, "groups_per_row": 12,
+      "codes": { "pack_offset": 554530304, "bytes": 196608, "fragments": [ { "shard": 17, "shard_offset": 9735168, "bytes": 196608 } ] },
+      "scales": { "pack_offset": 554726912, "bytes": 6144, "fragments": [ { "shard": 17, "shard_offset": 9931776, "bytes": 6144 } ] }
+    },
+    { "index": 217, "name": "model.layers.25.input_layernorm.weight", "rows": 1, "cols": 1536, "groups_per_row": 12,
+      "codes": { "pack_offset": 554733056, "bytes": 768, "fragments": [ { "shard": 17, "shard_offset": 9937920, "bytes": 768 } ] },
+      "scales": { "pack_offset": 554733824, "bytes": 24, "fragments": [ { "shard": 17, "shard_offset": 9938688, "bytes": 24 } ] }
+    },
+    { "index": 218, "name": "model.layers.25.mlp.down_proj.weight", "rows": 1536, "cols": 8960, "groups_per_row": 70,
+      "codes": { "pack_offset": 554734080, "bytes": 6881280, "fragments": [ { "shard": 17, "shard_offset": 9938944, "bytes": 6881280 } ] },
+      "scales": { "pack_offset": 561615360, "bytes": 215040, "fragments": [ { "shard": 17, "shard_offset": 16820224, "bytes": 215040 } ] }
+    },
+    { "index": 219, "name": "model.layers.25.mlp.gate_proj.weight", "rows": 8960, "cols": 1536, "groups_per_row": 12,
+      "codes": { "pack_offset": 561830400, "bytes": 6881280, "fragments": [ { "shard": 17, "shard_offset": 17035264, "bytes": 6881280 } ] },
+      "scales": { "pack_offset": 568711680, "bytes": 215040, "fragments": [ { "shard": 17, "shard_offset": 23916544, "bytes": 215040 } ] }
+    },
+    { "index": 220, "name": "model.layers.25.mlp.up_proj.weight", "rows": 8960, "cols": 1536, "groups_per_row": 12,
+      "codes": { "pack_offset": 568926720, "bytes": 6881280, "fragments": [ { "shard": 17, "shard_offset": 24131584, "bytes": 6881280 } ] },
+      "scales": { "pack_offset": 575808000, "bytes": 215040, "fragments": [ { "shard": 17, "shard_offset": 31012864, "bytes": 215040 } ] }
+    },
+    { "index": 221, "name": "model.layers.25.post_attention_layernorm.weight", "rows": 1, "cols": 1536, "groups_per_row": 12,
+      "codes": { "pack_offset": 576023040, "bytes": 768, "fragments": [ { "shard": 17, "shard_offset": 31227904, "bytes": 768 } ] },
+      "scales": { "pack_offset": 576023808, "bytes": 24, "fragments": [ { "shard": 17, "shard_offset": 31228672, "bytes": 24 } ] }
+    },
+    { "index": 222, "name": "model.layers.25.self_attn.k_proj.bias", "rows": 1, "cols": 256, "groups_per_row": 2,
+      "codes": { "pack_offset": 576024064, "bytes": 128, "fragments": [ { "shard": 17, "shard_offset": 31228928, "bytes": 128 } ] },
+      "scales": { "pack_offset": 576024320, "bytes": 4, "fragments": [ { "shard": 17, "shard_offset": 31229184, "bytes": 4 } ] }
+    },
+    { "index": 223, "name": "model.layers.25.self_attn.k_proj.weight", "rows": 256, "cols": 1536, "groups_per_row": 12,
+      "codes": { "pack_offset": 576024576, "bytes": 196608, "fragments": [ { "shard": 17, "shard_offset": 31229440, "bytes": 196608 } ] },
+      "scales": { "pack_offset": 576221184, "bytes": 6144, "fragments": [ { "shard": 17, "shard_offset": 31426048, "bytes": 6144 } ] }
+    },
+    { "index": 224, "name": "model.layers.25.self_attn.o_proj.weight", "rows": 1536, "cols": 1536, "groups_per_row": 12,
+      "codes": { "pack_offset": 576227328, "bytes": 1179648, "fragments": [ { "shard": 17, "shard_offset": 31432192, "bytes": 1179648 } ] },
+      "scales": { "pack_offset": 577406976, "bytes": 36864, "fragments": [ { "shard": 17, "shard_offset": 32611840, "bytes": 36864 } ] }
+    },
+    { "index": 225, "name": "model.layers.25.self_attn.q_proj.bias", "rows": 1, "cols": 1536, "groups_per_row": 12,
+      "codes": { "pack_offset": 577443840, "bytes": 768, "fragments": [ { "shard": 17, "shard_offset": 32648704, "bytes": 768 } ] },
+      "scales": { "pack_offset": 577444608, "bytes": 24, "fragments": [ { "shard": 17, "shard_offset": 32649472, "bytes": 24 } ] }
+    },
+    { "index": 226, "name": "model.layers.25.self_attn.q_proj.weight", "rows": 1536, "cols": 1536, "groups_per_row": 12,
+      "codes": { "pack_offset": 577444864, "bytes": 1179648, "fragments": [ { "shard": 18, "shard_offset": 0, "bytes": 1179648 } ] },
+      "scales": { "pack_offset": 578624512, "bytes": 36864, "fragments": [ { "shard": 18, "shard_offset": 1179648, "bytes": 36864 } ] }
+    },
+    { "index": 227, "name": "model.layers.25.self_attn.v_proj.bias", "rows": 1, "cols": 256, "groups_per_row": 2,
+      "codes": { "pack_offset": 578661376, "bytes": 128, "fragments": [ { "shard": 18, "shard_offset": 1216512, "bytes": 128 } ] },
+      "scales": { "pack_offset": 578661632, "bytes": 4, "fragments": [ { "shard": 18, "shard_offset": 1216768, "bytes": 4 } ] }
+    },
+    { "index": 228, "name": "model.layers.25.self_attn.v_proj.weight", "rows": 256, "cols": 1536, "groups_per_row": 12,
+      "codes": { "pack_offset": 578661888, "bytes": 196608, "fragments": [ { "shard": 18, "shard_offset": 1217024, "bytes": 196608 } ] },
+      "scales": { "pack_offset": 578858496, "bytes": 6144, "fragments": [ { "shard": 18, "shard_offset": 1413632, "bytes": 6144 } ] }
+    },
+    { "index": 229, "name": "model.layers.26.input_layernorm.weight", "rows": 1, "cols": 1536, "groups_per_row": 12,
+      "codes": { "pack_offset": 578864640, "bytes": 768, "fragments": [ { "shard": 18, "shard_offset": 1419776, "bytes": 768 } ] },
+      "scales": { "pack_offset": 578865408, "bytes": 24, "fragments": [ { "shard": 18, "shard_offset": 1420544, "bytes": 24 } ] }
+    },
+    { "index": 230, "name": "model.layers.26.mlp.down_proj.weight", "rows": 1536, "cols": 8960, "groups_per_row": 70,
+      "codes": { "pack_offset": 578865664, "bytes": 6881280, "fragments": [ { "shard": 18, "shard_offset": 1420800, "bytes": 6881280 } ] },
+      "scales": { "pack_offset": 585746944, "bytes": 215040, "fragments": [ { "shard": 18, "shard_offset": 8302080, "bytes": 215040 } ] }
+    },
+    { "index": 231, "name": "model.layers.26.mlp.gate_proj.weight", "rows": 8960, "cols": 1536, "groups_per_row": 12,
+      "codes": { "pack_offset": 585961984, "bytes": 6881280, "fragments": [ { "shard": 18, "shard_offset": 8517120, "bytes": 6881280 } ] },
+      "scales": { "pack_offset": 592843264, "bytes": 215040, "fragments": [ { "shard": 18, "shard_offset": 15398400, "bytes": 215040 } ] }
+    },
+    { "index": 232, "name": "model.layers.26.mlp.up_proj.weight", "rows": 8960, "cols": 1536, "groups_per_row": 12,
+      "codes": { "pack_offset": 593058304, "bytes": 6881280, "fragments": [ { "shard": 18, "shard_offset": 15613440, "bytes": 6881280 } ] },
+      "scales": { "pack_offset": 599939584, "bytes": 215040, "fragments": [ { "shard": 18, "shard_offset": 22494720, "bytes": 215040 } ] }
+    },
+    { "index": 233, "name": "model.layers.26.post_attention_layernorm.weight", "rows": 1, "cols": 1536, "groups_per_row": 12,
+      "codes": { "pack_offset": 600154624, "bytes": 768, "fragments": [ { "shard": 18, "shard_offset": 22709760, "bytes": 768 } ] },
+      "scales": { "pack_offset": 600155392, "bytes": 24, "fragments": [ { "shard": 18, "shard_offset": 22710528, "bytes": 24 } ] }
+    },
+    { "index": 234, "name": "model.layers.26.self_attn.k_proj.bias", "rows": 1, "cols": 256, "groups_per_row": 2,
+      "codes": { "pack_offset": 600155648, "bytes": 128, "fragments": [ { "shard": 18, "shard_offset": 22710784, "bytes": 128 } ] },
+      "scales": { "pack_offset": 600155904, "bytes": 4, "fragments": [ { "shard": 18, "shard_offset": 22711040, "bytes": 4 } ] }
+    },
+    { "index": 235, "name": "model.layers.26.self_attn.k_proj.weight", "rows": 256, "cols": 1536, "groups_per_row": 12,
+      "codes": { "pack_offset": 600156160, "bytes": 196608, "fragments": [ { "shard": 18, "shard_offset": 22711296, "bytes": 196608 } ] },
+      "scales": { "pack_offset": 600352768, "bytes": 6144, "fragments": [ { "shard": 18, "shard_offset": 22907904, "bytes": 6144 } ] }
+    },
+    { "index": 236, "name": "model.layers.26.self_attn.o_proj.weight", "rows": 1536, "cols": 1536, "groups_per_row": 12,
+      "codes": { "pack_offset": 600358912, "bytes": 1179648, "fragments": [ { "shard": 18, "shard_offset": 22914048, "bytes": 1179648 } ] },
+      "scales": { "pack_offset": 601538560, "bytes": 36864, "fragments": [ { "shard": 18, "shard_offset": 24093696, "bytes": 36864 } ] }
+    },
+    { "index": 237, "name": "model.layers.26.self_attn.q_proj.bias", "rows": 1, "cols": 1536, "groups_per_row": 12,
+      "codes": { "pack_offset": 601575424, "bytes": 768, "fragments": [ { "shard": 18, "shard_offset": 24130560, "bytes": 768 } ] },
+      "scales": { "pack_offset": 601576192, "bytes": 24, "fragments": [ { "shard": 18, "shard_offset": 24131328, "bytes": 24 } ] }
+    },
+    { "index": 238, "name": "model.layers.26.self_attn.q_proj.weight", "rows": 1536, "cols": 1536, "groups_per_row": 12,
+      "codes": { "pack_offset": 601576448, "bytes": 1179648, "fragments": [ { "shard": 18, "shard_offset": 24131584, "bytes": 1179648 } ] },
+      "scales": { "pack_offset": 602756096, "bytes": 36864, "fragments": [ { "shard": 18, "shard_offset": 25311232, "bytes": 36864 } ] }
+    },
+    { "index": 239, "name": "model.layers.26.self_attn.v_proj.bias", "rows": 1, "cols": 256, "groups_per_row": 2,
+      "codes": { "pack_offset": 602792960, "bytes": 128, "fragments": [ { "shard": 18, "shard_offset": 25348096, "bytes": 128 } ] },
+      "scales": { "pack_offset": 602793216, "bytes": 4, "fragments": [ { "shard": 18, "shard_offset": 25348352, "bytes": 4 } ] }
+    },
+    { "index": 240, "name": "model.layers.26.self_attn.v_proj.weight", "rows": 256, "cols": 1536, "groups_per_row": 12,
+      "codes": { "pack_offset": 602793472, "bytes": 196608, "fragments": [ { "shard": 18, "shard_offset": 25348608, "bytes": 196608 } ] },
+      "scales": { "pack_offset": 602990080, "bytes": 6144, "fragments": [ { "shard": 18, "shard_offset": 25545216, "bytes": 6144 } ] }
+    },
+    { "index": 241, "name": "model.layers.27.input_layernorm.weight", "rows": 1, "cols": 1536, "groups_per_row": 12,
+      "codes": { "pack_offset": 602996224, "bytes": 768, "fragments": [ { "shard": 18, "shard_offset": 25551360, "bytes": 768 } ] },
+      "scales": { "pack_offset": 602996992, "bytes": 24, "fragments": [ { "shard": 18, "shard_offset": 25552128, "bytes": 24 } ] }
+    },
+    { "index": 242, "name": "model.layers.27.mlp.down_proj.weight", "rows": 1536, "cols": 8960, "groups_per_row": 70,
+      "codes": { "pack_offset": 602997248, "bytes": 6881280, "fragments": [ { "shard": 18, "shard_offset": 25552384, "bytes": 6881280 } ] },
+      "scales": { "pack_offset": 609878528, "bytes": 215040, "fragments": [ { "shard": 18, "shard_offset": 32433664, "bytes": 215040 } ] }
+    },
+    { "index": 243, "name": "model.layers.27.mlp.gate_proj.weight", "rows": 8960, "cols": 1536, "groups_per_row": 12,
+      "codes": { "pack_offset": 610093568, "bytes": 6881280, "fragments": [ { "shard": 19, "shard_offset": 0, "bytes": 6881280 } ] },
+      "scales": { "pack_offset": 616974848, "bytes": 215040, "fragments": [ { "shard": 19, "shard_offset": 6881280, "bytes": 215040 } ] }
+    },
+    { "index": 244, "name": "model.layers.27.mlp.up_proj.weight", "rows": 8960, "cols": 1536, "groups_per_row": 12,
+      "codes": { "pack_offset": 617189888, "bytes": 6881280, "fragments": [ { "shard": 19, "shard_offset": 7096320, "bytes": 6881280 } ] },
+      "scales": { "pack_offset": 624071168, "bytes": 215040, "fragments": [ { "shard": 19, "shard_offset": 13977600, "bytes": 215040 } ] }
+    },
+    { "index": 245, "name": "model.layers.27.post_attention_layernorm.weight", "rows": 1, "cols": 1536, "groups_per_row": 12,
+      "codes": { "pack_offset": 624286208, "bytes": 768, "fragments": [ { "shard": 19, "shard_offset": 14192640, "bytes": 768 } ] },
+      "scales": { "pack_offset": 624286976, "bytes": 24, "fragments": [ { "shard": 19, "shard_offset": 14193408, "bytes": 24 } ] }
+    },
+    { "index": 246, "name": "model.layers.27.self_attn.k_proj.bias", "rows": 1, "cols": 256, "groups_per_row": 2,
+      "codes": { "pack_offset": 624287232, "bytes": 128, "fragments": [ { "shard": 19, "shard_offset": 14193664, "bytes": 128 } ] },
+      "scales": { "pack_offset": 624287488, "bytes": 4, "fragments": [ { "shard": 19, "shard_offset": 14193920, "bytes": 4 } ] }
+    },
+    { "index": 247, "name": "model.layers.27.self_attn.k_proj.weight", "rows": 256, "cols": 1536, "groups_per_row": 12,
+      "codes": { "pack_offset": 624287744, "bytes": 196608, "fragments": [ { "shard": 19, "shard_offset": 14194176, "bytes": 196608 } ] },
+      "scales": { "pack_offset": 624484352, "bytes": 6144, "fragments": [ { "shard": 19, "shard_offset": 14390784, "bytes": 6144 } ] }
+    },
+    { "index": 248, "name": "model.layers.27.self_attn.o_proj.weight", "rows": 1536, "cols": 1536, "groups_per_row": 12,
+      "codes": { "pack_offset": 624490496, "bytes": 1179648, "fragments": [ { "shard": 19, "shard_offset": 14396928, "bytes": 1179648 } ] },
+      "scales": { "pack_offset": 625670144, "bytes": 36864, "fragments": [ { "shard": 19, "shard_offset": 15576576, "bytes": 36864 } ] }
+    },
+    { "index": 249, "name": "model.layers.27.self_attn.q_proj.bias", "rows": 1, "cols": 1536, "groups_per_row": 12,
+      "codes": { "pack_offset": 625707008, "bytes": 768, "fragments": [ { "shard": 19, "shard_offset": 15613440, "bytes": 768 } ] },
+      "scales": { "pack_offset": 625707776, "bytes": 24, "fragments": [ { "shard": 19, "shard_offset": 15614208, "bytes": 24 } ] }
+    },
+    { "index": 250, "name": "model.layers.27.self_attn.q_proj.weight", "rows": 1536, "cols": 1536, "groups_per_row": 12,
+      "codes": { "pack_offset": 625708032, "bytes": 1179648, "fragments": [ { "shard": 19, "shard_offset": 15614464, "bytes": 1179648 } ] },
+      "scales": { "pack_offset": 626887680, "bytes": 36864, "fragments": [ { "shard": 19, "shard_offset": 16794112, "bytes": 36864 } ] }
+    },
+    { "index": 251, "name": "model.layers.27.self_attn.v_proj.bias", "rows": 1, "cols": 256, "groups_per_row": 2,
+      "codes": { "pack_offset": 626924544, "bytes": 128, "fragments": [ { "shard": 19, "shard_offset": 16830976, "bytes": 128 } ] },
+      "scales": { "pack_offset": 626924800, "bytes": 4, "fragments": [ { "shard": 19, "shard_offset": 16831232, "bytes": 4 } ] }
+    },
+    { "index": 252, "name": "model.layers.27.self_attn.v_proj.weight", "rows": 256, "cols": 1536, "groups_per_row": 12,
+      "codes": { "pack_offset": 626925056, "bytes": 196608, "fragments": [ { "shard": 19, "shard_offset": 16831488, "bytes": 196608 } ] },
+      "scales": { "pack_offset": 627121664, "bytes": 6144, "fragments": [ { "shard": 19, "shard_offset": 17028096, "bytes": 6144 } ] }
+    },
+    { "index": 253, "name": "model.layers.3.input_layernorm.weight", "rows": 1, "cols": 1536, "groups_per_row": 12,
+      "codes": { "pack_offset": 627127808, "bytes": 768, "fragments": [ { "shard": 19, "shard_offset": 17034240, "bytes": 768 } ] },
+      "scales": { "pack_offset": 627128576, "bytes": 24, "fragments": [ { "shard": 19, "shard_offset": 17035008, "bytes": 24 } ] }
+    },
+    { "index": 254, "name": "model.layers.3.mlp.down_proj.weight", "rows": 1536, "cols": 8960, "groups_per_row": 70,
+      "codes": { "pack_offset": 627128832, "bytes": 6881280, "fragments": [ { "shard": 19, "shard_offset": 17035264, "bytes": 6881280 } ] },
+      "scales": { "pack_offset": 634010112, "bytes": 215040, "fragments": [ { "shard": 19, "shard_offset": 23916544, "bytes": 215040 } ] }
+    },
+    { "index": 255, "name": "model.layers.3.mlp.gate_proj.weight", "rows": 8960, "cols": 1536, "groups_per_row": 12,
+      "codes": { "pack_offset": 634225152, "bytes": 6881280, "fragments": [ { "shard": 19, "shard_offset": 24131584, "bytes": 6881280 } ] },
+      "scales": { "pack_offset": 641106432, "bytes": 215040, "fragments": [ { "shard": 19, "shard_offset": 31012864, "bytes": 215040 } ] }
+    },
+    { "index": 256, "name": "model.layers.3.mlp.up_proj.weight", "rows": 8960, "cols": 1536, "groups_per_row": 12,
+      "codes": { "pack_offset": 641321472, "bytes": 6881280, "fragments": [ { "shard": 20, "shard_offset": 0, "bytes": 6881280 } ] },
+      "scales": { "pack_offset": 648202752, "bytes": 215040, "fragments": [ { "shard": 20, "shard_offset": 6881280, "bytes": 215040 } ] }
+    },
+    { "index": 257, "name": "model.layers.3.post_attention_layernorm.weight", "rows": 1, "cols": 1536, "groups_per_row": 12,
+      "codes": { "pack_offset": 648417792, "bytes": 768, "fragments": [ { "shard": 20, "shard_offset": 7096320, "bytes": 768 } ] },
+      "scales": { "pack_offset": 648418560, "bytes": 24, "fragments": [ { "shard": 20, "shard_offset": 7097088, "bytes": 24 } ] }
+    },
+    { "index": 258, "name": "model.layers.3.self_attn.k_proj.bias", "rows": 1, "cols": 256, "groups_per_row": 2,
+      "codes": { "pack_offset": 648418816, "bytes": 128, "fragments": [ { "shard": 20, "shard_offset": 7097344, "bytes": 128 } ] },
+      "scales": { "pack_offset": 648419072, "bytes": 4, "fragments": [ { "shard": 20, "shard_offset": 7097600, "bytes": 4 } ] }
+    },
+    { "index": 259, "name": "model.layers.3.self_attn.k_proj.weight", "rows": 256, "cols": 1536, "groups_per_row": 12,
+      "codes": { "pack_offset": 648419328, "bytes": 196608, "fragments": [ { "shard": 20, "shard_offset": 7097856, "bytes": 196608 } ] },
+      "scales": { "pack_offset": 648615936, "bytes": 6144, "fragments": [ { "shard": 20, "shard_offset": 7294464, "bytes": 6144 } ] }
+    },
+    { "index": 260, "name": "model.layers.3.self_attn.o_proj.weight", "rows": 1536, "cols": 1536, "groups_per_row": 12,
+      "codes": { "pack_offset": 648622080, "bytes": 1179648, "fragments": [ { "shard": 20, "shard_offset": 7300608, "bytes": 1179648 } ] },
+      "scales": { "pack_offset": 649801728, "bytes": 36864, "fragments": [ { "shard": 20, "shard_offset": 8480256, "bytes": 36864 } ] }
+    },
+    { "index": 261, "name": "model.layers.3.self_attn.q_proj.bias", "rows": 1, "cols": 1536, "groups_per_row": 12,
+      "codes": { "pack_offset": 649838592, "bytes": 768, "fragments": [ { "shard": 20, "shard_offset": 8517120, "bytes": 768 } ] },
+      "scales": { "pack_offset": 649839360, "bytes": 24, "fragments": [ { "shard": 20, "shard_offset": 8517888, "bytes": 24 } ] }
+    },
+    { "index": 262, "name": "model.layers.3.self_attn.q_proj.weight", "rows": 1536, "cols": 1536, "groups_per_row": 12,
+      "codes": { "pack_offset": 649839616, "bytes": 1179648, "fragments": [ { "shard": 20, "shard_offset": 8518144, "bytes": 1179648 } ] },
+      "scales": { "pack_offset": 651019264, "bytes": 36864, "fragments": [ { "shard": 20, "shard_offset": 9697792, "bytes": 36864 } ] }
+    },
+    { "index": 263, "name": "model.layers.3.self_attn.v_proj.bias", "rows": 1, "cols": 256, "groups_per_row": 2,
+      "codes": { "pack_offset": 651056128, "bytes": 128, "fragments": [ { "shard": 20, "shard_offset": 9734656, "bytes": 128 } ] },
+      "scales": { "pack_offset": 651056384, "bytes": 4, "fragments": [ { "shard": 20, "shard_offset": 9734912, "bytes": 4 } ] }
+    },
+    { "index": 264, "name": "model.layers.3.self_attn.v_proj.weight", "rows": 256, "cols": 1536, "groups_per_row": 12,
+      "codes": { "pack_offset": 651056640, "bytes": 196608, "fragments": [ { "shard": 20, "shard_offset": 9735168, "bytes": 196608 } ] },
+      "scales": { "pack_offset": 651253248, "bytes": 6144, "fragments": [ { "shard": 20, "shard_offset": 9931776, "bytes": 6144 } ] }
+    },
+    { "index": 265, "name": "model.layers.4.input_layernorm.weight", "rows": 1, "cols": 1536, "groups_per_row": 12,
+      "codes": { "pack_offset": 651259392, "bytes": 768, "fragments": [ { "shard": 20, "shard_offset": 9937920, "bytes": 768 } ] },
+      "scales": { "pack_offset": 651260160, "bytes": 24, "fragments": [ { "shard": 20, "shard_offset": 9938688, "bytes": 24 } ] }
+    },
+    { "index": 266, "name": "model.layers.4.mlp.down_proj.weight", "rows": 1536, "cols": 8960, "groups_per_row": 70,
+      "codes": { "pack_offset": 651260416, "bytes": 6881280, "fragments": [ { "shard": 20, "shard_offset": 9938944, "bytes": 6881280 } ] },
+      "scales": { "pack_offset": 658141696, "bytes": 215040, "fragments": [ { "shard": 20, "shard_offset": 16820224, "bytes": 215040 } ] }
+    },
+    { "index": 267, "name": "model.layers.4.mlp.gate_proj.weight", "rows": 8960, "cols": 1536, "groups_per_row": 12,
+      "codes": { "pack_offset": 658356736, "bytes": 6881280, "fragments": [ { "shard": 20, "shard_offset": 17035264, "bytes": 6881280 } ] },
+      "scales": { "pack_offset": 665238016, "bytes": 215040, "fragments": [ { "shard": 20, "shard_offset": 23916544, "bytes": 215040 } ] }
+    },
+    { "index": 268, "name": "model.layers.4.mlp.up_proj.weight", "rows": 8960, "cols": 1536, "groups_per_row": 12,
+      "codes": { "pack_offset": 665453056, "bytes": 6881280, "fragments": [ { "shard": 20, "shard_offset": 24131584, "bytes": 6881280 } ] },
+      "scales": { "pack_offset": 672334336, "bytes": 215040, "fragments": [ { "shard": 20, "shard_offset": 31012864, "bytes": 215040 } ] }
+    },
+    { "index": 269, "name": "model.layers.4.post_attention_layernorm.weight", "rows": 1, "cols": 1536, "groups_per_row": 12,
+      "codes": { "pack_offset": 672549376, "bytes": 768, "fragments": [ { "shard": 20, "shard_offset": 31227904, "bytes": 768 } ] },
+      "scales": { "pack_offset": 672550144, "bytes": 24, "fragments": [ { "shard": 20, "shard_offset": 31228672, "bytes": 24 } ] }
+    },
+    { "index": 270, "name": "model.layers.4.self_attn.k_proj.bias", "rows": 1, "cols": 256, "groups_per_row": 2,
+      "codes": { "pack_offset": 672550400, "bytes": 128, "fragments": [ { "shard": 20, "shard_offset": 31228928, "bytes": 128 } ] },
+      "scales": { "pack_offset": 672550656, "bytes": 4, "fragments": [ { "shard": 20, "shard_offset": 31229184, "bytes": 4 } ] }
+    },
+    { "index": 271, "name": "model.layers.4.self_attn.k_proj.weight", "rows": 256, "cols": 1536, "groups_per_row": 12,
+      "codes": { "pack_offset": 672550912, "bytes": 196608, "fragments": [ { "shard": 20, "shard_offset": 31229440, "bytes": 196608 } ] },
+      "scales": { "pack_offset": 672747520, "bytes": 6144, "fragments": [ { "shard": 20, "shard_offset": 31426048, "bytes": 6144 } ] }
+    },
+    { "index": 272, "name": "model.layers.4.self_attn.o_proj.weight", "rows": 1536, "cols": 1536, "groups_per_row": 12,
+      "codes": { "pack_offset": 672753664, "bytes": 1179648, "fragments": [ { "shard": 20, "shard_offset": 31432192, "bytes": 1179648 } ] },
+      "scales": { "pack_offset": 673933312, "bytes": 36864, "fragments": [ { "shard": 20, "shard_offset": 32611840, "bytes": 36864 } ] }
+    },
+    { "index": 273, "name": "model.layers.4.self_attn.q_proj.bias", "rows": 1, "cols": 1536, "groups_per_row": 12,
+      "codes": { "pack_offset": 673970176, "bytes": 768, "fragments": [ { "shard": 20, "shard_offset": 32648704, "bytes": 768 } ] },
+      "scales": { "pack_offset": 673970944, "bytes": 24, "fragments": [ { "shard": 20, "shard_offset": 32649472, "bytes": 24 } ] }
+    },
+    { "index": 274, "name": "model.layers.4.self_attn.q_proj.weight", "rows": 1536, "cols": 1536, "groups_per_row": 12,
+      "codes": { "pack_offset": 673971200, "bytes": 1179648, "fragments": [ { "shard": 21, "shard_offset": 0, "bytes": 1179648 } ] },
+      "scales": { "pack_offset": 675150848, "bytes": 36864, "fragments": [ { "shard": 21, "shard_offset": 1179648, "bytes": 36864 } ] }
+    },
+    { "index": 275, "name": "model.layers.4.self_attn.v_proj.bias", "rows": 1, "cols": 256, "groups_per_row": 2,
+      "codes": { "pack_offset": 675187712, "bytes": 128, "fragments": [ { "shard": 21, "shard_offset": 1216512, "bytes": 128 } ] },
+      "scales": { "pack_offset": 675187968, "bytes": 4, "fragments": [ { "shard": 21, "shard_offset": 1216768, "bytes": 4 } ] }
+    },
+    { "index": 276, "name": "model.layers.4.self_attn.v_proj.weight", "rows": 256, "cols": 1536, "groups_per_row": 12,
+      "codes": { "pack_offset": 675188224, "bytes": 196608, "fragments": [ { "shard": 21, "shard_offset": 1217024, "bytes": 196608 } ] },
+      "scales": { "pack_offset": 675384832, "bytes": 6144, "fragments": [ { "shard": 21, "shard_offset": 1413632, "bytes": 6144 } ] }
+    },
+    { "index": 277, "name": "model.layers.5.input_layernorm.weight", "rows": 1, "cols": 1536, "groups_per_row": 12,
+      "codes": { "pack_offset": 675390976, "bytes": 768, "fragments": [ { "shard": 21, "shard_offset": 1419776, "bytes": 768 } ] },
+      "scales": { "pack_offset": 675391744, "bytes": 24, "fragments": [ { "shard": 21, "shard_offset": 1420544, "bytes": 24 } ] }
+    },
+    { "index": 278, "name": "model.layers.5.mlp.down_proj.weight", "rows": 1536, "cols": 8960, "groups_per_row": 70,
+      "codes": { "pack_offset": 675392000, "bytes": 6881280, "fragments": [ { "shard": 21, "shard_offset": 1420800, "bytes": 6881280 } ] },
+      "scales": { "pack_offset": 682273280, "bytes": 215040, "fragments": [ { "shard": 21, "shard_offset": 8302080, "bytes": 215040 } ] }
+    },
+    { "index": 279, "name": "model.layers.5.mlp.gate_proj.weight", "rows": 8960, "cols": 1536, "groups_per_row": 12,
+      "codes": { "pack_offset": 682488320, "bytes": 6881280, "fragments": [ { "shard": 21, "shard_offset": 8517120, "bytes": 6881280 } ] },
+      "scales": { "pack_offset": 689369600, "bytes": 215040, "fragments": [ { "shard": 21, "shard_offset": 15398400, "bytes": 215040 } ] }
+    },
+    { "index": 280, "name": "model.layers.5.mlp.up_proj.weight", "rows": 8960, "cols": 1536, "groups_per_row": 12,
+      "codes": { "pack_offset": 689584640, "bytes": 6881280, "fragments": [ { "shard": 21, "shard_offset": 15613440, "bytes": 6881280 } ] },
+      "scales": { "pack_offset": 696465920, "bytes": 215040, "fragments": [ { "shard": 21, "shard_offset": 22494720, "bytes": 215040 } ] }
+    },
+    { "index": 281, "name": "model.layers.5.post_attention_layernorm.weight", "rows": 1, "cols": 1536, "groups_per_row": 12,
+      "codes": { "pack_offset": 696680960, "bytes": 768, "fragments": [ { "shard": 21, "shard_offset": 22709760, "bytes": 768 } ] },
+      "scales": { "pack_offset": 696681728, "bytes": 24, "fragments": [ { "shard": 21, "shard_offset": 22710528, "bytes": 24 } ] }
+    },
+    { "index": 282, "name": "model.layers.5.self_attn.k_proj.bias", "rows": 1, "cols": 256, "groups_per_row": 2,
+      "codes": { "pack_offset": 696681984, "bytes": 128, "fragments": [ { "shard": 21, "shard_offset": 22710784, "bytes": 128 } ] },
+      "scales": { "pack_offset": 696682240, "bytes": 4, "fragments": [ { "shard": 21, "shard_offset": 22711040, "bytes": 4 } ] }
+    },
+    { "index": 283, "name": "model.layers.5.self_attn.k_proj.weight", "rows": 256, "cols": 1536, "groups_per_row": 12,
+      "codes": { "pack_offset": 696682496, "bytes": 196608, "fragments": [ { "shard": 21, "shard_offset": 22711296, "bytes": 196608 } ] },
+      "scales": { "pack_offset": 696879104, "bytes": 6144, "fragments": [ { "shard": 21, "shard_offset": 22907904, "bytes": 6144 } ] }
+    },
+    { "index": 284, "name": "model.layers.5.self_attn.o_proj.weight", "rows": 1536, "cols": 1536, "groups_per_row": 12,
+      "codes": { "pack_offset": 696885248, "bytes": 1179648, "fragments": [ { "shard": 21, "shard_offset": 22914048, "bytes": 1179648 } ] },
+      "scales": { "pack_offset": 698064896, "bytes": 36864, "fragments": [ { "shard": 21, "shard_offset": 24093696, "bytes": 36864 } ] }
+    },
+    { "index": 285, "name": "model.layers.5.self_attn.q_proj.bias", "rows": 1, "cols": 1536, "groups_per_row": 12,
+      "codes": { "pack_offset": 698101760, "bytes": 768, "fragments": [ { "shard": 21, "shard_offset": 24130560, "bytes": 768 } ] },
+      "scales": { "pack_offset": 698102528, "bytes": 24, "fragments": [ { "shard": 21, "shard_offset": 24131328, "bytes": 24 } ] }
+    },
+    { "index": 286, "name": "model.layers.5.self_attn.q_proj.weight", "rows": 1536, "cols": 1536, "groups_per_row": 12,
+      "codes": { "pack_offset": 698102784, "bytes": 1179648, "fragments": [ { "shard": 21, "shard_offset": 24131584, "bytes": 1179648 } ] },
+      "scales": { "pack_offset": 699282432, "bytes": 36864, "fragments": [ { "shard": 21, "shard_offset": 25311232, "bytes": 36864 } ] }
+    },
+    { "index": 287, "name": "model.layers.5.self_attn.v_proj.bias", "rows": 1, "cols": 256, "groups_per_row": 2,
+      "codes": { "pack_offset": 699319296, "bytes": 128, "fragments": [ { "shard": 21, "shard_offset": 25348096, "bytes": 128 } ] },
+      "scales": { "pack_offset": 699319552, "bytes": 4, "fragments": [ { "shard": 21, "shard_offset": 25348352, "bytes": 4 } ] }
+    },
+    { "index": 288, "name": "model.layers.5.self_attn.v_proj.weight", "rows": 256, "cols": 1536, "groups_per_row": 12,
+      "codes": { "pack_offset": 699319808, "bytes": 196608, "fragments": [ { "shard": 21, "shard_offset": 25348608, "bytes": 196608 } ] },
+      "scales": { "pack_offset": 699516416, "bytes": 6144, "fragments": [ { "shard": 21, "shard_offset": 25545216, "bytes": 6144 } ] }
+    },
+    { "index": 289, "name": "model.layers.6.input_layernorm.weight", "rows": 1, "cols": 1536, "groups_per_row": 12,
+      "codes": { "pack_offset": 699522560, "bytes": 768, "fragments": [ { "shard": 21, "shard_offset": 25551360, "bytes": 768 } ] },
+      "scales": { "pack_offset": 699523328, "bytes": 24, "fragments": [ { "shard": 21, "shard_offset": 25552128, "bytes": 24 } ] }
+    },
+    { "index": 290, "name": "model.layers.6.mlp.down_proj.weight", "rows": 1536, "cols": 8960, "groups_per_row": 70,
+      "codes": { "pack_offset": 699523584, "bytes": 6881280, "fragments": [ { "shard": 21, "shard_offset": 25552384, "bytes": 6881280 } ] },
+      "scales": { "pack_offset": 706404864, "bytes": 215040, "fragments": [ { "shard": 21, "shard_offset": 32433664, "bytes": 215040 } ] }
+    },
+    { "index": 291, "name": "model.layers.6.mlp.gate_proj.weight", "rows": 8960, "cols": 1536, "groups_per_row": 12,
+      "codes": { "pack_offset": 706619904, "bytes": 6881280, "fragments": [ { "shard": 22, "shard_offset": 0, "bytes": 6881280 } ] },
+      "scales": { "pack_offset": 713501184, "bytes": 215040, "fragments": [ { "shard": 22, "shard_offset": 6881280, "bytes": 215040 } ] }
+    },
+    { "index": 292, "name": "model.layers.6.mlp.up_proj.weight", "rows": 8960, "cols": 1536, "groups_per_row": 12,
+      "codes": { "pack_offset": 713716224, "bytes": 6881280, "fragments": [ { "shard": 22, "shard_offset": 7096320, "bytes": 6881280 } ] },
+      "scales": { "pack_offset": 720597504, "bytes": 215040, "fragments": [ { "shard": 22, "shard_offset": 13977600, "bytes": 215040 } ] }
+    },
+    { "index": 293, "name": "model.layers.6.post_attention_layernorm.weight", "rows": 1, "cols": 1536, "groups_per_row": 12,
+      "codes": { "pack_offset": 720812544, "bytes": 768, "fragments": [ { "shard": 22, "shard_offset": 14192640, "bytes": 768 } ] },
+      "scales": { "pack_offset": 720813312, "bytes": 24, "fragments": [ { "shard": 22, "shard_offset": 14193408, "bytes": 24 } ] }
+    },
+    { "index": 294, "name": "model.layers.6.self_attn.k_proj.bias", "rows": 1, "cols": 256, "groups_per_row": 2,
+      "codes": { "pack_offset": 720813568, "bytes": 128, "fragments": [ { "shard": 22, "shard_offset": 14193664, "bytes": 128 } ] },
+      "scales": { "pack_offset": 720813824, "bytes": 4, "fragments": [ { "shard": 22, "shard_offset": 14193920, "bytes": 4 } ] }
+    },
+    { "index": 295, "name": "model.layers.6.self_attn.k_proj.weight", "rows": 256, "cols": 1536, "groups_per_row": 12,
+      "codes": { "pack_offset": 720814080, "bytes": 196608, "fragments": [ { "shard": 22, "shard_offset": 14194176, "bytes": 196608 } ] },
+      "scales": { "pack_offset": 721010688, "bytes": 6144, "fragments": [ { "shard": 22, "shard_offset": 14390784, "bytes": 6144 } ] }
+    },
+    { "index": 296, "name": "model.layers.6.self_attn.o_proj.weight", "rows": 1536, "cols": 1536, "groups_per_row": 12,
+      "codes": { "pack_offset": 721016832, "bytes": 1179648, "fragments": [ { "shard": 22, "shard_offset": 14396928, "bytes": 1179648 } ] },
+      "scales": { "pack_offset": 722196480, "bytes": 36864, "fragments": [ { "shard": 22, "shard_offset": 15576576, "bytes": 36864 } ] }
+    },
+    { "index": 297, "name": "model.layers.6.self_attn.q_proj.bias", "rows": 1, "cols": 1536, "groups_per_row": 12,
+      "codes": { "pack_offset": 722233344, "bytes": 768, "fragments": [ { "shard": 22, "shard_offset": 15613440, "bytes": 768 } ] },
+      "scales": { "pack_offset": 722234112, "bytes": 24, "fragments": [ { "shard": 22, "shard_offset": 15614208, "bytes": 24 } ] }
+    },
+    { "index": 298, "name": "model.layers.6.self_attn.q_proj.weight", "rows": 1536, "cols": 1536, "groups_per_row": 12,
+      "codes": { "pack_offset": 722234368, "bytes": 1179648, "fragments": [ { "shard": 22, "shard_offset": 15614464, "bytes": 1179648 } ] },
+      "scales": { "pack_offset": 723414016, "bytes": 36864, "fragments": [ { "shard": 22, "shard_offset": 16794112, "bytes": 36864 } ] }
+    },
+    { "index": 299, "name": "model.layers.6.self_attn.v_proj.bias", "rows": 1, "cols": 256, "groups_per_row": 2,
+      "codes": { "pack_offset": 723450880, "bytes": 128, "fragments": [ { "shard": 22, "shard_offset": 16830976, "bytes": 128 } ] },
+      "scales": { "pack_offset": 723451136, "bytes": 4, "fragments": [ { "shard": 22, "shard_offset": 16831232, "bytes": 4 } ] }
+    },
+    { "index": 300, "name": "model.layers.6.self_attn.v_proj.weight", "rows": 256, "cols": 1536, "groups_per_row": 12,
+      "codes": { "pack_offset": 723451392, "bytes": 196608, "fragments": [ { "shard": 22, "shard_offset": 16831488, "bytes": 196608 } ] },
+      "scales": { "pack_offset": 723648000, "bytes": 6144, "fragments": [ { "shard": 22, "shard_offset": 17028096, "bytes": 6144 } ] }
+    },
+    { "index": 301, "name": "model.layers.7.input_layernorm.weight", "rows": 1, "cols": 1536, "groups_per_row": 12,
+      "codes": { "pack_offset": 723654144, "bytes": 768, "fragments": [ { "shard": 22, "shard_offset": 17034240, "bytes": 768 } ] },
+      "scales": { "pack_offset": 723654912, "bytes": 24, "fragments": [ { "shard": 22, "shard_offset": 17035008, "bytes": 24 } ] }
+    },
+    { "index": 302, "name": "model.layers.7.mlp.down_proj.weight", "rows": 1536, "cols": 8960, "groups_per_row": 70,
+      "codes": { "pack_offset": 723655168, "bytes": 6881280, "fragments": [ { "shard": 22, "shard_offset": 17035264, "bytes": 6881280 } ] },
+      "scales": { "pack_offset": 730536448, "bytes": 215040, "fragments": [ { "shard": 22, "shard_offset": 23916544, "bytes": 215040 } ] }
+    },
+    { "index": 303, "name": "model.layers.7.mlp.gate_proj.weight", "rows": 8960, "cols": 1536, "groups_per_row": 12,
+      "codes": { "pack_offset": 730751488, "bytes": 6881280, "fragments": [ { "shard": 22, "shard_offset": 24131584, "bytes": 6881280 } ] },
+      "scales": { "pack_offset": 737632768, "bytes": 215040, "fragments": [ { "shard": 22, "shard_offset": 31012864, "bytes": 215040 } ] }
+    },
+    { "index": 304, "name": "model.layers.7.mlp.up_proj.weight", "rows": 8960, "cols": 1536, "groups_per_row": 12,
+      "codes": { "pack_offset": 737847808, "bytes": 6881280, "fragments": [ { "shard": 23, "shard_offset": 0, "bytes": 6881280 } ] },
+      "scales": { "pack_offset": 744729088, "bytes": 215040, "fragments": [ { "shard": 23, "shard_offset": 6881280, "bytes": 215040 } ] }
+    },
+    { "index": 305, "name": "model.layers.7.post_attention_layernorm.weight", "rows": 1, "cols": 1536, "groups_per_row": 12,
+      "codes": { "pack_offset": 744944128, "bytes": 768, "fragments": [ { "shard": 23, "shard_offset": 7096320, "bytes": 768 } ] },
+      "scales": { "pack_offset": 744944896, "bytes": 24, "fragments": [ { "shard": 23, "shard_offset": 7097088, "bytes": 24 } ] }
+    },
+    { "index": 306, "name": "model.layers.7.self_attn.k_proj.bias", "rows": 1, "cols": 256, "groups_per_row": 2,
+      "codes": { "pack_offset": 744945152, "bytes": 128, "fragments": [ { "shard": 23, "shard_offset": 7097344, "bytes": 128 } ] },
+      "scales": { "pack_offset": 744945408, "bytes": 4, "fragments": [ { "shard": 23, "shard_offset": 7097600, "bytes": 4 } ] }
+    },
+    { "index": 307, "name": "model.layers.7.self_attn.k_proj.weight", "rows": 256, "cols": 1536, "groups_per_row": 12,
+      "codes": { "pack_offset": 744945664, "bytes": 196608, "fragments": [ { "shard": 23, "shard_offset": 7097856, "bytes": 196608 } ] },
+      "scales": { "pack_offset": 745142272, "bytes": 6144, "fragments": [ { "shard": 23, "shard_offset": 7294464, "bytes": 6144 } ] }
+    },
+    { "index": 308, "name": "model.layers.7.self_attn.o_proj.weight", "rows": 1536, "cols": 1536, "groups_per_row": 12,
+      "codes": { "pack_offset": 745148416, "bytes": 1179648, "fragments": [ { "shard": 23, "shard_offset": 7300608, "bytes": 1179648 } ] },
+      "scales": { "pack_offset": 746328064, "bytes": 36864, "fragments": [ { "shard": 23, "shard_offset": 8480256, "bytes": 36864 } ] }
+    },
+    { "index": 309, "name": "model.layers.7.self_attn.q_proj.bias", "rows": 1, "cols": 1536, "groups_per_row": 12,
+      "codes": { "pack_offset": 746364928, "bytes": 768, "fragments": [ { "shard": 23, "shard_offset": 8517120, "bytes": 768 } ] },
+      "scales": { "pack_offset": 746365696, "bytes": 24, "fragments": [ { "shard": 23, "shard_offset": 8517888, "bytes": 24 } ] }
+    },
+    { "index": 310, "name": "model.layers.7.self_attn.q_proj.weight", "rows": 1536, "cols": 1536, "groups_per_row": 12,
+      "codes": { "pack_offset": 746365952, "bytes": 1179648, "fragments": [ { "shard": 23, "shard_offset": 8518144, "bytes": 1179648 } ] },
+      "scales": { "pack_offset": 747545600, "bytes": 36864, "fragments": [ { "shard": 23, "shard_offset": 9697792, "bytes": 36864 } ] }
+    },
+    { "index": 311, "name": "model.layers.7.self_attn.v_proj.bias", "rows": 1, "cols": 256, "groups_per_row": 2,
+      "codes": { "pack_offset": 747582464, "bytes": 128, "fragments": [ { "shard": 23, "shard_offset": 9734656, "bytes": 128 } ] },
+      "scales": { "pack_offset": 747582720, "bytes": 4, "fragments": [ { "shard": 23, "shard_offset": 9734912, "bytes": 4 } ] }
+    },
+    { "index": 312, "name": "model.layers.7.self_attn.v_proj.weight", "rows": 256, "cols": 1536, "groups_per_row": 12,
+      "codes": { "pack_offset": 747582976, "bytes": 196608, "fragments": [ { "shard": 23, "shard_offset": 9735168, "bytes": 196608 } ] },
+      "scales": { "pack_offset": 747779584, "bytes": 6144, "fragments": [ { "shard": 23, "shard_offset": 9931776, "bytes": 6144 } ] }
+    },
+    { "index": 313, "name": "model.layers.8.input_layernorm.weight", "rows": 1, "cols": 1536, "groups_per_row": 12,
+      "codes": { "pack_offset": 747785728, "bytes": 768, "fragments": [ { "shard": 23, "shard_offset": 9937920, "bytes": 768 } ] },
+      "scales": { "pack_offset": 747786496, "bytes": 24, "fragments": [ { "shard": 23, "shard_offset": 9938688, "bytes": 24 } ] }
+    },
+    { "index": 314, "name": "model.layers.8.mlp.down_proj.weight", "rows": 1536, "cols": 8960, "groups_per_row": 70,
+      "codes": { "pack_offset": 747786752, "bytes": 6881280, "fragments": [ { "shard": 23, "shard_offset": 9938944, "bytes": 6881280 } ] },
+      "scales": { "pack_offset": 754668032, "bytes": 215040, "fragments": [ { "shard": 23, "shard_offset": 16820224, "bytes": 215040 } ] }
+    },
+    { "index": 315, "name": "model.layers.8.mlp.gate_proj.weight", "rows": 8960, "cols": 1536, "groups_per_row": 12,
+      "codes": { "pack_offset": 754883072, "bytes": 6881280, "fragments": [ { "shard": 23, "shard_offset": 17035264, "bytes": 6881280 } ] },
+      "scales": { "pack_offset": 761764352, "bytes": 215040, "fragments": [ { "shard": 23, "shard_offset": 23916544, "bytes": 215040 } ] }
+    },
+    { "index": 316, "name": "model.layers.8.mlp.up_proj.weight", "rows": 8960, "cols": 1536, "groups_per_row": 12,
+      "codes": { "pack_offset": 761979392, "bytes": 6881280, "fragments": [ { "shard": 23, "shard_offset": 24131584, "bytes": 6881280 } ] },
+      "scales": { "pack_offset": 768860672, "bytes": 215040, "fragments": [ { "shard": 23, "shard_offset": 31012864, "bytes": 215040 } ] }
+    },
+    { "index": 317, "name": "model.layers.8.post_attention_layernorm.weight", "rows": 1, "cols": 1536, "groups_per_row": 12,
+      "codes": { "pack_offset": 769075712, "bytes": 768, "fragments": [ { "shard": 23, "shard_offset": 31227904, "bytes": 768 } ] },
+      "scales": { "pack_offset": 769076480, "bytes": 24, "fragments": [ { "shard": 23, "shard_offset": 31228672, "bytes": 24 } ] }
+    },
+    { "index": 318, "name": "model.layers.8.self_attn.k_proj.bias", "rows": 1, "cols": 256, "groups_per_row": 2,
+      "codes": { "pack_offset": 769076736, "bytes": 128, "fragments": [ { "shard": 23, "shard_offset": 31228928, "bytes": 128 } ] },
+      "scales": { "pack_offset": 769076992, "bytes": 4, "fragments": [ { "shard": 23, "shard_offset": 31229184, "bytes": 4 } ] }
+    },
+    { "index": 319, "name": "model.layers.8.self_attn.k_proj.weight", "rows": 256, "cols": 1536, "groups_per_row": 12,
+      "codes": { "pack_offset": 769077248, "bytes": 196608, "fragments": [ { "shard": 23, "shard_offset": 31229440, "bytes": 196608 } ] },
+      "scales": { "pack_offset": 769273856, "bytes": 6144, "fragments": [ { "shard": 23, "shard_offset": 31426048, "bytes": 6144 } ] }
+    },
+    { "index": 320, "name": "model.layers.8.self_attn.o_proj.weight", "rows": 1536, "cols": 1536, "groups_per_row": 12,
+      "codes": { "pack_offset": 769280000, "bytes": 1179648, "fragments": [ { "shard": 23, "shard_offset": 31432192, "bytes": 1179648 } ] },
+      "scales": { "pack_offset": 770459648, "bytes": 36864, "fragments": [ { "shard": 23, "shard_offset": 32611840, "bytes": 36864 } ] }
+    },
+    { "index": 321, "name": "model.layers.8.self_attn.q_proj.bias", "rows": 1, "cols": 1536, "groups_per_row": 12,
+      "codes": { "pack_offset": 770496512, "bytes": 768, "fragments": [ { "shard": 23, "shard_offset": 32648704, "bytes": 768 } ] },
+      "scales": { "pack_offset": 770497280, "bytes": 24, "fragments": [ { "shard": 23, "shard_offset": 32649472, "bytes": 24 } ] }
+    },
+    { "index": 322, "name": "model.layers.8.self_attn.q_proj.weight", "rows": 1536, "cols": 1536, "groups_per_row": 12,
+      "codes": { "pack_offset": 770497536, "bytes": 1179648, "fragments": [ { "shard": 24, "shard_offset": 0, "bytes": 1179648 } ] },
+      "scales": { "pack_offset": 771677184, "bytes": 36864, "fragments": [ { "shard": 24, "shard_offset": 1179648, "bytes": 36864 } ] }
+    },
+    { "index": 323, "name": "model.layers.8.self_attn.v_proj.bias", "rows": 1, "cols": 256, "groups_per_row": 2,
+      "codes": { "pack_offset": 771714048, "bytes": 128, "fragments": [ { "shard": 24, "shard_offset": 1216512, "bytes": 128 } ] },
+      "scales": { "pack_offset": 771714304, "bytes": 4, "fragments": [ { "shard": 24, "shard_offset": 1216768, "bytes": 4 } ] }
+    },
+    { "index": 324, "name": "model.layers.8.self_attn.v_proj.weight", "rows": 256, "cols": 1536, "groups_per_row": 12,
+      "codes": { "pack_offset": 771714560, "bytes": 196608, "fragments": [ { "shard": 24, "shard_offset": 1217024, "bytes": 196608 } ] },
+      "scales": { "pack_offset": 771911168, "bytes": 6144, "fragments": [ { "shard": 24, "shard_offset": 1413632, "bytes": 6144 } ] }
+    },
+    { "index": 325, "name": "model.layers.9.input_layernorm.weight", "rows": 1, "cols": 1536, "groups_per_row": 12,
+      "codes": { "pack_offset": 771917312, "bytes": 768, "fragments": [ { "shard": 24, "shard_offset": 1419776, "bytes": 768 } ] },
+      "scales": { "pack_offset": 771918080, "bytes": 24, "fragments": [ { "shard": 24, "shard_offset": 1420544, "bytes": 24 } ] }
+    },
+    { "index": 326, "name": "model.layers.9.mlp.down_proj.weight", "rows": 1536, "cols": 8960, "groups_per_row": 70,
+      "codes": { "pack_offset": 771918336, "bytes": 6881280, "fragments": [ { "shard": 24, "shard_offset": 1420800, "bytes": 6881280 } ] },
+      "scales": { "pack_offset": 778799616, "bytes": 215040, "fragments": [ { "shard": 24, "shard_offset": 8302080, "bytes": 215040 } ] }
+    },
+    { "index": 327, "name": "model.layers.9.mlp.gate_proj.weight", "rows": 8960, "cols": 1536, "groups_per_row": 12,
+      "codes": { "pack_offset": 779014656, "bytes": 6881280, "fragments": [ { "shard": 24, "shard_offset": 8517120, "bytes": 6881280 } ] },
+      "scales": { "pack_offset": 785895936, "bytes": 215040, "fragments": [ { "shard": 24, "shard_offset": 15398400, "bytes": 215040 } ] }
+    },
+    { "index": 328, "name": "model.layers.9.mlp.up_proj.weight", "rows": 8960, "cols": 1536, "groups_per_row": 12,
+      "codes": { "pack_offset": 786110976, "bytes": 6881280, "fragments": [ { "shard": 24, "shard_offset": 15613440, "bytes": 6881280 } ] },
+      "scales": { "pack_offset": 792992256, "bytes": 215040, "fragments": [ { "shard": 24, "shard_offset": 22494720, "bytes": 215040 } ] }
+    },
+    { "index": 329, "name": "model.layers.9.post_attention_layernorm.weight", "rows": 1, "cols": 1536, "groups_per_row": 12,
+      "codes": { "pack_offset": 793207296, "bytes": 768, "fragments": [ { "shard": 24, "shard_offset": 22709760, "bytes": 768 } ] },
+      "scales": { "pack_offset": 793208064, "bytes": 24, "fragments": [ { "shard": 24, "shard_offset": 22710528, "bytes": 24 } ] }
+    },
+    { "index": 330, "name": "model.layers.9.self_attn.k_proj.bias", "rows": 1, "cols": 256, "groups_per_row": 2,
+      "codes": { "pack_offset": 793208320, "bytes": 128, "fragments": [ { "shard": 24, "shard_offset": 22710784, "bytes": 128 } ] },
+      "scales": { "pack_offset": 793208576, "bytes": 4, "fragments": [ { "shard": 24, "shard_offset": 22711040, "bytes": 4 } ] }
+    },
+    { "index": 331, "name": "model.layers.9.self_attn.k_proj.weight", "rows": 256, "cols": 1536, "groups_per_row": 12,
+      "codes": { "pack_offset": 793208832, "bytes": 196608, "fragments": [ { "shard": 24, "shard_offset": 22711296, "bytes": 196608 } ] },
+      "scales": { "pack_offset": 793405440, "bytes": 6144, "fragments": [ { "shard": 24, "shard_offset": 22907904, "bytes": 6144 } ] }
+    },
+    { "index": 332, "name": "model.layers.9.self_attn.o_proj.weight", "rows": 1536, "cols": 1536, "groups_per_row": 12,
+      "codes": { "pack_offset": 793411584, "bytes": 1179648, "fragments": [ { "shard": 24, "shard_offset": 22914048, "bytes": 1179648 } ] },
+      "scales": { "pack_offset": 794591232, "bytes": 36864, "fragments": [ { "shard": 24, "shard_offset": 24093696, "bytes": 36864 } ] }
+    },
+    { "index": 333, "name": "model.layers.9.self_attn.q_proj.bias", "rows": 1, "cols": 1536, "groups_per_row": 12,
+      "codes": { "pack_offset": 794628096, "bytes": 768, "fragments": [ { "shard": 24, "shard_offset": 24130560, "bytes": 768 } ] },
+      "scales": { "pack_offset": 794628864, "bytes": 24, "fragments": [ { "shard": 24, "shard_offset": 24131328, "bytes": 24 } ] }
+    },
+    { "index": 334, "name": "model.layers.9.self_attn.q_proj.weight", "rows": 1536, "cols": 1536, "groups_per_row": 12,
+      "codes": { "pack_offset": 794629120, "bytes": 1179648, "fragments": [ { "shard": 24, "shard_offset": 24131584, "bytes": 1179648 } ] },
+      "scales": { "pack_offset": 795808768, "bytes": 36864, "fragments": [ { "shard": 24, "shard_offset": 25311232, "bytes": 36864 } ] }
+    },
+    { "index": 335, "name": "model.layers.9.self_attn.v_proj.bias", "rows": 1, "cols": 256, "groups_per_row": 2,
+      "codes": { "pack_offset": 795845632, "bytes": 128, "fragments": [ { "shard": 24, "shard_offset": 25348096, "bytes": 128 } ] },
+      "scales": { "pack_offset": 795845888, "bytes": 4, "fragments": [ { "shard": 24, "shard_offset": 25348352, "bytes": 4 } ] }
+    },
+    { "index": 336, "name": "model.layers.9.self_attn.v_proj.weight", "rows": 256, "cols": 1536, "groups_per_row": 12,
+      "codes": { "pack_offset": 795846144, "bytes": 196608, "fragments": [ { "shard": 24, "shard_offset": 25348608, "bytes": 196608 } ] },
+      "scales": { "pack_offset": 796042752, "bytes": 6144, "fragments": [ { "shard": 24, "shard_offset": 25545216, "bytes": 6144 } ] }
+    },
+    { "index": 337, "name": "model.norm.weight", "rows": 1, "cols": 1536, "groups_per_row": 12,
+      "codes": { "pack_offset": 796048896, "bytes": 768, "fragments": [ { "shard": 24, "shard_offset": 25551360, "bytes": 768 } ] },
+      "scales": { "pack_offset": 796049664, "bytes": 24, "fragments": [ { "shard": 24, "shard_offset": 25552128, "bytes": 24 } ] }
+    }
+  ],
+  "signature": null
+}

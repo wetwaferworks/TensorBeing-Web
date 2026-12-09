@@ -2643,23 +2643,42 @@ function replyFor(text, kind){
 }
 
 /* ---- generation bridge wiring (page side) ----
- * Loader config: the shard loader's UrlSource takes one base URL per
- * model (see shards/HOSTING.md). This is that one line for the
- * Qwen2.5 pack whose chat template buildGenPrompt uses. Releases
- * publish separately; nothing is fetched automatically here.
+ * Loader config for the Qwen2.5 pack whose chat template
+ * buildGenPrompt uses (see shards/HOSTING.md for the full hosting
+ * record). Where each piece comes from was settled by a diagnosis
+ * in a real browser (2026-12-09, recorded in HOSTING.md): GitHub
+ * release asset BYTES cannot be downloaded by any web page, on
+ * either the github.com download route or the api.github.com asset
+ * route, because the final storage response carries no
+ * Access-Control-Allow-Origin header and the browser kills the
+ * fetch. So this page fetches what a browser lawfully can:
+ *   - the pack manifest: same-origin, committed in this repository
+ *     (shards/manifests/), still held to the recorded generation
+ *     and pack SHA-256 below before anything trusts it;
+ *   - the QWT1 tokenizer table: same-origin, the repository's own
+ *     engine-wasm/test/tok-vectors/qwen25.qwt (the very file the
+ *     release asset was uploaded from), still held to its recorded
+ *     length and SHA-256 before genInit ever sees it;
+ *   - the pack shards: addressed through the CORS-clean GitHub API
+ *     (the release-by-tag lookup answers with Access-Control-Allow-
+ *     Origin: *), each shard still SHA-256 verified by the loader
+ *     before its bytes are released. The final storage hop is the
+ *     one hop GitHub does not CORS-enable, so in a browser the load
+ *     currently stops at the first shard and the status line says
+ *     exactly that; it is a hosting decision (a CORS-clean mirror),
+ *     not a loader defect, that remains open.
  * Local bench loading feeds a pack file plus a tokenizer table file
  * into memfs through the bridge (memfsAdd, the tpw_memfs_add surface)
  * and then calls genInit with those memfs names. No localStorage
  * key, OPFS path or seat tag is renamed or reused for this. */
 var GEN_MODEL = {
-  baseUrl: 'https://github.com/wetwaferworks/TensorBeing-Web/releases/download/weights-qwen2.5-1.5b-u4-v1/',
+  apiBase: 'https://api.github.com/repos/wetwaferworks/TensorBeing-Web',
+  releaseTag: 'weights-qwen2.5-1.5b-u4-v1',
+  manifestUrl: '../shards/manifests/5ffe91cf6e137a3d.manifest.json',
   manifest: '5ffe91cf6e137a3d.manifest.json',
   packName: 'being-pack.nq2',
   tokName: 'being-tokenizer.txt',
-  /* The QWT1 tokenizer table rides in the same release as an asset
-   * (added 2026-12-09), so the hosted flow needs no local file: the
-   * page fetches it from the release and verifies its length and
-   * SHA-256 before genInit ever sees it, exactly as with the shards. */
+  tokenizerUrl: '../engine-wasm/test/tok-vectors/qwen25.qwt',
   tokenizer: 'tokenizer-qwen2.5.qwt1',
   tokenizerBytes: 3170792,
   tokenizerSha256: '1af4fd6101d914bc1344eef98d1bcd0436418f9eae5bec919d36d6db0186bdbc'
@@ -2840,22 +2859,28 @@ async function genLoadLocalFiles(packFile, tokFile){
   return genLoadLocalBytes(packBytes, tokBytes, { source: 'local files ' + packFile.name + ' + ' + tokFile.name });
 }
 /* ---- Hosted pack source (Phase 5, Crew E; tokenizer wiring
- * completed 2026-12-09) ----
+ * completed 2026-12-09; byte route corrected 2026-12-09 after the
+ * browser CORS diagnosis in shards/HOSTING.md) ----
  * The published Qwen2.5-1.5B U4 release (shards/HOSTING.md, Model 2)
- * as a selectable pack source beside the local-supply path. The flow
- * is the loader contract from HOSTING.md: fetch the manifest from
- * the release base URL, open it with ShardPack over a UrlSource,
- * stream the pack in shard order (every shard SHA-256 verified by
- * the loader before its bytes are released; a corrupt shard refuses
- * the whole load), reassemble the pack bytes, check the assembled
- * length and SHA-256 against the manifest, then hand the bytes to
- * the same genLoadLocalBytes path the local files use.
- * The tokenizer table rides in the same release as the asset named
- * in GEN_MODEL.tokenizer (added 2026-12-09): when the caller does
- * not supply tokenizer bytes, genLoadHosted fetches that asset and
- * verifies its length and SHA-256 before use. A caller may still
+ * as a selectable pack source beside the local-supply path. The
+ * flow: fetch the manifest same-origin (the copy committed in this
+ * repository, held to the recorded generation and pack SHA-256),
+ * fetch the tokenizer table same-origin when the caller does not
+ * supply one (held to its recorded length and SHA-256), resolve the
+ * release's asset index through the GitHub API (the one GitHub
+ * route a browser may read), then stream the pack in shard order
+ * through ShardPack over that index (every shard SHA-256 verified
+ * by the loader before its bytes are released; a corrupt shard
+ * refuses the whole load), check the assembled length and SHA-256
+ * against the manifest, and hand the bytes to the same
+ * genLoadLocalBytes path the local files use. A caller may still
  * supply tokenizer bytes itself (a visitor's local file overrides;
  * the batteries use the seam), and then no tokenizer fetch happens.
+ * The one hop this flow cannot make in a browser today is the last
+ * one: the API's asset route redirects to GitHub's release storage,
+ * whose payload response has no Access-Control-Allow-Origin header,
+ * so the browser refuses the shard bytes before any arrive. The
+ * refusal is reported in those words, never as a bare failure.
  * genLoaderModule is the seam: in the browser it is filled by a lazy
  * dynamic import of ../shards/loader.js (an ES module; this page is
  * classic scripts); the smoke batteries inject the real module with
@@ -2865,11 +2890,13 @@ async function genLoadLocalFiles(packFile, tokFile){
  * 'assembled') so the UI can show the download honestly. */
 var GEN_PACK_SOURCES = [
   { id: 'local', label: 'Local files (a pack file and a tokenizer table file, read on this machine, never uploaded)' },
-  { id: 'hosted-qwen2.5-1.5b-u4', label: 'Hosted release: Qwen2.5-1.5B-Instruct, U4 (GitHub release weights-qwen2.5-1.5b-u4-v1; pack shards and the tokenizer table download from the release, each SHA-256 verified as it arrives; nothing is uploaded)',
-    baseUrl: GEN_MODEL.baseUrl, manifest: GEN_MODEL.manifest,
+  { id: 'hosted-qwen2.5-1.5b-u4', label: 'Hosted release: Qwen2.5-1.5B-Instruct, U4 (GitHub release weights-qwen2.5-1.5b-u4-v1; the manifest and the tokenizer table load from this site, SHA-256 verified; the pack shards are published on the release and addressed through the GitHub API, but GitHub release storage sends no CORS headers, so a browser load currently stops at the first shard and says so; nothing is uploaded)',
+    apiBase: GEN_MODEL.apiBase, releaseTag: GEN_MODEL.releaseTag,
+    manifestUrl: GEN_MODEL.manifestUrl, manifest: GEN_MODEL.manifest,
     generation: '5ffe91cf6e137a3d',
     packSha256: 'c057dfd7c81ebd794a7ecd43fc267cb63819172b69d26ce99d4f80720bb95239',
-    tokenizer: GEN_MODEL.tokenizer, tokenizerBytes: GEN_MODEL.tokenizerBytes,
+    tokenizer: GEN_MODEL.tokenizer, tokenizerUrl: GEN_MODEL.tokenizerUrl,
+    tokenizerBytes: GEN_MODEL.tokenizerBytes,
     tokenizerSha256: GEN_MODEL.tokenizerSha256 }
 ];
 var genLoaderModule = null;
@@ -2877,6 +2904,56 @@ async function loadGenLoaderModule(){
   if (genLoaderModule) return genLoaderModule;
   genLoaderModule = await import('../shards/loader.js');
   return genLoaderModule;
+}
+/* The release's asset index (asset name -> GitHub API asset URL),
+ * resolved once per page session from the release-by-tag lookup.
+ * api.github.com answers with Access-Control-Allow-Origin: *, so
+ * this metadata hop is one a browser is allowed to make (verified
+ * in a real browser, 2026-12-09; shards/HOSTING.md). The asset
+ * URLs it returns are where the CORS-clean part of the route ends:
+ * they redirect to release storage, whose payload response carries
+ * no CORS header. opts may inject a resolved index (the batteries
+ * and the live checks use the seam). */
+var genAssetIndexCache = null;
+async function genResolveAssetIndex(source, opts){
+  if (opts && opts.assetIndex) return opts.assetIndex;
+  if (genAssetIndexCache) return genAssetIndexCache;
+  var res = await fetch(source.apiBase + '/releases/tags/' + source.releaseTag);
+  if (!res || !res.ok)
+    throw new Error('the GitHub API release lookup failed: HTTP ' + (res ? res.status : 'no response'));
+  var rel = await res.json();
+  var map = {};
+  (rel.assets || []).forEach(function(a){ if (a && a.name && a.url) map[a.name] = a.url; });
+  genAssetIndexCache = map;
+  return map;
+}
+/* A ShardPack source over the GitHub API asset index. A fetch that
+ * dies before any bytes arrive is reported as what it is in a
+ * browser: the documented CORS refusal of GitHub release storage
+ * (HOSTING.md, "Browser CORS diagnosis"), not a bare "failed to
+ * fetch". The error is a loader ShardError so ShardPack passes it
+ * through unwrapped and the status line carries the whole truth. */
+function genApiAssetSource(L, index){
+  return {
+    async get(name){
+      var url = index[name];
+      if (!url) return null;
+      var res;
+      try { res = await fetch(url, { headers: { 'Accept': 'application/octet-stream' } }); }
+      catch (e) {
+        throw new L.ShardError('SOURCE_ERROR',
+          'the download of shard ' + name + ' was refused before any bytes arrived (fetch failed). '
+          + 'In a web browser this is the documented platform block: GitHub release storage answers '
+          + 'without an Access-Control-Allow-Origin header, so no page may read release asset bytes '
+          + '(shards/HOSTING.md, "Browser CORS diagnosis"). The pack is published and verified; what '
+          + 'is missing is a CORS-clean mirror for its shards, a hosting decision that is still open.');
+      }
+      if (res.status === 404) return null;
+      if (!res.ok)
+        throw new L.ShardError('SOURCE_ERROR', 'HTTP ' + res.status + ' fetching shard ' + name + ' through the GitHub API asset route');
+      return new Uint8Array(await res.arrayBuffer());
+    }
+  };
 }
 async function genLoadHosted(tokBytes, opts){
   opts = opts || {};
@@ -2888,7 +2965,7 @@ async function genLoadHosted(tokBytes, opts){
   var manifest;
   try {
     progress('manifest', {});
-    var res = await fetch(source.baseUrl + source.manifest);
+    var res = await fetch(source.manifestUrl);
     if (!res || !res.ok) return { ok: false, error: 'manifest fetch failed: HTTP ' + (res ? res.status : 'no response') };
     manifest = await res.json();
   } catch (e) { return { ok: false, error: 'manifest fetch failed: ' + (e && e.message ? e.message : e) }; }
@@ -2898,16 +2975,17 @@ async function genLoadHosted(tokBytes, opts){
   if (manifest.pack.pack_sha256 !== expectedSha)
     return { ok: false, error: 'the fetched manifest names a different pack than the recorded release (pack SHA-256 mismatch)' };
   /* Tokenizer: caller-supplied bytes win (a local file overrides);
-   * otherwise the table is fetched from the same release and held
-   * to its recorded length and SHA-256 before it is used. */
+   * otherwise the table is fetched same-origin (the repository's
+   * own copy of the release table) and held to its recorded length
+   * and SHA-256 before it is used. */
   if (!tokBytes || !tokBytes.length) {
-    var tokFile = opts.tokenizerFile || source.tokenizer;
+    var tokUrl = opts.tokenizerUrl || source.tokenizerUrl;
     var tokSha = opts.tokenizerSha256 || source.tokenizerSha256;
     var tokLen = opts.tokenizerBytes || source.tokenizerBytes;
     try {
-      progress('tokenizer', { file: tokFile });
-      var tres = await fetch(source.baseUrl + tokFile);
-      if (!tres || !tres.ok) return { ok: false, error: 'tokenizer fetch failed: HTTP ' + (tres ? tres.status : 'no response') + ' for ' + tokFile };
+      progress('tokenizer', { file: tokUrl });
+      var tres = await fetch(tokUrl);
+      if (!tres || !tres.ok) return { ok: false, error: 'tokenizer fetch failed: HTTP ' + (tres ? tres.status : 'no response') + ' for ' + tokUrl };
       tokBytes = new Uint8Array(await tres.arrayBuffer());
     } catch (e) { return { ok: false, error: 'tokenizer fetch failed: ' + (e && e.message ? e.message : e) }; }
     if (tokLen && tokBytes.length !== tokLen)
@@ -2915,12 +2993,13 @@ async function genLoadHosted(tokBytes, opts){
     var tokDigest = await sha256BytesHex(tokBytes);
     if (tokSha && tokDigest !== tokSha)
       return { ok: false, error: 'downloaded tokenizer SHA-256 does not match the release record' };
-    xlog('gen_hosted_tokenizer', { ok: true, source: source.id, file: tokFile,
-      bytes: tokBytes.length, sha256: tokDigest, origin: 'release asset, length and SHA-256 verified' });
+    xlog('gen_hosted_tokenizer', { ok: true, source: source.id, file: source.tokenizer,
+      bytes: tokBytes.length, sha256: tokDigest, origin: 'same-origin copy of the release tokenizer table, length and SHA-256 verified' });
   }
   var pack;
   try {
-    pack = await L.ShardPack.open({ manifest: manifest, source: new L.UrlSource(source.baseUrl) });
+    var assetIndex = await genResolveAssetIndex(source, opts);
+    pack = await L.ShardPack.open({ manifest: manifest, source: genApiAssetSource(L, assetIndex) });
     var parts = [], total = 0;
     for await (var part of pack.streamPack()) {
       parts.push(part); total += part.length;
@@ -2934,11 +3013,12 @@ async function genLoadHosted(tokBytes, opts){
     if (digest !== manifest.pack.pack_sha256)
       return { ok: false, error: 'assembled pack SHA-256 does not match the manifest' };
     progress('assembled', { packBytes: total, shards: manifest.shards.length });
-    xlog('gen_hosted_load', { ok: true, source: source.id, baseUrl: source.baseUrl,
-      manifest: source.manifest, generation: source.generation,
+    xlog('gen_hosted_load', { ok: true, source: source.id,
+      route: 'same-origin manifest and tokenizer; shards through the GitHub API asset index',
+      releaseTag: source.releaseTag, manifest: source.manifest, generation: source.generation,
       shards: manifest.shards.length, packBytes: total, packSha256: digest,
       note: 'every shard was SHA-256 verified by the shard loader before its bytes were released; the assembled pack was verified against the manifest as a whole' });
-    return genLoadLocalBytes(bytes, tokBytes, { source: 'hosted release ' + source.id + ' (' + source.baseUrl + ')' });
+    return genLoadLocalBytes(bytes, tokBytes, { source: 'hosted release ' + source.id + ' (release ' + source.releaseTag + ', shards through the GitHub API asset index)' });
   } catch (e) {
     xlog('gen_hosted_load', { ok: false, source: source.id, error: String(e && e.message ? e.message : e),
       note: 'the hosted load refused; no pack was bound' });
@@ -8464,7 +8544,7 @@ function init(){
         var tokBytes = tokFile ? new Uint8Array(await tokFile.arrayBuffer()) : null;
         r = await genLoadHosted(tokBytes, { onProgress: function(stage, info){
           if (stage === 'manifest') setStatus('Fetching the release manifest...');
-          else if (stage === 'tokenizer') setStatus('Downloading the tokenizer table from the release and verifying its SHA-256...');
+          else if (stage === 'tokenizer') setStatus('Fetching the tokenizer table and verifying its SHA-256...');
           else if (stage === 'shard') setStatus('Downloading the hosted pack: shard ' + info.done + ' of ' + info.total + ', each SHA-256 verified as it arrives...');
           else if (stage === 'assembled') setStatus('Pack assembled and verified against the manifest; binding it in the engine...');
         }});
