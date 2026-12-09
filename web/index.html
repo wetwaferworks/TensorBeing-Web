@@ -164,7 +164,9 @@
     <p><b>The closet's limit, plainly:</b> the engine bridge today proposes and decides
     the engine's <i>default</i> self-image record only; it cannot yet propose a custom
     record with garments you pick, and the mirror reports the decided record's form,
-    part and garment <i>counts</i> and digest, not garment names. So the closet's
+    part and garment <i>counts</i> and digest, not garment names; the reflection's
+    body layer does name the garments the body record holds, in the record's own
+    words. So the closet's
     outfit rail is a <span class="badge demo">demo</span> browser, while the
     propose / decide of the default record beside it is
     <span class="badge real">real</span>.</p>
@@ -338,7 +340,9 @@
           engine to hold the anthropomorphic default record as PROPOSED only (event 25);
           nothing is the being's self-image until <b>Decide</b> runs, which validates the
           record and seals the decision into the engine journal (event 26). Until a record
-          is decided, the engine fails closed: no placeholder face, no invented default.
+          is decided, the self-image stays undecided: no placeholder face, no invented
+          default. The mirror still reflects the being's body (see Reflect); it simply
+          has no decided self-image to lay over the reflection yet.
           The record lives in the engine session only; reloading the page starts a new
           session with no record held.</p>
 
@@ -652,6 +656,8 @@
         </g>
       </svg>
 
+      <canvas id="mirrorCanvas" class="mirrorinroom" width="32" height="48" hidden role="img" aria-label="The mirror's reflection: what the being sees when it looks in the mirror, its own body faced forward, composed by the room renderer from the engine's body state"></canvas>
+
       <div class="beinginroom" id="beingInRoom">
         <div class="beingcaption" id="beingCaption" hidden></div>
         <div class="sleepz" id="sleepZ" hidden>Z z z</div>
@@ -800,10 +806,23 @@
       <span id="reflectStatus">Engine: loading…</span></p>
 
       <h3 class="display">Mirror</h3>
-      <p class="dim small">A pure read: the being's DECIDED self-image record, or the
-      engine's plain fail-closed error when none is decided. Seals nothing, writes nothing.</p>
+      <p class="dim small">A pure read: the being looks at itself, and the engine reflects
+      its own body back to it (the body the harness holds: posture, facing, and the
+      garments it wears). When a self-image has been DECIDED, the record it chose is
+      laid over that reflection; before that, the reflection is the body alone and no
+      description is invented for it. The mirror fails closed only when there is no
+      body to reflect (no engine session). Seals nothing, writes nothing. A look can
+      also stay with the being: its next directed ponder may take up its own
+      appearance (what it is wearing, or whether to visit the closet next).</p>
       <button class="btn ghost" type="button" id="mirrorBtn" disabled>Look in the mirror (engine)</button>
       <div id="mirrorBox" class="engresult">not run yet</div>
+      <div id="mirrorViewWrap" hidden>
+        <canvas id="mirrorPanelCanvas" class="mirrorview" width="32" height="48" role="img" aria-label="What the being saw at its last mirror visit: its own front, composed from the engine's body state"></canvas>
+        <p class="dim small">What the being saw at its last look in the mirror: itself,
+        front view, drawn by the room renderer from the engine's body state, worn
+        outfit included. The same reflection shows in the room's mirror glass while
+        it stands there.</p>
+      </div>
 
       <h3 class="display">Meditate</h3>
       <p class="dim small">Assembles a meditation from the engine session's pillars

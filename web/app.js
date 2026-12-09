@@ -731,8 +731,11 @@ function closeArtOverlay(){
    engine bridge seals a decided self-image for this session. Only
    when the engine is not loaded does the page fall back to its own
    labeled page-layer bootstrap, and the labels say which is which.
-   The mirror fails closed exactly as before: no decided record, no
-   invented self-image. */
+   The mirror (rewired Dec 8 2026, JD's direction) reflects this body
+   back to the being: the engine returns the body it holds, and the
+   reflection drawn from it is the composition below, faced forward.
+   The self-image still fails closed in its own layer: no decided
+   record, no invented description laid over the reflection. */
 
 /* ---- tunables ---- */
 var BODY_TICK_MS = 180;         /* one deterministic animation tick */
@@ -1687,6 +1690,12 @@ function bodyDraw(){
   } else {
     ctx.drawImage(bodyOff, 0, 0);
   }
+  /* The mirror glass: while the being stands at the mirror after a
+   * successful look, the glass keeps showing its reflection, live
+   * from the same composition; anywhere else it is empty glass. */
+  if (typeof refreshMirrorGlass === 'function') refreshMirrorGlass();
+  if (typeof mirrorSeen !== 'undefined' && mirrorSeen && beingPlace === 'mirror'
+      && typeof paintMirrorReflection === 'function') paintMirrorReflection();
 }
 /* One deterministic animation step. The interval in init() calls
  * this; tests call it directly. Frames are a function of the tick,
@@ -2101,13 +2110,15 @@ function refreshAvatar(){
   if (!engineReady) return;
   var st = window.TensorBeingsEngine.avatarState();
   if (st === -1) {
-    box.textContent = 'The engine holds no self-image record. Mirror fails closed, '
-      + 'and this panel shows no placeholder face and no invented default.';
+    box.textContent = 'The engine holds no self-image record. The mirror still reflects '
+      + 'the being\u2019s body (it has one from bootstrap), but there is no decided self-image '
+      + 'to lay over the reflection, and this panel shows no placeholder face and no invented default.';
     return;
   }
   if (st === 0) {
     box.textContent = 'The engine holds a PROPOSED self-image record (event 25 sealed). '
-      + 'It is not the being\u2019s self-image yet: mirror still fails closed until Decide runs.';
+      + 'It is not the being\u2019s self-image yet: until Decide runs, the mirror reflects '
+      + 'the body alone and the proposal adds no description of its own.';
     return;
   }
   var m = window.TensorBeingsEngine.mirror();
@@ -2179,16 +2190,119 @@ function onAvatarDecide(){
   refreshAvatar();
   renderEngineJournal();
 }
+/* ---- The mirror (rewired Dec 8 2026, JD's direction) ----
+ * The mirror feeds the being's own body back to it. The engine
+ * reflects the body it holds (posture, facing, position, and the
+ * garments the body record carries); the page draws that reflection
+ * from the room renderer's own composition, faced forward, so what
+ * the visitor sees in the glass is what the being sees: itself. A
+ * decided self-image, when one exists, is laid over the reflection
+ * as its own layer; without one, the reflection is the body alone
+ * and nothing is invented to describe it. The mirror fails closed
+ * only when there is no body to reflect (no engine session).
+ *
+ * The follow-on pull (JD, the same evening): the being has never
+ * dressed itself out of the bootstrap greys, plausibly because it
+ * had never seen itself. A successful look therefore leaves an
+ * appearance subject for the next directed ponder (the same seam
+ * the cat-care questions and the art subjects use): what it is
+ * wearing, or, while its appearance is UNDECIDED, whether to visit
+ * the closet next. It never forces a ponder; it takes the subject
+ * when a ponder runs, the way the art subjects do, and a pressing
+ * cat need still outranks it. Scaffold, badged like every ponder. */
+var mirrorSeen = false, mirrorPainting = false;
+var mirrorOff = null, mirrorOffCtx = null;
+var mirrorPonderPending = null;
+var MIRROR_PONDER_WINDOW_MS = 10 * 60 * 1000;
+function appearancePonderSubject(){
+  if (!mirrorPonderPending) return null;
+  if (Date.now() - mirrorPonderPending.at >= MIRROR_PONDER_WINDOW_MS) { mirrorPonderPending = null; return null; }
+  if (mirrorPonderPending.appearance === 'DECIDED') {
+    var worn = mirrorPonderPending.outfit.concat(mirrorPonderPending.accessories);
+    return { subject: 'what it is wearing',
+             reason: 'it saw itself in the mirror, wearing ' + (worn.length ? worn.join(', ') : 'its decided garments') };
+  }
+  return { subject: 'whether to visit the closet next',
+           reason: 'it saw itself in the mirror in the bootstrap greys; it has never decided a self-image' };
+}
+/* Compose the FRONT view (what the being sees in the glass) with the
+ * room renderer's own layered composition and the current outfit,
+ * then paint it, mirror-reversed, into the room's mirror glass and
+ * the Reflect panel's mirror view. The room's own body view is
+ * restored before returning. Nothing is drawn that the composition
+ * did not produce: no placeholder face, no invented reflection. */
+function paintMirrorReflection(){
+  if (mirrorPainting) return;
+  var roomCv = document.getElementById('mirrorCanvas');
+  var panelCv = document.getElementById('mirrorPanelCanvas');
+  if (!roomCv && !panelCv) return;
+  mirrorPainting = true;
+  if (!mirrorOff) {
+    mirrorOff = document.createElement('canvas');
+    mirrorOff.width = BODY_W; mirrorOff.height = BODY_H;
+    mirrorOffCtx = mirrorOff.getContext('2d');
+  }
+  var savedFacing = bodyFacing;
+  if (bodyPoseDef().posture !== 'lie') bodyFacing = 'down';
+  bodyCompose(); /* bodyOff now holds the front view */
+  mirrorOffCtx.clearRect(0, 0, BODY_W, BODY_H);
+  mirrorOffCtx.drawImage(bodyOff, 0, 0);
+  bodyFacing = savedFacing;
+  bodyCompose(); /* restore bodyOff to the room's own view */
+  bodyCacheKey = bodyComposeKey();
+  bodyDraw(); /* re-blit the room view (its mirror hook is guarded) */
+  [roomCv, panelCv].forEach(function(cv){
+    if (!cv || !cv.getContext) return;
+    var c2 = cv.getContext('2d');
+    if (!c2) return;
+    c2.imageSmoothingEnabled = false;
+    c2.clearRect(0, 0, BODY_W, BODY_H);
+    c2.save();
+    c2.translate(BODY_W, 0);
+    c2.scale(-1, 1);
+    c2.drawImage(mirrorOff, 0, 0);
+    c2.restore();
+  });
+  mirrorSeen = true;
+  var wrap = document.getElementById('mirrorViewWrap');
+  if (wrap) wrap.hidden = false;
+  refreshMirrorGlass();
+  mirrorPainting = false;
+}
+function refreshMirrorGlass(){
+  var cv = document.getElementById('mirrorCanvas');
+  if (cv) cv.hidden = !(mirrorSeen && beingPlace === 'mirror');
+}
 /* The reflective handlers return a one-line summary (used by the room's
  * "what it's been up to" log); their panel output is unchanged. */
 function onMirror(){
   var m = window.TensorBeingsEngine.mirror();
   if (!m.ok) { engineBox('mirrorBox', 'Mirror (engine, fail closed): ' + m.error); return 'mirror: the engine failed closed (' + m.error + ')'; }
-  engineBox('mirrorBox', 'Mirror (engine): the DECIDED self-image record.\n'
-    + 'form: ' + m.form + ' · parts: ' + m.parts + ' · garments: ' + m.garments + '\n'
-    + 'record digest (SHA-256): ' + m.digest);
-  return 'mirror: DECIDED self-image, ' + m.form + ', ' + m.parts + ' parts, ' + m.garments
-    + ' garments, digest ' + m.digest.slice(0, 10) + '…';
+  var b = m.body;
+  var worn = b.appearance === 'DECIDED'
+    ? 'wearing ' + (b.outfit.concat(b.accessories).join(', ') || 'its decided garments')
+      + ' (the garments its decided self-image carries)'
+    : 'in the neutral bootstrap clothing set; its appearance is UNDECIDED (no self-image decided yet), '
+      + 'so the mirror adds no description of its own';
+  engineBox('mirrorBox', 'Mirror (engine): the being sees itself.\n'
+    + 'Body: ' + b.postureName + ', facing ' + b.facingName + ', ' + b.activityName
+    + ' at (' + b.position.x + ', ' + b.position.y + '), ' + worn + '.\n'
+    + (m.hasSelfImage
+      ? 'Self-image laid over the reflection (the record it decided): form ' + m.form
+        + ' · parts ' + m.parts + ' · garments ' + m.garments
+        + '\nrecord digest (SHA-256): ' + m.digest
+      : 'No decided self-image yet: the self-image layer of the reflection is empty, '
+        + 'and nothing is invented to fill it.'));
+  paintMirrorReflection();
+  /* The follow-on pull: this look can be taken up by the next
+   * directed ponder (see the note above). */
+  mirrorPonderPending = { at: Date.now(), appearance: b.appearance,
+                          outfit: b.outfit.slice(), accessories: b.accessories.slice() };
+  return 'mirror: it saw itself: ' + b.postureName + ', facing ' + b.facingName + ', ' + worn
+    + (m.hasSelfImage
+      ? '; its decided self-image (' + m.form + ', ' + m.parts + ' parts, ' + m.garments
+        + ' garments, digest ' + m.digest.slice(0, 10) + '…) lies over the reflection'
+      : '; no decided self-image yet, so the reflection is its body alone');
 }
 function onMeditate(){
   var raw = document.getElementById('meditateWindow').value.trim();
@@ -3139,7 +3253,8 @@ async function ponderBeat(p){
   /* A ponder may carry an input: on waking, JD's ruling makes the
    * dream the input, and the event cites the dream's id so the chain
    * (fragments, Dream, Ponder) keeps its provenance. */
-  xlog('ponder', {mode: p.mode, subject: p.subject || null, cat: !!p.cat, seed: p.seed,
+  xlog('ponder', {mode: p.mode, subject: p.subject || null, cat: !!p.cat,
+    appearance: !!p.appearance, seed: p.seed,
     dreamId: p.dreamId || null});
   lastPonder = {mode:p.mode, subject:p.subject || null, seed:p.seed, ts:new Date(),
     dreamId: p.dreamId || null};
@@ -3273,8 +3388,8 @@ async function executeActivity(sel, rng, planSeed){
   if (id === 'catscoop') return 'scooped ' + catName() + '\u2019s litter box; it is clean again (scripted companion state; the act is journaled with its origin)';
   if (id === 'catplay') return 'played with ' + catName() + ' at the toy box; her happiness is up to ' + Math.round(state.cat.happiness) + '/100 (scripted companion state; the act is journaled with its origin)';
   if (id === 'mirror') return engineReady
-    ? 'looked in the mirror; the engine read the self-image record (its summary is in the room log above)'
-    : 'looked in the mirror, presentation only: the engine is not loaded, so no record was read';
+    ? 'looked in the mirror; the engine reflected its own body back to it (the summary is in the room log above)'
+    : 'looked in the mirror, presentation only: the engine is not loaded, so nothing was reflected';
   if (id === 'meditate') return engineReady
     ? 'meditated on the cushion; one act record (event 23) was sealed in the engine journal'
     : 'sat on the cushion a while; nothing was sealed (the engine is not loaded)';
@@ -3363,15 +3478,26 @@ async function deliberate(origin){
   } else if (ranked[1] && ranked[1].id === 'hangart' && margin < 10) {
     artSubject = 'whether the home feels like theirs'; artReason = 'hanging its art was a near-winner this cycle (margin ' + margin.toFixed(1) + ')';
   }
+  /* A recent mirror look leaves its own subject (JD's follow-on,
+   * Dec 8 2026): what it is wearing, or whether to visit the closet
+   * next. Like the art subjects it only takes the subject when a
+   * ponder runs; it never calls for the pause itself, and a pressing
+   * cat need still outranks it. One look, one taking-up: the pending
+   * subject is spent by the ponder that uses it. */
+  var appearanceSub = (typeof appearancePonderSubject === 'function') ? appearancePonderSubject() : null;
   if (catNeed || margin < 10 || draw < 0.35) {
     plan.ponder = catNeed
       ? { mode:'directed', subject:catNeed.question, cat:true, seed:(seed ^ 0x9E3779B9) >>> 0,
           reason: catNeed.why + (sel.id === catNeed.activityId
             ? '; the scores chose the matching care'
             : '; the scores chose "' + sel.label + '" first') }
+      : appearanceSub
+      ? { mode:'directed', subject: appearanceSub.subject, appearance:true, seed:(seed ^ 0x9E3779B9) >>> 0,
+          reason: appearanceSub.reason }
       : { mode:'directed', subject: artSubject || sel.label, seed:(seed ^ 0x9E3779B9) >>> 0,
           reason: artReason || (margin < 10 ? 'the top scores were close (margin ' + margin.toFixed(1) + ')'
                               : 'the seeded draw called for a pause first') };
+    if (plan.ponder.appearance) mirrorPonderPending = null;
     renderPlan();
     await ponderBeat(plan.ponder);
   }
@@ -3423,6 +3549,7 @@ async function deliberate(origin){
     catSelected: sel.id.indexOf('cat') === 0,
     ponderSubject: plan.ponder ? plan.ponder.subject : null,
     ponderCat: !!(plan.ponder && plan.ponder.cat),
+    ponderAppearance: !!(plan.ponder && plan.ponder.appearance),
     answeredInterruption: !!dPending,
     knockPending: !!kPending,
     answeredKnock: !!(kPending && sel.id === 'door' && VISITORS.jd.state === 'inroom'),

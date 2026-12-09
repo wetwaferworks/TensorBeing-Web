@@ -203,6 +203,19 @@ footer{text-align:center;color:var(--dim);font-size:12px;margin-top:22px;line-he
 .beinginroom .stage canvas{width:100%;max-width:none;display:block;
   image-rendering:pixelated;image-rendering:crisp-edges}
 
+/* The mirror's reflection: the being's own composed sprite, front
+   view, painted into the mirror glass (the glass rect sits at
+   x 158..202, y 30..122 of the room's 640x480 scene) while the being
+   stands at the mirror after a successful look. */
+.mirrorinroom{position:absolute;left:24.6875%;top:6.25%;width:6.875%;height:19.1667%;
+  z-index:2;pointer-events:none;border-radius:999px;
+  background:rgba(190,220,255,.16);
+  image-rendering:pixelated;image-rendering:crisp-edges}
+/* The Reflect panel's mirror view: what the being saw at its last look. */
+.mirrorview{width:64px;height:96px;border:2px solid var(--border);border-radius:999px;
+  background:rgba(190,220,255,.10);margin-top:8px;
+  image-rendering:pixelated;image-rendering:crisp-edges}
+
 /* Side rails: Status (left) and State (right) flank the room in a
    three-column shell. Each rail is an independently scrollable column
    (the .popout is the scroll container) that sticks at full viewport
