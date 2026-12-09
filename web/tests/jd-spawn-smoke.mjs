@@ -117,8 +117,8 @@ ctx.moveVisitor('jd', 85, 88); /* far corner: speaking makes the being come over
 const sayBefore = xlog('jd_say').length;
 ctx.visitorSay('jd', 'Hello from inside the room');
 /* The being's reply is asynchronous by design (beingSay lands it after
- * 450 ms, a typing pause), and the being needs its 60 ms walk; give
- * both room before asserting on them. */
+ * 450 ms, a typing pause); give it room before asserting on it. The
+ * walk over is polled for separately below. */
 await sleep(700);
 check(app.el('jdCaption').textContent === 'Hello from inside the room' && app.el('jdCaption').hidden === false,
   'speech: his words appear over his head in the room');
@@ -132,6 +132,10 @@ const jdMsg = ctx.state.messages.filter((m) => m.from === 'jd');
 const beingAfter = ctx.state.messages[ctx.state.messages.indexOf(jdMsg[jdMsg.length - 1]) + 1];
 check(jdMsg.length >= 1 && beingAfter && beingAfter.from === 'being',
   'speech: the chat shows his line as JD (in the room), and the being\u2019s scripted reply follows');
+/* The walk takes real time under the stroll law (route length at
+ * 48 px/s; a brisk glide under the harness's reduced motion), so
+ * poll for the arrival instead of assuming the old instant hop. */
+for (let i = 0; i < 80 && ctx.beingPlace !== 'jd'; i++) await sleep(100);
 check(ctx.beingPlace === 'jd', 'speech: the being comes over to where he is standing');
 
 /* ---- stepping out ---- */
