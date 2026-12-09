@@ -5,16 +5,27 @@
  *
  * Stage A (the page's own loader code, live network): the smoke
  * harness loads web/app.js; genLoadHosted(null) runs with Node's
- * real fetch and the real shards/loader.js, and NOTHING is pinned:
- * the manifest, the tokenizer asset and all shards come from the
- * live weights-qwen2.5-1.5b-u4-v1 release and are held to the
- * values recorded in the page (pack generation, pack SHA-256,
- * tokenizer length and SHA-256). The assembled pack must hash to
- * the recorded pack SHA-256, and the bench pack the converter built
+ * real fetch and the real shards/loader.js. The route is the one
+ * the page ships after the 2026-12-09 browser CORS diagnosis
+ * (shards/HOSTING.md): the manifest and the tokenizer table are the
+ * same-origin copies committed in this repository, served here by
+ * a tiny local static server standing in for the Pages origin
+ * (Node has no page origin, so their URLs are the only values
+ * pinned, to that server); the release's asset index and every
+ * shard come from the LIVE weights-qwen2.5-1.5b-u4-v1 release
+ * through the GitHub API, held to the values recorded in the page
+ * (pack generation, pack SHA-256, tokenizer length and SHA-256).
+ * The assembled pack must hash to the recorded pack SHA-256, and
+ * the bench pack the converter built
  * (~/workspace/bench-tmp/qwen3-web/qwen2.5-1.5b-u4.nq2, when
- * present) must hash to the same value; the downloaded tokenizer
- * must equal the repo's engine-wasm/test/tok-vectors/qwen25.qwt
- * byte for byte.
+ * present) must hash to the same value; the tokenizer bytes must
+ * equal the repo's engine-wasm/test/tok-vectors/qwen25.qwt byte
+ * for byte.
+ *
+ * What this check does NOT prove: browser fetchability. Node's
+ * fetch does not enforce CORS, which is exactly how the original
+ * github.com download route passed here while every browser
+ * refused it. The browser evidence lives in hosted_browser_check.mjs.
  *
  * Stage B (the page's own dispatch, real engine): the captured
  * bytes bind through the real bridge (web/engine.js + the real
@@ -35,6 +46,7 @@
 import { createRequire } from 'node:module';
 import { createHash } from 'node:crypto';
 import { readFileSync, existsSync, createReadStream } from 'node:fs';
+import { createServer } from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { loadApp } from '../../web/tests/harness.mjs';
@@ -63,10 +75,27 @@ const now = () => (Date.now() / 1000).toFixed(1);
 
 /* ---------------- Stage A: genLoadHosted against the live release ---------------- */
 console.log('--- Stage A: the page\u2019s genLoadHosted(null) against the live release ---');
+/* The same-origin stage, served from this repository exactly as
+ * the Pages origin serves it. Only the two same-origin URLs are
+ * pinned to this server; the API index and the shards are live. */
+const originServer = createServer((req, res) => {
+  const rel = decodeURIComponent(new URL(req.url, 'http://x').pathname);
+  const file = path.join(REPO, rel);
+  if (!file.startsWith(REPO) || !existsSync(file)) { res.writeHead(404); res.end(); return; }
+  res.writeHead(200, { 'Content-Type': rel.endsWith('.json') ? 'application/json' : 'application/octet-stream' });
+  createReadStream(file).pipe(res);
+});
+await new Promise((r) => originServer.listen(0, '127.0.0.1', r));
+const ORIGIN = 'http://127.0.0.1:' + originServer.address().port;
 const appA = await loadApp();
 appA.pinEmotions();
 appA.ctx.fetch = globalThis.fetch;
 appA.ctx.genLoaderModule = Loader;
+{
+  const src = appA.ctx.GEN_PACK_SOURCES.filter((s) => s.id === 'hosted-qwen2.5-1.5b-u4')[0];
+  src.manifestUrl = ORIGIN + '/shards/manifests/5ffe91cf6e137a3d.manifest.json';
+  src.tokenizerUrl = ORIGIN + '/engine-wasm/test/tok-vectors/qwen25.qwt';
+}
 const captured = { memfs: {} };
 appA.ctx.window.TensorBeingsEngine = {
   genAvailable() { return true; },
@@ -115,6 +144,7 @@ check(tokEv.length === 1 && tokEv[0].data.sha256 === EXPECTED_TOK_SHA,
 
 if (!rA.ok || !packBytes || !tokBytes) {
   console.log('FAIL: Stage A did not produce bindable bytes; Stage B not attempted');
+  originServer.close();
   process.exit(1);
 }
 
@@ -149,4 +179,5 @@ check(!!journal && journal.ok && journal.verify && journal.verify.liveChain === 
   'Stage B: the engine session journal exports and its live chain verifies after the GENERATE act');
 
 console.log(failures === 0 ? 'PASS: hosted live check, all stages' : 'FAIL: hosted live check, ' + failures + ' failed');
+originServer.close();
 process.exit(failures === 0 ? 0 : 1);
