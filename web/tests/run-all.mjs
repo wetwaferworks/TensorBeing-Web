@@ -30,7 +30,10 @@
  * verify (Crew F verification: origin completeness, migration
  * and persistence, broker adversarial isolation, determinism and
  * replay, budget caps, gallery reconciliation, baseline
- * integrity). They are slow on purpose
+ * integrity), library (Phase 4, Crew C4: the Wikidata and Open
+ * Library broker adapters, cached knowledge browsing, reading
+ * intentions, and interleaved topic offers, against a mocked
+ * fetch). They are slow on purpose
  * where the page is slow: ponder and rest beats run at their real
  * lengths.
  */
@@ -53,6 +56,7 @@ const ALL = [
   ['rooms', 'rooms-smoke.mjs'],
   ['wardrobe', 'wardrobe-smoke.mjs'],
   ['verify', 'verify-smoke.mjs'],
+  ['library', 'library-smoke.mjs'],
 ];
 const wanted = process.argv.slice(2);
 const suite = wanted.length ? ALL.filter(([name]) => wanted.includes(name)) : ALL;
