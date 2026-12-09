@@ -28,8 +28,9 @@
  *      outcome journaled with the dream id cited; without a pack, the
  *      citation-only behavior stands and says so;
  *  (i) the hosted pack source: manifest and shards fetched through a
- *      MOCKED fetch (no live network), the real UrlSource and
- *      ShardPack from shards/loader.js verifying every shard, the
+ *      MOCKED fetch (no live network), the real ShardPack from
+ *      shards/loader.js over the page's GitHub-API asset source
+ *      verifying every shard, the
  *      assembled pack checked against the manifest and bound through
  *      the same memfs path as local files; a corrupted shard refuses
  *      the load and binds nothing.
@@ -282,7 +283,7 @@ function engineerScheduler(ctx, winner) {
     'dream-ponder (no pack): nothing in the log claims MODEL_INFERENCE');
 }
 
-/* ---- (i) hosted pack via UrlSource, mocked fetch ---- */
+/* ---- (i) hosted pack via the API asset source, mocked fetch ---- */
 {
   const app = await loadApp();
   const { ctx } = app;
@@ -312,6 +313,11 @@ function engineerScheduler(ctx, winner) {
   };
   let corrupt = false;
   const mockFetch = async (url) => {
+    if (url.includes('/releases/tags/'))
+      return { ok: true, status: 200,
+        json: async () => ({ assets: [{ name: '5ffe91cf6e137a3d-s0000.nq2s',
+          url: 'https://api.github.test/assets/5ffe91cf6e137a3d-s0000.nq2s' }] }),
+        arrayBuffer: async () => new ArrayBuffer(0) };
     if (url.endsWith('.manifest.json'))
       return { ok: true, status: 200, json: async () => manifest,
         arrayBuffer: async () => new TextEncoder().encode(JSON.stringify(manifest)).buffer };
@@ -345,7 +351,7 @@ function engineerScheduler(ctx, winner) {
       'hosted: a corrupted shard is refused by the loader\u2019s SHA verification and binds nothing (' + (r2.error || '') + ')');
     const noTok = await ctx.genLoadHosted(new Uint8Array(0), { expectedPackSha256: packSha });
     check(noTok.ok === false && /tokenizer fetch failed/.test(noTok.error || '') && ctx.genPack.bound === false,
-      'hosted: with no tokenizer bytes supplied, the flow fetches the table from the release and refuses when it cannot be had (this mock serves none), binding nothing');
+      'hosted: with no tokenizer bytes supplied, the flow fetches the table same-origin and refuses when it cannot be had (this mock serves none), binding nothing');
   } finally {
     globalThis.fetch = prevFetch;
   }
