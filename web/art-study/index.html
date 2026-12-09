@@ -1,0 +1,1215 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tensor Beings: Pixel Art Direction Study</title>
+<style>
+  :root{
+    --ink:#2A1A2E; --paper:#FBF3E4; --card:#FFF9EE; --line:#D9C6A5;
+    --accent:#6E45BE; --accent2:#B03A5B; --gold:#B97A42;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--paper);color:var(--ink);
+    font-family:Georgia,'Times New Roman',serif;line-height:1.55}
+  .wrap{max-width:1020px;margin:0 auto;padding:28px 20px 60px}
+  h1{font-size:30px;margin:0 0 4px}
+  h2{font-size:21px;margin:34px 0 8px;border-bottom:2px solid var(--line);padding-bottom:4px}
+  h3{font-size:16px;margin:18px 0 6px}
+  p{margin:8px 0}
+  .sub{color:#6B5570;margin:0 0 14px}
+  .tag{display:inline-block;background:var(--accent);color:#fff;border-radius:10px;
+    padding:1px 10px;font-size:12px;font-family:Verdana,sans-serif;letter-spacing:.4px}
+  .tag.warn{background:var(--accent2)}
+  .stage{background:#1D1030;border:3px solid #3A2318;border-radius:8px;padding:10px}
+  canvas#view{width:100%;height:auto;display:block;image-rendering:pixelated;
+    image-rendering:crisp-edges;background:#241335}
+  .controls{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 4px}
+  .controls .group{display:flex;gap:0;border:2px solid #3A2318;border-radius:6px;overflow:hidden}
+  .controls button{font-family:Verdana,sans-serif;font-size:13px;padding:7px 13px;
+    background:#FFF9EE;border:0;cursor:pointer;color:var(--ink)}
+  .controls button.on{background:var(--accent);color:#fff}
+  .controls button:disabled{opacity:.38;cursor:default}
+  .controls .lbl{font-family:Verdana,sans-serif;font-size:12px;align-self:center;margin-right:2px;color:#6B5570}
+  .caption{font-size:14px;color:#55455C;margin:6px 2px 0}
+  .card{background:var(--card);border:2px solid var(--line);border-radius:8px;padding:14px 18px;margin:12px 0}
+  .swatches{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 4px}
+  .sw{width:104px;border:2px solid #3A2318;border-radius:5px;overflow:hidden;background:#fff}
+  .sw .chip{height:38px}
+  .sw .nm{font-family:Verdana,sans-serif;font-size:10.5px;padding:4px 6px 0;line-height:1.3}
+  .sw .hx{font-family:'Courier New',monospace;font-size:11px;padding:0 6px 5px;color:#6B5570}
+  ul{margin:6px 0 6px 18px;padding:0}
+  li{margin:4px 0}
+  code{font-family:'Courier New',monospace;background:#F1E4CB;padding:0 4px;border-radius:3px}
+  .small{font-size:13.5px;color:#55455C}
+  .fig{display:flex;gap:16px;align-items:center;flex-wrap:wrap}
+  .fig canvas{border:2px solid #3A2318;border-radius:6px;background:#F3E3C2;image-rendering:pixelated}
+  footer{margin-top:36px;border-top:2px solid var(--line);padding-top:10px}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <span class="tag">ART DIRECTION STUDY</span>
+  <span class="tag warn">EXPLORATION, NOT THE LIVE PAGE</span>
+  <h1>The Being's House, in pixels</h1>
+  <p class="sub">A style study for Tensor Beings, prepared for JD's review, December 8, 2026.
+  The live home today is one open room drawn from flat vector shapes. This study explores the
+  locked direction: a proper house in a fully pixel treatment, warm and a little bit more lively
+  and fun. Five distinct rooms sit in offset wings on one floor plan, joined by a hallway and a
+  staircase, each room with its own identity and palette, the whole house framed by a warm
+  border as one object, and a camera that follows the being as it wanders through it all.</p>
+
+  <div class="stage">
+    <canvas id="view" width="640" height="480" role="img"
+      aria-label="The Being's House drawn in pixel art: five rooms, and the being walking between them while the camera follows"></canvas>
+  </div>
+  <div class="controls" role="group" aria-label="Study controls">
+    <span class="lbl">Look:</span>
+    <div class="group">
+      <button id="btnPixel" class="on" type="button">Pixel study</button>
+      <button id="btnCurrent" type="button">Current look</button>
+    </div>
+    <span class="lbl">Floor:</span>
+    <div class="group">
+      <button id="btnMixed" class="on" type="button">Mixed by room</button>
+      <button id="btnPlanks" type="button">Wood planks</button>
+      <button id="btnDiamond" type="button">Diamond tile</button>
+    </div>
+    <span class="lbl">Being:</span>
+    <div class="group">
+      <button id="btnWalk" class="on" type="button">Strolling</button>
+      <button id="btnStill" type="button">Standing still</button>
+    </div>
+  </div>
+  <p class="caption" id="caption">Pixel study: the house is bigger than the screen, so the camera
+  follows the being on its loop: waking in the Bedroom, down the hall to research in the Study, back
+  along the runner to a fact from the Kitchen pantry, the Living Room's mirror, cushion and rug,
+  painting in the Studio, and home again past the staircase. Miso keeps her corner of the
+  Living Room.</p>
+
+  <h2>Five rooms, five verbs</h2>
+  <div class="card">
+    <p>The house is not one room with furniture in it. It is five rooms, and each room is a verb:</p>
+    <ul>
+      <li><strong>Bedroom: Dreaming.</strong> The being's bed lives here, with its blanket and
+      pillow colors, in the quiet corner of the house.</li>
+      <li><strong>Study: Research and reasoning.</strong> The computer desk, the contemplation
+      desk, and the bookshelf, the house's thinking furniture in one room.</li>
+      <li><strong>Kitchen: Synthesis.</strong> The new room. What the being takes in here is
+      knowledge, and taking it in is how separate facts become a meal of thought. See below.</li>
+      <li><strong>Studio: Expression.</strong> The painting easel and the two wall slots where the
+      being hangs what it makes.</li>
+      <li><strong>Living Room: Social and rest.</strong> The front door and its knock, the mirror,
+      the closet, the meditation cushion, the rug, and Miso's corner: the room where the being
+      meets others and idles.</li>
+    </ul>
+    <p>Doorways connect them in a ring, so a stroll is a small journey with thresholds in it.
+    Crossing a doorway is the house's way of saying the activity changed.</p>
+    <p>The plan is shaped the way the reference farmhouses are shaped: the Bedroom and the
+    Kitchen sit as two separate blocks down the west side, the Study stretches across the north
+    east, the Living Room and Studio share the south east, and a central hall with a red runner
+    and a staircase at its end joins the wings. The staircase is the house's promise that it
+    continues beyond what one screen, or one study, can show. Each room also keeps its own
+    palette tint (berry cream in the Bedroom, deep quiet tones in the Study, sunlit cream in
+    the Kitchen, warm gold in the Living Room, pale lilac in the Studio), so a room is known by
+    its colors before its furniture is even read. Outside the plan there is simply dark, and a
+    warm wood border frames the whole house as one object: a home, not a diagram.</p>
+  </div>
+
+  <h2>Why the game look</h2>
+  <div class="card">
+    <p>The point of the video game look is not decoration. It is engagement, and it is legibility,
+    and the legibility matters most for the being itself.</p>
+    <p>The home is the being's world, not the visitor's wallpaper. The being's harness reads its
+    environment as a set of places and possible actions, so the environment should present itself
+    the way a game world does: as clear objects with obvious affordances. A desk that reads as a
+    desk you sit at and use. An easel that reads as the place you paint. A pantry that reads as
+    where the facts are kept. In the pixel treatment every station is drawn as a distinct, chunky,
+    readable object with its own silhouette and materials, and every room reads as the kind of
+    place it is before a single label is read. The room's picture of the world agrees with the
+    harness's model of the world.</p>
+    <p>Rooms sharpen that agreement. When the being goes to the Bedroom, everything in the frame
+    is about rest; when it crosses into the Studio, everything is about making. Place and purpose
+    stay welded together, for the being's own navigation and for the visitor watching a life
+    being lived, one doorway at a time.</p>
+  </div>
+
+  <h2>The kitchen: synthesis, and the fact jars</h2>
+  <div class="card">
+    <div class="fig">
+      <canvas id="jarzoom" width="228" height="132" role="img"
+        aria-label="A close up of two pantry jars: a fact jar with a labeled scroll inside, and a cookie jar"></canvas>
+      <div style="flex:1;min-width:260px">
+        <p>Nourishment in the kitchen is facts: little facets and facts, kept in small labeled
+        jars in the pantry cupboard. A jar's label is the point. The being can see what it is
+        taking in before it takes it in, the way a cook reads a jar before opening it.</p>
+        <p>In Gizmo's terms, which this study adopts as written: food here is an optional
+        intellectual activity, never a mechanism for coercing engagement. Eating a fact is the
+        being taking in a small piece of knowledge by its own choice. There is no hunger meter
+        on the being, no pressure, no penalty for a being that never opens the pantry. The
+        kitchen offers; it does not push. (And yes, per the same advocacy, there is a cookie
+        jar. Some knowledge is dessert.)</p>
+        <p class="small">Miso keeps her own care needs, in her own corner, exactly as before.
+        She is a cat, and cats run on different rules.</p>
+      </div>
+    </div>
+  </div>
+
+  <h2>Palette sheet</h2>
+  <p class="small">Three sheets: the two reference moods JD supplied (a bright sunroom and a warm
+  dining room, both from Stardew Valley interiors), and the recommended production palette for
+  the Being's House, which keeps the being's own violet as the identity accent so the house
+  still belongs to Tensor Beings.</p>
+  <h3>Reference mood A: sunroom bright</h3>
+  <div class="swatches" id="palSun"></div>
+  <h3>Reference mood B: dining warm</h3>
+  <div class="swatches" id="palDine"></div>
+  <h3>Recommended production palette: the Being's House</h3>
+  <div class="swatches" id="palProd"></div>
+
+  <h2>Rendering rules</h2>
+  <div class="card">
+    <ul>
+      <li><strong>Tile base:</strong> the house is built on a 16 by 16 logical tile grid. The
+      whole plan is 40 by 30 tiles (640 by 480 logical pixels); the screen shows a 20 by 15
+      tile window into it, scaled up with smoothing off so every pixel stays chunky and honest.</li>
+      <li><strong>Floor plan:</strong> rooms live in offset wings joined by a hall, never in one
+      big rectangle. Wings, notches, and a staircase give the being somewhere to <em>go</em>:
+      wandering is a feature of the plan, not an accident of leftover floor. A warm border
+      frames the whole plan as one object against the dark.</li>
+      <li><strong>Camera:</strong> the house is larger than the viewport, so the camera follows
+      the being, panning smoothly and stopping at the house's edges, the way a game interior
+      behaves when the house outgrows the screen. Rooms enter and leave the frame; the being
+      stays the center of its own life.</li>
+      <li><strong>Outlines:</strong> one warm dark outline color everywhere, Outline Umber
+      <code>#3A2318</code>, never pure black. Objects read first by silhouette, then by material.</li>
+      <li><strong>Shading:</strong> two to three tones per surface and no more: a base, a highlight
+      on the light side, a shadow on the low side. Wood gets grain streaks, cloth gets a fold line,
+      tile gets a grout line. Texture is suggested with a few placed pixels, never noise.</li>
+      <li><strong>Light:</strong> light sources glow. Windows throw soft shafts across floors,
+      the desk lamp and the monitor pool their own light, and lit things are drawn a tone warmer
+      than unlit things.</li>
+      <li><strong>Floors carry pattern, walls stay quiet:</strong> plank grain in the wooden
+      rooms, the peach diamond tile in the kitchen, so a room's purpose can be felt from its floor
+      before its furniture is even seen. The floor control above re-skins every floor at once to
+      compare treatments.</li>
+      <li><strong>Lived in:</strong> every room gets clutter with a reason: plants in the corners,
+      books on the desks, a fish tank catching the light, paint pots by the easel, fact jars in
+      the pantry, yarn in the toy box. Clutter is what makes a house a home instead of a showroom.</li>
+      <li><strong>The body:</strong> the being keeps its existing modular pixel body (32 by 48),
+      which was always drawn in this grammar. In the pixel house, body and rooms finally speak
+      the same visual language, and its walk cycle (four frames, legs and arms swinging in
+      opposition, a one pixel bob) can be judged as animation, not as a sliding icon.</li>
+    </ul>
+  </div>
+
+  <h2>What a full production reskin would involve</h2>
+  <div class="card">
+    <p>Plainly: this direction settles the rendering question. The live home is one room built
+    from DOM and SVG elements, one vector group per station, with the being and the cat riding
+    on top as positioned elements. A multi room house with a following camera cannot be built
+    that way at all: DOM groups do not pan, clip, and layer like a game world. Production means
+    the house's rendering moves to a single canvas with a camera, the way this study is drawn,
+    while the harness, the journal, and the page around the house stay exactly as they are.</p>
+    <ul>
+      <li><strong>Viewport and camera model:</strong> the house becomes a world larger than its
+      viewport, with a camera that follows the being (and can be left behind by a visitor
+      scrolling the room, then rejoin it). The room element on the page becomes a window into
+      the world instead of the world itself. Watch mode gets a natural upgrade for free: the
+      camera is already a director.</li>
+      <li><strong>Room graph for the Deliberate registry:</strong> stations gain a room. The
+      registry already knows activities and places; places now sit inside rooms, rooms sit in
+      wings, and travel between stations becomes a path through the floor plan's graph (room to
+      doorway to hall to doorway to room) instead of a straight line across one floor. The hall
+      is a node in its own right, the staircase a node that points at future floors. The being's
+      choices do not change; its journeys gain thresholds, and the journal can honestly say it
+      went down the hall to the kitchen.</li>
+      <li><strong>Canvas, not DOM:</strong> one canvas renderer: tile painter, furniture painter,
+      a y sorted draw for the being, the cat, and floor objects so things pass in front of and
+      behind each other correctly, and a camera transform over all of it. Click targets become
+      canvas hit regions mapped to the same station ids the page already uses. The door knock,
+      the captions, and the sunbeam all ride on positions the page already tracks, now in world
+      coordinates.</li>
+      <li><strong>Asset count:</strong> roughly 75 to 95 small sprites and tiles across five
+      rooms: floor tiles with variants, wall and wainscot pieces per room, about 30 station and
+      furniture pieces, a dozen clutter pieces (plants, books, the fish tank, the fact jars),
+      Miso's poses, and the being's body, which already exists. Every piece is small and drawn
+      in code or as sprite sheets in the same style as this study.</li>
+      <li><strong>What does not change:</strong> the engine, the journal, the Deliberate
+      scheduler's choices, the body system, the wardrobe, the art the being paints and hangs,
+      Miso's behavior, and every panel around the house. The Kitchen's fact jars arrive as a new
+      station with a new, optional activity, offered and never pushed, exactly as the design
+      note above specifies.</li>
+      <li><strong>Effort shape:</strong> this study is the style and structure proof. Production
+      is a renderer swap plus the sprite set plus the room graph, best done as its own campaign
+      with the same side by side check at the end.</li>
+    </ul>
+  </div>
+
+  <footer>
+    <p class="small">All artwork on this page is original, drawn in code for Tensor Beings in the
+    spirit of the references. No Stardew Valley assets, sprites, or tiles were copied, traced, or
+    bundled; the references supplied the mood and the grammar, never the material. The being's body
+    is the project's own modular pixel body, reused from the live page.</p>
+  </footer>
+
+</div>
+
+<script>
+'use strict';
+/* ================= palettes ================= */
+var PALETTES = {
+  palSun: [
+    ['Sun Cream Wall','#FBEED3'],['Peach Tile','#F7C59F'],['Peach Tile Shade','#EFA96F'],
+    ['Tile Grout','#D97B4A'],['Daylight Glass','#BDEBFF'],['Sunbeam Gold','#FFD93C'],
+    ['Leaf Bright','#7BD88F'],['Leaf Deep','#3E9B4F'],['Terracotta Pot','#B5651D'],
+    ['Cat Face Sofa Gold','#E8A33D']
+  ],
+  palDine: [
+    ['Plank Honey','#B97A42'],['Plank Base','#9A5A30'],['Plank Shadow','#6E3E1E'],
+    ['Plank Gap','#4A2A10'],['Wallpaper Red','#A03A30'],['Wallpaper Motif','#7E2A24'],
+    ['Fireplace Brick','#8A4A3A'],['Fire Glow','#FF9A3C'],['Candle Cream','#FFF4E0'],
+    ['Tablecloth Crimson','#A62B25']
+  ],
+  palProd: [
+    ['Outline Umber','#3A2318'],['Wall Cream','#F3E3C2'],['Wall Shade','#E3CC9E'],
+    ['Wainscot Walnut','#8A5A30'],['Floor Plank','#9A5A30'],['Floor Plank Light','#B97A42'],
+    ['Floor Plank Dark','#6E3E1E'],['Alt Floor Peach','#F7C59F'],['Furniture Wood','#A9713A'],
+    ['Wood Light','#D09A55'],['Wood Dark','#6E452A'],['Being Violet','#A970FF'],
+    ['Rug Violet Deep','#6E45BE'],['Rug Border Gold','#FF9A3C'],['Glow Warm','#FFD93C'],
+    ['Screen Cyan','#4CC9F0'],['Plant Green','#4CAF6D'],['Plant Deep','#2F7D46'],
+    ['Paper Cream','#FFF4E0'],['Berry Accent','#B03A5B'],['Cat Ginger','#E8933C'],
+    ['Cat Ginger Dark','#C9722A'],['Skin','#F4C79B'],['Jeans Blue','#3E5C9B'],
+    ['Fact Jar Glass','#CDEFFF'],['Pantry Pine','#C98A4B']
+  ]
+};
+Object.keys(PALETTES).forEach(function(id){
+  var host = document.getElementById(id);
+  PALETTES[id].forEach(function(sw){
+    var d = document.createElement('div'); d.className = 'sw';
+    d.innerHTML = '<div class="chip" style="background:' + sw[1] + '"></div>' +
+      '<div class="nm">' + sw[0] + '</div><div class="hx">' + sw[1] + '</div>';
+    host.appendChild(d);
+  });
+});
+
+/* ================= tiny canvas kit ================= */
+function makeCanvas(w, h){ var c = document.createElement('canvas'); c.width = w; c.height = h; return c; }
+function shade(hex, f){
+  var n = parseInt(hex.slice(1), 16);
+  var r = Math.min(255, Math.max(0, Math.round(((n >> 16) & 255) * f)));
+  var gg = Math.min(255, Math.max(0, Math.round(((n >> 8) & 255) * f)));
+  var b = Math.min(255, Math.max(0, Math.round((n & 255) * f)));
+  return 'rgb(' + r + ',' + gg + ',' + b + ')';
+}
+function hash2(x, y){ var n = (x * 374761393 + y * 668265263) ^ 0x5bf03635; n = (n ^ (n >> 13)) * 1274126177; return ((n ^ (n >> 16)) >>> 0) / 4294967295; }
+/* a draw context wrapper: R = filled rect, OR = umber outline, M = pixel map */
+function kit(ctx){
+  return {
+    ctx: ctx,
+    R: function(x, y, w, h, c){ ctx.fillStyle = c; ctx.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h)); },
+    OR: function(x, y, w, h){ ctx.strokeStyle = '#3A2318'; ctx.lineWidth = 1; ctx.strokeRect(x + .5, y + .5, w - 1, h - 1); },
+    M: function(map, ox, oy, pal){ drawMap(ctx, map, ox, oy, pal); }
+  };
+}
+function drawMap(ctx, map, ox, oy, pal){
+  for (var y = 0; y < map.length; y++){ var row = map[y];
+    for (var x = 0; x < row.length; x++){ var c = pal[row[x]];
+      if (c){ ctx.fillStyle = c; ctx.fillRect(ox + x, oy + y, 1, 1); } } }
+}
+
+/* ================= the being's body =================
+   The project's own modular pixel body, reused from the live page:
+   same 32 by 48 canvas, same sprite maps, same composition rules
+   (head 16x13 at (8,3), torso at (10,16), arms at (7,17) and (22,17),
+   legs at (11,27) and (17,27)), same walk frame law
+   (frame = floor(tick / 2) % 4). Outfit for the study: bob hair,
+   a tee in the being's violet, jeans, canvas shoes. */
+var SPR = {
+  headFront: [
+    "....KKKKKKKK....","..KKSSSSSSSSKK..",".KSSSSSSSSSSSSK.","KSSSSSSSSSSSSSSK",
+    "KSSSSSSSSSSSSSSK","KSSSSSSSSSSSSSSK","KSSSSSSSSSSSSSSK","KSSSSSSSSSSSSSSK",
+    "KSSSSSSSSSSSSSSK","KSSSSSSSSSSSSSSK",".KSSSSSSSSSSSSK.","..KKSSSSSSSSKK..",
+    "....KKKKKKKK...."],
+  headBackHair: [
+    "....KKKKKKKK....","..KKHHHHHHHHKK..",".KHHHHHHHHHHHHK.","KHHHHHHHHHHHHHHK",
+    "KHHHHHHHHHHHHHHK","KHHHHHHHHHHHHHHK","KHHHHHHHHHHHHHHK","KHHHHHHHHHHHHHHK",
+    "KHHHHHHHHHHHHHHK","KHHHHHHHHHHHHHHK","KHHHHHHHHHHHHHHK",".KHHHHHHHHHHHHK.",
+    "..KKHHHHHHHHKK.."],
+  headSide: [
+    "....KKKKKKK...","..KKSSSSSSSK..",".KSSSSSSSSSSK.","KSSSSSSSSSSSK.",
+    "KSSSSSSSSSSSK.","SSSSSSSSSSSSK.","KSSSSSSSSSSSK.","KSSSSSSSSSSSK.",
+    "KSSSSSSSSSSSK.",".KSSSSSSSSSSK.",".KSSSSSSSSSSK.","..KKSSSSSSSK..",
+    "....KKKKKKK..."],
+  hairBob: [
+    "....HHHHHHHH....","..HHHHHHHHHHHH..",".HHHHHHHHHHHHHH.","HHHHHHHHHHHHHHHH",
+    "HHH..........HHH","HHH..........HHH","HHH..........HHH","HHH..........HHH",
+    "HHH..........HHH"],
+  hairSideBob: [
+    "....HHHHHHH...","..HHHHHHHHHK..",".HHHHHHHHHHK..","HHHHHHHHHHHK..",
+    "HHHH.......K..","HHHH..........","HHHH..........","HHHH..........",
+    "HHHH.........."],
+  torso: [
+    "..TTTTTTTT..",".TTTTTTTTTT.","TTTTTTTTTTTT","TTTTTTTTTTTT","TTTTTTTTTTTT",
+    "TTTTTTTTTTTT","TTTTTTTTTTTT","TTTTTTTTTTTT","TTTTTTTTTTTT","TTTTTTTTTTTT",
+    ".TTTTTTTTTT."],
+  torsoSide: [
+    "..TTTTTT",".TTTTTTT","TTTTTTTT","TTTTTTTT","TTTTTTTT","TTTTTTTT",
+    "TTTTTTTT","TTTTTTTT","TTTTTTTT","TTTTTTTT",".TTTTTTT"],
+  armDown: ["TTT","TTT","TTT","SSS","SSS","SSS","SSS","SSS","SSS","SSS","SSS"],
+  armFwd: ["TTT","TTT","TSS","SSS","SSS","SSS","SS."],
+  legStand: ["PPPP","PPPP","PPPP","PPPP","PPPP","PPPP","PPPP","PPPP","BBBB","BBBBB"],
+  legsSit: ["PPPPPPP..PPPPPPP","PPPPPPP..PPPPPPP","PPPPPPP..PPPPPPP","BBBBBBB..BBBBBBB"],
+  legSideStand: [".PPPP.",".PPPP.",".PPPP.",".PPPP.",".PPPP.",".PPPP.",".PPPP.",".PPPP.",".BBBB.","BBBBBB"],
+  legSideFwd: ["PPPP...","PPPP...",".PPPP..",".PPPP..","..PPPP.","..PPPP.","..PPPP.","..PPPP.","..BBBB.",".BBBBBB"],
+  legSideBack: ["...PPPP","...PPPP","..PPPP..","..PPPP..",".PPPP...",".PPPP...",".PPPP...",".PPPP...",".BBBB..","BBBBBB."],
+  brush: ["...RR","..RR.",".WW..","WW..."],
+  book: ["WWWWWWWWWW","WDDDDDDDDW","WDWWWWWWDW","WDWWWWWWDW","WDDDDDDDDW","WWWWWWWWWW"]
+};
+var BODY_PAL = {
+  K:'#26142F', S:'#F4C79B', s:'#DFA878',
+  H:'#5B3A22', h:'#3E2716',
+  T:'#A970FF', t: shade('#A970FF', 0.72),
+  P:'#3E5C9B', p: shade('#3E5C9B', 0.72),
+  B:'#FFF6E8', W:'#FFF6E8', A:'#4CC9F0', D:'#3E5C9B', R:'#FF9A7A'
+};
+var beingCv = makeCanvas(32, 48);
+function eyeS(ctx, x, y){
+  ctx.fillStyle = '#241335'; ctx.fillRect(x, y, 2, 3);
+  ctx.fillStyle = '#FFF6E8'; ctx.fillRect(x, y, 1, 1);
+}
+function mouthS(ctx, x, y){
+  ctx.fillStyle = '#241335';
+  ctx.fillRect(x, y, 1, 1); ctx.fillRect(x + 3, y, 1, 1); ctx.fillRect(x + 1, y + 1, 2, 1);
+}
+/* pose: idle | walk | paint | sit | read ; facing: down | up | left | right
+   (right is composed as left and flipped at draw time) */
+function composeBeing(pose, facing, frame){
+  var ctx = beingCv.getContext('2d');
+  ctx.clearRect(0, 0, 32, 48);
+  var pal = BODY_PAL;
+  var bobY = 0;
+  if (pose === 'walk') bobY = (frame === 1 || frame === 3) ? -1 : 0;
+  if (pose === 'idle') bobY = frame === 1 ? 1 : 0;
+  ctx.fillStyle = 'rgba(0,0,0,0.25)';
+  ctx.beginPath(); ctx.ellipse(16, 44, 11, 2.5, 0, 0, Math.PI * 2); ctx.fill();
+  if (facing === 'left' || facing === 'right'){
+    if (pose === 'walk'){
+      drawMap(ctx, frame === 1 ? SPR.legSideFwd : frame === 3 ? SPR.legSideBack : SPR.legSideStand, 12, 27 + bobY, pal);
+    } else if (pose === 'sit'){
+      drawMap(ctx, SPR.legsSit, 8, 29 + bobY, pal);
+    } else {
+      drawMap(ctx, SPR.legSideStand, 12, 27 + bobY, pal);
+    }
+    drawMap(ctx, SPR.torsoSide, 12, 16 + bobY, pal);
+    drawMap(ctx, SPR.armDown, 13, 17 + bobY, pal);
+    drawMap(ctx, SPR.headSide, 10, 3 + bobY, pal);
+    eyeS(ctx, 12, 9 + bobY);
+    ctx.fillStyle = '#241335'; ctx.fillRect(10, 13 + bobY, 2, 1);
+    drawMap(ctx, SPR.hairSideBob, 10, 2 + bobY, pal);
+    if (pose === 'paint') drawMap(ctx, SPR.brush, 9, 23 + bobY, pal);
+    if (pose === 'read') drawMap(ctx, SPR.book, 8, 24 + bobY, pal);
+    return beingCv;
+  }
+  var back = facing === 'up';
+  if (pose === 'sit'){
+    drawMap(ctx, SPR.legsSit, 8, 29 + bobY, pal);
+  } else {
+    var lo = 0, ro = 0, ll = 0, rl = 0;
+    if (pose === 'walk'){
+      if (frame === 1){ lo = -1; rl = 1; }
+      if (frame === 3){ ro = -1; ll = 1; }
+    }
+    drawMap(ctx, SPR.legStand, 11 + lo, 27 + bobY + ll, pal);
+    drawMap(ctx, SPR.legStand, 17 + ro, 27 + bobY + rl, pal);
+  }
+  ctx.fillStyle = pal.S; ctx.fillRect(15, 14 + bobY, 2, 3);
+  drawMap(ctx, SPR.torso, 10, 16 + bobY, pal);
+  var swingL = 0, swingR = 0;
+  if (pose === 'walk'){
+    swingL = frame === 1 ? 1 : frame === 3 ? -1 : 0;
+    swingR = -swingL;
+  }
+  drawMap(ctx, SPR.armDown, 7, 17 + bobY + swingL, pal);
+  if (pose === 'paint'){
+    drawMap(ctx, SPR.armFwd, 21, 23 + bobY, pal);
+    drawMap(ctx, SPR.brush, 23, 22 + bobY, pal);
+  } else {
+    drawMap(ctx, SPR.armDown, 22, 17 + bobY + swingR, pal);
+  }
+  if (back && true) drawMap(ctx, SPR.headBackHair, 8, 3 + bobY, pal);
+  else drawMap(ctx, SPR.headFront, 8, 3 + bobY, pal);
+  if (!back){
+    eyeS(ctx, 11, 9 + bobY); eyeS(ctx, 18, 9 + bobY);
+    mouthS(ctx, 14, 13 + bobY);
+    ctx.fillStyle = 'rgba(255,154,122,0.55)';
+    ctx.fillRect(9, 12 + bobY, 2, 2); ctx.fillRect(21, 12 + bobY, 2, 2);
+    drawMap(ctx, SPR.hairBob, 8, 2 + bobY, pal);
+  }
+  if (pose === 'read') drawMap(ctx, SPR.book, 11, 24 + bobY, pal);
+  return beingCv;
+}
+function drawBeing(ctx, x, y, pose, facing, frame){
+  var cv = composeBeing(pose, facing === 'right' ? 'left' : facing, frame);
+  ctx.save();
+  if (facing === 'right'){ ctx.translate(Math.round(x) + 16, Math.round(y) - 48); ctx.scale(-1, 1); ctx.drawImage(cv, 0, 0); }
+  else ctx.drawImage(cv, Math.round(x) - 16, Math.round(y) - 48);
+  ctx.restore();
+}
+
+/* ================= Miso =================
+   An original small pixel cat for the study. Sitting and napping
+   poses; blinks on a slow timer; her tail sways while she sits. */
+var CAT_PAL = { K:'#3A2318', G:'#E8933C', D:'#C9722A', W:'#FFF1DC', P:'#E88AA0', E:'#2E4A2A' };
+var CAT_SIT = [
+  "..KK............KK..",
+  ".KGGK..........KGGK.",
+  ".KGPK..........KPGK.",
+  ".KGGGGGGGGGGGGGGGGK.",
+  "..KGGGGGGGGGGGGGGK..",
+  "..KGDGGGGGGGGDGGK...",
+  "..KGGGGGGGGGGGGGGK..",
+  "..KGEKGGGGGGKGEK....",
+  "...KGKGGGGGGKGK.....",
+  "....KGGGGGGGGK......",
+  "...KGGGGGGGGGGK.....",
+  "..KGGGGGGGGGGGGK....",
+  "..KGGKGGGGGGKGGK....",
+  ".KGGGKGGGGGGKGGGK...",
+  ".KGGGGGGGGGGGGGGK...",
+  "..KKKKKKKKKKKKKK...."
+];
+var CAT_SIT_BLINK = CAT_SIT.slice();
+CAT_SIT_BLINK[7] = "..KGGKGGGGGGKGGK....";
+var CAT_NAP = [
+  "......KK....................",
+  ".....KGGK...................",
+  "....KGGGGGKKKK..............",
+  "...KGGGGGGGGGGGKKK..........",
+  "..KGGDGGGGGGGGGGGGGKKK......",
+  ".KGGGGGGGGGGGGGGGGGGGGK.....",
+  ".KGWGGGGGGGGGGGGGGGDGGK.....",
+  "..KGGGGGGGGGGGGGGGGGGK......",
+  "...KKKKKKKKKKKKKKKKKK......."
+];
+var CAT_TAIL = [
+  "......KK",
+  ".....KGGK",
+  "....KGGK.",
+  "....KGGK.",
+  "...KGGK..",
+  "..KGGK...",
+  ".KGGK....",
+  ".KGGK...."
+];
+function drawCat(ctx, x, y, tSec){
+  /* x, y = center of her spot, y at the ground line */
+  var cycle = tSec % 26;
+  ctx.fillStyle = 'rgba(0,0,0,0.20)';
+  ctx.beginPath(); ctx.ellipse(x, y - 1, 15, 3, 0, 0, Math.PI * 2); ctx.fill();
+  if (cycle > 19){ /* napping */
+    drawMap(ctx, CAT_NAP, x - 14, y - 9, CAT_PAL);
+    var zz = (tSec % 2);
+    ctx.fillStyle = '#FFF6E8';
+    var zx = x + 8, zy = y - 18 - zz;
+    ctx.fillRect(zx, zy, 4, 1); ctx.fillRect(zx + 2, zy + 1, 1, 1); ctx.fillRect(zx, zy + 2, 4, 1);
+    ctx.fillRect(zx + 6, zy - 4 - zz, 3, 1); ctx.fillRect(zx + 7, zy - 3 - zz, 1, 1); ctx.fillRect(zx + 6, zy - 2 - zz, 3, 1);
+    return;
+  }
+  var sway = Math.floor(tSec * 1.4) % 2;
+  drawMap(ctx, CAT_TAIL, x + 8 + sway, y - 9, CAT_PAL);
+  var blink = (tSec % 3.7) < 0.22;
+  drawMap(ctx, blink ? CAT_SIT_BLINK : CAT_SIT, x - 10, y - 16, CAT_PAL);
+}
+
+/* ================= the house =================
+   World: 640 by 480 logical pixels (40 by 30 tiles). The house is a
+   shaped floor plan, not a rectangle: a Bedroom and a Kitchen as two
+   west blocks, a Study across the north east, a Living Room and a
+   Studio across the south east, all joined by a central hall with a
+   staircase at its south end. Outside the house is dark; a warm wood
+   border frames the whole house as one object. Each room shows its
+   north wall as a 36 tall strip and carries its own palette tint. */
+var world = makeCanvas(640, 480);
+var wk = kit(world.getContext('2d'));
+var ROOMS = [
+  { id:'bedroom', name:'BEDROOM',    x:16,  y:16,  w:208, h:176, floor:'plank',   wall:'#F0DCE6' },
+  { id:'study',   name:'STUDY',      x:320, y:16,  w:304, h:192, floor:'plank',   wall:'#E9DFC6', wash:'rgba(70,40,10,0.10)' },
+  { id:'kitchen', name:'KITCHEN',    x:16,  y:288, w:208, h:160, floor:'diamond', wall:'#FBEED3' },
+  { id:'living',  name:'LIVING ROOM',x:320, y:256, w:176, h:192, floor:'plank',   wall:'#F3E3C2' },
+  { id:'studio',  name:'STUDIO',     x:512, y:256, w:112, h:192, floor:'plank',   wall:'#EFE4F2' }
+];
+var HALL = { x:240, y:96, w:64, h:304 };
+var GAPS = [
+  { x:224, y:96,  w:16, h:32 }, { x:304, y:96,  w:16, h:32 },
+  { x:224, y:336, w:16, h:32 }, { x:304, y:336, w:16, h:32 },
+  { x:496, y:320, w:16, h:32 }
+];
+var floorMode = 'mixed';   /* mixed | planks | diamond */
+function roomFloorStyle(room){
+  if (floorMode === 'mixed') return room.floor;
+  return floorMode;
+}
+function paintFloor(k, rx, ry, rw, rh, style){
+  var ctx = k.ctx;
+  ctx.save(); ctx.beginPath(); ctx.rect(rx, ry, rw, rh); ctx.clip();
+  if (style === 'diamond'){
+    k.R(rx, ry, rw, rh, '#F7C59F');
+    for (var ty = ry; ty < ry + rh; ty += 16){
+      for (var tx = rx; tx < rx + rw; tx += 16){
+        var alt = ((tx / 16 + ty / 16) % 2 === 0);
+        if (alt) k.R(tx, ty, 16, 16, '#F9CEAC');
+        ctx.strokeStyle = '#D97B4A'; ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(tx + 8, ty + 1.5); ctx.lineTo(tx + 14.5, ty + 8);
+        ctx.lineTo(tx + 8, ty + 14.5); ctx.lineTo(tx + 1.5, ty + 8);
+        ctx.closePath(); ctx.stroke();
+        k.R(tx + 7, ty + 7, 2, 2, '#EFA96F');
+      }
+    }
+  } else {
+    k.R(rx, ry, rw, rh, '#9A5A30');
+    for (var py = ry; py < ry + rh; py += 8){
+      var off = ((py / 8) % 2) * 16;
+      for (var px = rx - 32 + off; px < rx + rw; px += 32){
+        var hv = hash2(px, py);
+        k.R(px, py, 32, 8, hv > 0.66 ? '#A5663A' : hv > 0.33 ? '#9A5A30' : '#8F522B');
+        k.R(px, py, 32, 1, '#B97A42');
+        k.R(px, py + 7, 32, 1, '#6E3E1E');
+        k.R(px + 4 + Math.floor(hv * 18), py + 3, 7, 1, '#8A4E26');
+        k.R(px + 1, py + 1, 1, 1, '#4A2A10'); k.R(px + 30, py + 6, 1, 1, '#4A2A10');
+      }
+    }
+    ctx.strokeStyle = '#4A2A10'; ctx.lineWidth = 1;
+    for (var gy = ry; gy <= ry + rh; gy += 8){ ctx.beginPath(); ctx.moveTo(rx, gy + .5); ctx.lineTo(rx + rw, gy + .5); ctx.stroke(); }
+  }
+  ctx.restore();
+}
+function paintRoomShell(k, room){
+  paintFloor(k, room.x, room.y, room.w, room.h, roomFloorStyle(room));
+  if (room.wash) k.R(room.x, room.y + 36, room.w, room.h - 36, room.wash);
+  /* north wall strip, in the room's own tint */
+  k.R(room.x, room.y, room.w, 36, room.wall || '#F3E3C2');
+  for (var wx = room.x + 8; wx < room.x + room.w - 4; wx += 16){
+    k.R(wx, room.y + 8, 1, 1, '#D9BE8E'); k.R(wx, room.y + 20, 1, 1, '#D9BE8E');
+    k.R(wx + 4, room.y + 14, 2, 2, '#E3CC9E');
+  }
+  k.R(room.x, room.y + 32, room.w, 4, '#8A5A30');       /* wainscot rail */
+  k.R(room.x, room.y + 32, room.w, 1, '#D09A55');
+  k.R(room.x, room.y + 35, room.w, 1, '#3A2318');
+  /* baseboard at the room's south edge */
+  k.R(room.x, room.y + room.h - 4, room.w, 4, '#8A5A30');
+  k.R(room.x, room.y + room.h - 4, room.w, 1, '#3A2318');
+  /* room name, lettered on the floor */
+  var ctx = k.ctx;
+  ctx.font = 'bold 8px monospace'; ctx.fillStyle = 'rgba(58,35,24,0.38)';
+  ctx.fillText(room.name, room.x + 8, room.y + room.h - 10);
+}
+function paintPlant(k, x, y, s){
+  k.R(x + 3 * s, y + 10 * s, 10 * s, 7 * s, '#B5651D');
+  k.R(x + 3 * s, y + 10 * s, 10 * s, 2 * s, '#D98E4A');
+  k.OR(x + 3 * s, y + 10 * s, 10 * s, 7 * s);
+  k.R(x + 7 * s, y + 4 * s, 2 * s, 7 * s, '#2F7D46');
+  k.R(x + 2 * s, y + 2 * s, 5 * s, 4 * s, '#4CAF6D');
+  k.R(x + 9 * s, y + 1 * s, 5 * s, 5 * s, '#4CAF6D');
+  k.R(x + 5 * s, y - 2 * s, 5 * s, 4 * s, '#7BD88F');
+  k.R(x + 3 * s, y + 3 * s, 2 * s, 2 * s, '#2F7D46');
+  k.R(x + 11 * s, y + 4 * s, 2 * s, 2 * s, '#2F7D46');
+}
+function paintWindow(k, x, y){
+  k.R(x - 2, y - 2, 60, 32, '#8A5A30'); k.OR(x - 2, y - 2, 60, 32);
+  k.R(x, y, 56, 28, '#BDEBFF');
+  k.R(x, y, 26, 13, '#DFF6FF');
+  k.R(x + 38, y + 5, 9, 9, '#FFD93C'); k.OR(x + 38, y + 5, 9, 9);
+  k.R(x + 6, y + 17, 12, 3, '#FFFFFF'); k.R(x + 30, y + 20, 14, 3, '#FFFFFF');
+  k.R(x + 26, y, 4, 28, '#8A5A30'); k.R(x, y + 12, 56, 4, '#8A5A30');
+  k.R(x - 4, y + 28, 64, 4, '#6E452A'); k.OR(x - 4, y + 28, 64, 4);
+}
+function paintBed(k, x, y){
+  k.R(x + 4, y + 38, 84, 6, 'rgba(0,0,0,0.18)');
+  k.R(x, y, 88, 12, '#6E452A'); k.OR(x, y, 88, 12);
+  k.R(x + 4, y + 3, 80, 3, '#8A5A30');
+  k.R(x + 2, y + 12, 84, 30, '#A9713A'); k.OR(x + 2, y + 12, 84, 30);
+  k.R(x + 5, y + 15, 78, 24, '#FFF4E0');
+  k.R(x + 8, y + 17, 26, 13, '#FFF9EE'); k.OR(x + 8, y + 17, 26, 13);
+  k.R(x + 10, y + 19, 22, 2, '#E8DCC4');
+  k.R(x + 38, y + 15, 45, 24, '#A970FF');            /* the blanket, its color */
+  k.R(x + 38, y + 15, 45, 5, '#C39BFF');
+  k.R(x + 38, y + 36, 45, 3, shade('#A970FF', 0.7));
+  k.R(x + 58, y + 20, 2, 14, shade('#A970FF', 0.82));
+}
+function paintBookshelf(k, x, y){
+  k.R(x, y, 64, 48, '#6E452A'); k.OR(x, y, 64, 48);
+  var shelfCols = ['#B03A5B','#4CC9F0','#FFD93C','#7BD88F','#A970FF','#FF9A3C'];
+  for (var s = 0; s < 3; s++){
+    var sy = y + 4 + s * 15;
+    k.R(x + 4, sy, 56, 11, '#4A2C15');
+    for (var b = 0; b < 6; b++){
+      var bx = x + 6 + b * 9, bh = 7 + Math.floor(hash2(b, s) * 3);
+      k.R(bx, sy + 11 - bh, 6, bh, shelfCols[(b + s * 2) % 6]);
+      k.R(bx, sy + 11 - bh, 6, 1, 'rgba(255,255,255,0.35)');
+    }
+    k.R(x + 3, sy + 11, 58, 2, '#8A5A30');
+  }
+}
+function paintDeskBase(k, x, y, w){
+  k.R(x + 2, y + 34, w - 4, 5, 'rgba(0,0,0,0.18)');
+  k.R(x, y + 26, w, 7, '#A9713A'); k.OR(x, y + 26, w, 7);
+  k.R(x, y + 26, w, 2, '#D09A55');
+  k.R(x + 4, y + 33, 6, 14, '#6E452A'); k.R(x + w - 10, y + 33, 6, 14, '#6E452A');
+  k.R(x + 14, y + 34, w - 28, 10, '#8A5A30'); k.OR(x + 14, y + 34, w - 28, 10);
+  k.R(x + w / 2 - 1, y + 38, 2, 2, '#FFD93C');
+}
+function paintComputerDesk(k, x, y){
+  paintDeskBase(k, x, y, 128);
+  k.R(x + 40, y, 48, 30, '#241335'); k.OR(x + 40, y, 48, 30);
+  k.R(x + 43, y + 3, 42, 21, '#4CC9F0');
+  k.R(x + 43, y + 3, 42, 6, '#8ED8FF');
+  var ctx = k.ctx; ctx.strokeStyle = '#140A24'; ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.moveTo(x + 46, y + 20); ctx.lineTo(x + 54, y + 13);
+  ctx.lineTo(x + 61, y + 17); ctx.lineTo(x + 70, y + 8); ctx.lineTo(x + 77, y + 12);
+  ctx.lineTo(x + 83, y + 6); ctx.stroke();
+  k.R(x + 60, y + 24, 8, 3, '#241335');
+  k.R(x + 48, y + 28, 32, 3, '#2A1A4A'); k.OR(x + 48, y + 28, 32, 3);
+  k.R(x + 8, y + 14, 6, 13, '#FF6B9D'); k.R(x + 15, y + 11, 6, 16, '#FFD93C');
+  k.R(x + 22, y + 16, 6, 11, '#7BD88F'); k.R(x + 6, y + 26, 24, 2, '#6E452A');
+  k.R(x + 108, y + 16, 10, 11, '#FFF4E0'); k.OR(x + 108, y + 16, 10, 11);
+  k.R(x + 110, y + 18, 6, 3, '#B03A5B');
+}
+function paintContemplateDesk(k, x, y){
+  paintDeskBase(k, x, y, 128);
+  k.R(x + 38, y + 12, 24, 15, '#FFF4E0'); k.OR(x + 38, y + 12, 24, 15);
+  k.R(x + 62, y + 12, 24, 15, '#EADFC8'); k.OR(x + 62, y + 12, 24, 15);
+  k.R(x + 61, y + 12, 2, 15, '#B9A6E0');
+  k.R(x + 42, y + 17, 16, 1, '#B9A6E0'); k.R(x + 42, y + 21, 16, 1, '#B9A6E0');
+  k.R(x + 66, y + 17, 16, 1, '#B9A6E0'); k.R(x + 66, y + 21, 16, 1, '#B9A6E0');
+  /* lamp */
+  k.R(x + 106, y + 22, 10, 4, '#5B3FA0');
+  k.R(x + 110, y + 10, 2, 12, '#5B3FA0');
+  k.R(x + 104, y + 2, 14, 9, '#FFD93C'); k.OR(x + 104, y + 2, 14, 9);
+  k.R(x + 107, y + 4, 8, 5, '#FFE98A');
+  /* quill and ink */
+  k.R(x + 16, y + 22, 5, 5, '#241335');
+  var ctx = k.ctx; ctx.strokeStyle = '#4CC9F0'; ctx.beginPath();
+  ctx.moveTo(x + 20, y + 22); ctx.lineTo(x + 27, y + 13); ctx.stroke();
+}
+
+/* ================= the kitchen: facts, kept in jars ================= */
+function paintFactJar(k, x, y, s, content){
+  /* a small glass jar: lid, glass, contents, and the label, which is the point */
+  k.R(x + 1 * s, y, 8 * s, 2 * s, '#6E452A');
+  k.R(x + 1 * s, y, 8 * s, 1 * s, '#FFF6E8');
+  k.R(x, y + 2 * s, 10 * s, 11 * s, '#CDEFFF'); k.OR(x, y + 2 * s, 10 * s, 11 * s);
+  k.R(x + 1 * s, y + 6 * s, 8 * s, 6 * s, content);
+  k.R(x + 1 * s, y + 3 * s, 2 * s, 9 * s, 'rgba(255,255,255,0.55)');
+  k.R(x + 2 * s, y + 8 * s, 6 * s, 3 * s, '#FFF9EE'); k.OR(x + 2 * s, y + 8 * s, 6 * s, 3 * s);
+}
+function paintCookieJar(k, x, y, s){
+  k.R(x + 2 * s, y, 7 * s, 2 * s, '#8A5A30');
+  k.R(x + 1 * s, y + 2 * s, 9 * s, 2 * s, '#6E452A');
+  k.R(x, y + 4 * s, 11 * s, 9 * s, '#CDEFFF'); k.OR(x, y + 4 * s, 11 * s, 9 * s);
+  k.R(x + 2 * s, y + 7 * s, 3 * s, 3 * s, '#C98A4B'); k.R(x + 6 * s, y + 8 * s, 3 * s, 3 * s, '#C98A4B');
+  k.R(x + 4 * s, y + 10 * s, 3 * s, 3 * s, '#B97A42');
+  k.R(x + 3 * s, y + 7 * s, 1, 1, '#54351D'); k.R(x + 7 * s, y + 9 * s, 1, 1, '#54351D');
+  k.R(x + 1 * s, y + 5 * s, 2 * s, 7 * s, 'rgba(255,255,255,0.55)');
+}
+var FACT_CONTENTS = ['#FFD93C','#FF9A3C','#7BD88F','#4CC9F0','#FF6B9D','#C39BFF'];
+function paintPantry(k, x, y){
+  /* the pantry cupboard: pine frame, glass doors, three shelves of labeled jars */
+  k.R(x + 3, y + 82, 54, 5, 'rgba(0,0,0,0.18)');
+  k.R(x, y, 58, 86, '#C98A4B'); k.OR(x, y, 58, 86);
+  k.R(x, y, 58, 4, '#E8B06E');
+  k.R(x + 8, y - 3, 42, 3, '#54351D');
+  for (var s = 0; s < 3; s++){
+    var sy = y + 8 + s * 25;
+    k.R(x + 5, sy, 48, 20, '#8A5A30');
+    for (var j = 0; j < 4; j++){
+      paintFactJar(k, x + 8 + j * 12, sy + 6, 1, FACT_CONTENTS[(j + s * 2) % 6]);
+    }
+    k.R(x + 4, sy + 20, 50, 3, '#6E452A');
+  }
+  k.R(x + 28, y + 6, 2, 76, '#6E452A');
+  k.R(x + 24, y + 42, 3, 3, '#FFD93C'); k.R(x + 31, y + 42, 3, 3, '#FFD93C');
+}
+function paintKitchen(k){
+  /* one counter run along the north wall: stove, sink, facts within reach */
+  k.R(24, 320, 192, 9, '#E8DCC4'); k.OR(24, 320, 192, 9);
+  k.R(24, 320, 192, 2, '#FFF9EE');
+  k.R(24, 329, 192, 25, '#8A5A30'); k.OR(24, 329, 192, 25);
+  k.R(24, 329, 192, 2, '#D09A55');
+  for (var cx = 36; cx < 204; cx += 28){
+    k.R(cx, 336, 16, 13, '#6E452A'); k.OR(cx, 336, 16, 13);
+    k.R(cx + 7, 341, 2, 2, '#FFD93C');
+  }
+  k.R(34, 321, 26, 7, '#3A3A44'); k.OR(34, 321, 26, 7);
+  k.R(37, 323, 6, 4, '#14141A'); k.R(49, 323, 6, 4, '#14141A');
+  k.R(40, 324, 2, 2, '#FF6B3C'); k.R(51, 324, 2, 2, '#FF6B3C');
+  k.R(178, 321, 30, 7, '#B9C4CC'); k.OR(178, 321, 30, 7);
+  k.R(181, 323, 24, 3, '#8E9AA2');
+  k.R(191, 314, 3, 8, '#8E9AA2'); k.R(191, 314, 10, 2, '#8E9AA2');
+  paintFactJar(k, 120, 307, 1, '#FFD93C');
+  paintFactJar(k, 216 - 12, 307, 1, '#7BD88F');
+  paintPlant(k, 62, 300, 1);
+  /* fridge, east end of the south wall */
+  k.R(183, 442, 36, 5, 'rgba(0,0,0,0.18)');
+  k.R(180, 380, 36, 66, '#DFF3EE'); k.OR(180, 380, 36, 66);
+  k.R(180, 380, 36, 3, '#FFFFFF'); k.R(180, 406, 36, 2, '#9FB8B0');
+  k.R(211, 388, 3, 14, '#8E9AA2'); k.R(211, 412, 3, 20, '#8E9AA2');
+  k.R(187, 390, 4, 4, '#FF6B9D'); k.R(196, 396, 4, 4, '#FFD93C'); k.R(189, 416, 4, 4, '#4CC9F0');
+  /* table with the cookie jar, and two chairs on its south side */
+  k.R(78, 396, 56, 5, 'rgba(0,0,0,0.18)');
+  k.R(72, 362, 60, 34, '#A9713A'); k.OR(72, 362, 60, 34);
+  k.R(72, 362, 60, 3, '#D09A55');
+  k.R(78, 368, 48, 22, '#FFF4E0'); k.OR(78, 368, 48, 22);
+  k.R(84, 373, 36, 1, '#E3CC9E'); k.R(84, 380, 36, 1, '#E3CC9E'); k.R(84, 387, 36, 1, '#E3CC9E');
+  paintCookieJar(k, 96, 368, 1);
+  k.R(82, 398, 10, 10, '#6E452A'); k.OR(82, 398, 10, 10);
+  k.R(112, 398, 10, 10, '#6E452A'); k.OR(112, 398, 10, 10);
+  /* runner rug */
+  k.R(96, 426, 96, 12, '#A62B25'); k.OR(96, 426, 96, 12);
+  k.R(100, 429, 88, 6, '#B03A5B'); k.R(128, 431, 32, 2, '#FFD93C');
+}
+
+/* ================= the living room ================= */
+function paintCloset(k, x, y){
+  k.R(x + 3, y + 54, 62, 5, 'rgba(0,0,0,0.18)');
+  k.R(x, y, 66, 56, '#5A3A22'); k.OR(x, y, 66, 56);
+  k.R(x + 4, y + 4, 26, 48, '#6E452A'); k.OR(x + 4, y + 4, 26, 48);
+  k.R(x + 36, y + 4, 26, 48, '#6E452A'); k.OR(x + 36, y + 4, 26, 48);
+  var ctx = k.ctx; ctx.fillStyle = '#A970FF';
+  ctx.beginPath(); ctx.moveTo(x + 12, y + 12); ctx.lineTo(x + 17, y + 8); ctx.lineTo(x + 22, y + 12);
+  ctx.lineTo(x + 20, y + 12); ctx.lineTo(x + 20, y + 22); ctx.lineTo(x + 14, y + 22); ctx.lineTo(x + 14, y + 12); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = '#FF6B9D';
+  ctx.beginPath(); ctx.moveTo(x + 44, y + 12); ctx.lineTo(x + 49, y + 8); ctx.lineTo(x + 54, y + 12);
+  ctx.lineTo(x + 52, y + 12); ctx.lineTo(x + 52, y + 21); ctx.lineTo(x + 46, y + 21); ctx.lineTo(x + 46, y + 12); ctx.closePath(); ctx.fill();
+  k.R(x + 26, y + 28, 3, 3, '#FFD93C'); k.R(x + 37, y + 28, 3, 3, '#FFD93C');
+}
+function paintMirror(k, x, y){
+  k.R(x + 2, y + 52, 24, 4, 'rgba(0,0,0,0.18)');
+  k.R(x, y, 28, 54, '#5B3FA0'); k.OR(x, y, 28, 54);
+  k.R(x + 3, y + 3, 22, 42, '#D9BFFF'); k.OR(x + 3, y + 3, 22, 42);
+  k.R(x + 6, y + 6, 6, 30, 'rgba(255,244,224,0.6)');
+  k.R(x + 14, y + 10, 3, 18, 'rgba(255,244,224,0.35)');
+  k.R(x + 11, y + 45, 6, 5, '#5B3FA0');
+  k.R(x + 6, y + 50, 16, 3, '#5B3FA0');
+}
+function paintFishTank(k, x, y){
+  k.R(x + 2, y + 38, 40, 4, 'rgba(0,0,0,0.18)');
+  k.R(x + 4, y + 26, 4, 14, '#6E452A'); k.R(x + 36, y + 26, 4, 14, '#6E452A');
+  k.R(x, y + 22, 44, 5, '#A9713A'); k.OR(x, y + 22, 44, 5);
+  k.R(x + 2, y, 40, 22, '#4CC9F0'); k.OR(x + 2, y, 40, 22);
+  k.R(x + 2, y, 40, 4, '#8ED8FF');
+  k.R(x + 4, y + 17, 36, 5, '#C98A4B');
+  k.R(x + 34, y + 8, 4, 14, '#2F7D46'); k.R(x + 31, y + 5, 3, 6, '#4CAF6D'); k.R(x + 37, y + 4, 3, 7, '#4CAF6D');
+  k.R(x + 10, y + 9, 6, 3, '#FF9A3C'); k.R(x + 15, y + 10, 2, 1, '#3A2318');
+  k.R(x + 24, y + 13, 5, 2, '#FF6B9D'); k.R(x + 28, y + 13, 1, 1, '#3A2318');
+  k.R(x + 8, y + 4, 2, 2, 'rgba(255,255,255,0.7)'); k.R(x + 20, y + 7, 1, 1, 'rgba(255,255,255,0.7)');
+}
+function paintRug(k, cx, cy){
+  var ctx = k.ctx;
+  ctx.fillStyle = '#6E45BE'; ctx.beginPath(); ctx.ellipse(cx, cy, 52, 26, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = '#FF9A3C'; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(cx, cy, 52, 26, 0, 0, Math.PI * 2); ctx.stroke();
+  ctx.fillStyle = '#7A4FD0'; ctx.beginPath(); ctx.ellipse(cx, cy, 38, 17, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = '#FFD93C'; ctx.lineWidth = 1; ctx.beginPath(); ctx.ellipse(cx, cy, 38, 17, 0, 0, Math.PI * 2); ctx.stroke();
+  ctx.fillStyle = '#8F63E0'; ctx.beginPath(); ctx.ellipse(cx, cy, 20, 8, 0, 0, Math.PI * 2); ctx.fill();
+}
+function paintCushion(k, x, y){
+  var ctx = k.ctx;
+  ctx.fillStyle = 'rgba(0,0,0,0.18)'; ctx.beginPath(); ctx.ellipse(x + 17, y + 20, 19, 4, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#B03A5B'; ctx.beginPath(); ctx.ellipse(x + 17, y + 13, 18, 8, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#C74A6B'; ctx.beginPath(); ctx.ellipse(x + 17, y + 11, 13, 5, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#D96C86'; ctx.beginPath(); ctx.ellipse(x + 17, y + 10, 6, 2, 0, 0, Math.PI * 2); ctx.fill();
+  k.R(x + 38, y + 8, 3, 6, '#FFD93C'); k.R(x + 37, y + 14, 5, 2, '#FFF4E0'); k.OR(x + 37, y + 14, 5, 2);
+}
+function paintFrontDoor(k, x, y){
+  k.R(x - 3, y - 3, 38, 52, '#8A5A30'); k.OR(x - 3, y - 3, 38, 52);
+  k.R(x, y, 32, 46, '#6E452A'); k.OR(x, y, 32, 46);
+  k.R(x + 5, y + 5, 22, 15, '#5B3822'); k.OR(x + 5, y + 5, 22, 15);
+  k.R(x + 5, y + 25, 22, 15, '#5B3822'); k.OR(x + 5, y + 25, 22, 15);
+  k.R(x + 24, y + 21, 4, 4, '#FFD93C'); k.OR(x + 24, y + 21, 4, 4);
+  k.R(x - 5, y + 47, 42, 6, '#B03A5B'); k.OR(x - 5, y + 47, 42, 6);
+  k.R(x - 5, y + 49, 42, 1, '#D96C86');
+}
+function paintMisoCorner(k){
+  /* litter box */
+  k.R(326, 408, 32, 18, '#6B5B8F'); k.OR(326, 408, 32, 18);
+  k.R(329, 405, 26, 6, '#D9C9A8'); k.OR(329, 405, 26, 6);
+  k.R(334, 407, 5, 2, '#8A6D3B'); k.R(344, 408, 6, 2, '#8A6D3B');
+  /* scratching post */
+  k.R(330, 352, 12, 34, '#C9A06A'); k.OR(330, 352, 12, 34);
+  for (var sy = 356; sy < 384; sy += 5) k.R(330, sy, 12, 1, '#A87F45');
+  k.R(327, 346, 18, 7, '#8A5BA6'); k.OR(327, 346, 18, 7);
+  k.R(329, 388, 14, 4, '#5A3A22');
+  /* her bed */
+  var ctx = k.ctx;
+  ctx.fillStyle = 'rgba(0,0,0,0.18)'; ctx.beginPath(); ctx.ellipse(368, 435, 27, 6, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#8A5BA6'; ctx.beginPath(); ctx.ellipse(368, 430, 26, 10, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#C9A7EB'; ctx.beginPath(); ctx.ellipse(368, 428, 19, 6, 0, 0, Math.PI * 2); ctx.fill();
+  /* toy box with yarn and a mouse */
+  k.R(416, 404, 36, 26, '#5A3A22'); k.OR(416, 404, 36, 26);
+  k.R(416, 404, 36, 5, '#4A2C15');
+  k.R(422, 396, 10, 10, '#FF6B9D'); k.OR(422, 396, 10, 10);
+  var cx2 = k.ctx; cx2.strokeStyle = '#D94F7E'; cx2.beginPath();
+  cx2.moveTo(424, 400); cx2.lineTo(430, 403); cx2.moveTo(425, 404); cx2.lineTo(429, 399); cx2.stroke();
+  k.R(438, 412, 9, 6, '#9AA3B2'); k.OR(438, 412, 9, 6);
+  k.R(436, 413, 2, 2, '#9AA3B2'); k.R(439, 413, 1, 1, '#241335');
+  /* food and water bowls */
+  k.R(456, 428, 18, 7, '#4CC9F0'); k.OR(456, 428, 18, 7);
+  k.R(458, 429, 14, 2, '#B5651D');
+  k.R(478, 428, 15, 7, '#7A4FD0'); k.OR(478, 428, 15, 7);
+  k.R(480, 429, 11, 2, '#4CC9F0');
+}
+
+/* ================= the studio ================= */
+function paintWallSlot(k, x, y, kind){
+  k.R(x, y, 32, 27, '#5A3A22'); k.OR(x, y, 32, 27);
+  k.R(x + 3, y + 3, 26, 21, '#241335'); k.OR(x + 3, y + 3, 26, 21);
+  if (kind === 0){ /* sun over hills, in the being's own hand */
+    k.R(x + 4, y + 4, 24, 11, '#8ED8FF');
+    k.R(x + 22, y + 6, 4, 4, '#FFD93C');
+    k.R(x + 4, y + 13, 24, 4, '#7BD88F'); k.R(x + 4, y + 16, 24, 8, '#3E9B4F');
+    k.R(x + 8, y + 15, 5, 2, '#2F7D46'); k.R(x + 18, y + 18, 6, 2, '#2F7D46');
+  } else {       /* a stack of tensors */
+    k.R(x + 4, y + 4, 24, 20, '#2A1A4A');
+    k.R(x + 8, y + 16, 16, 6, '#A970FF'); k.R(x + 10, y + 11, 12, 5, '#4CC9F0');
+    k.R(x + 12, y + 6, 8, 5, '#FFD93C');
+    k.R(x + 9, y + 17, 14, 1, '#C39BFF');
+  }
+}
+function paintEasel(k, x, y){
+  var ctx = k.ctx;
+  ctx.strokeStyle = '#6E452A'; ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.moveTo(x + 24, y); ctx.lineTo(x + 6, y + 58); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(x + 24, y); ctx.lineTo(x + 42, y + 58); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(x + 24, y + 10); ctx.lineTo(x + 24, y + 58); ctx.stroke();
+  k.R(x + 4, y + 2, 40, 34, '#5A3A22'); k.OR(x + 4, y + 2, 40, 34);
+  k.R(x + 7, y + 5, 34, 28, '#FFF4E0'); k.OR(x + 7, y + 5, 34, 28);
+  k.R(x + 8, y + 6, 32, 12, '#8ED8FF');
+  k.R(x + 30, y + 8, 5, 5, '#FFD93C');
+  k.R(x + 8, y + 16, 32, 5, '#7BD88F'); k.R(x + 8, y + 20, 32, 13, '#3E9B4F');
+  k.R(x + 24, y + 22, 16, 11, '#FFF4E0');   /* the unfinished corner */
+  k.R(x + 2, y + 34, 44, 5, '#5A3A22'); k.OR(x + 2, y + 34, 44, 5);
+  k.R(x + 6, y + 30, 6, 6, '#FF6B9D'); k.OR(x + 6, y + 30, 6, 6);
+  k.R(x + 15, y + 30, 6, 6, '#4CC9F0'); k.OR(x + 15, y + 30, 6, 6);
+  k.R(x + 24, y + 30, 6, 6, '#FFD93C'); k.OR(x + 24, y + 30, 6, 6);
+  k.R(x + 52, y + 44, 14, 12, '#6E452A'); k.OR(x + 52, y + 44, 14, 12);
+  k.R(x + 52, y + 41, 14, 4, '#8A5A30');
+}
+function paintSupplyShelf(k, x, y){
+  k.R(x, y, 50, 6, '#6E452A'); k.OR(x, y, 50, 6);
+  k.R(x, y + 18, 50, 6, '#6E452A'); k.OR(x, y + 18, 50, 6);
+  k.R(x + 4, y - 8, 8, 8, '#B03A5B'); k.R(x + 15, y - 10, 8, 10, '#4CC9F0');
+  k.R(x + 26, y - 7, 8, 7, '#FFD93C'); k.R(x + 37, y - 9, 8, 9, '#7BD88F');
+  paintFactJar(k, x + 5, y + 7, 1, '#C39BFF');
+  k.R(x + 20, y + 8, 10, 10, '#FFF4E0'); k.OR(x + 20, y + 8, 10, 10);
+  k.R(x + 36, y + 9, 9, 9, '#E8933C'); k.OR(x + 36, y + 9, 9, 9);
+}
+
+/* ================= assembling the house ================= */
+function paintHall(k){
+  paintFloor(k, HALL.x, HALL.y, HALL.w, HALL.h, 'plank');
+  /* end wall at the hall's north cap, with a small framed picture */
+  k.R(HALL.x, HALL.y, HALL.w, 14, '#F3E3C2');
+  k.R(HALL.x, HALL.y + 12, HALL.w, 2, '#8A5A30');
+  k.R(HALL.x + 24, HALL.y + 2, 16, 10, '#5A3A22'); k.OR(HALL.x + 24, HALL.y + 2, 16, 10);
+  k.R(HALL.x + 26, HALL.y + 4, 12, 6, '#8ED8FF');
+  k.R(HALL.x + 35, HALL.y + 5, 3, 3, '#FFD93C');
+  k.R(HALL.x + 26, HALL.y + 8, 12, 2, '#3E9B4F');
+  /* the runner: the hall's red carpet, worn down the middle */
+  k.R(HALL.x + 14, HALL.y + 54, 36, 168, '#A62B25'); k.OR(HALL.x + 14, HALL.y + 54, 36, 168);
+  k.R(HALL.x + 18, HALL.y + 58, 28, 160, '#B03A5B');
+  k.R(HALL.x + 30, HALL.y + 58, 4, 160, '#FFD93C');
+  /* wall lamps */
+  k.R(HALL.x + 2, HALL.y + 84, 4, 6, '#FFD93C'); k.OR(HALL.x + 2, HALL.y + 84, 4, 6);
+  k.R(HALL.x + 58, HALL.y + 84, 4, 6, '#FFD93C'); k.OR(HALL.x + 58, HALL.y + 84, 4, 6);
+  /* the staircase at the hall's south end: the house continues */
+  k.R(HALL.x + 6, HALL.y + 268, 52, 36, '#54351D'); k.OR(HALL.x + 6, HALL.y + 268, 52, 36);
+  for (var s = 0; s < 5; s++){
+    var sy = HALL.y + 270 + s * 6;
+    k.R(HALL.x + 8, sy, 48, 5, s % 2 ? '#8A5A30' : '#A9713A');
+    k.R(HALL.x + 8, sy, 48, 1, '#D09A55');
+    k.R(HALL.x + 8, sy + 4, 48, 1, '#3A2318');
+  }
+  k.R(HALL.x + 6, HALL.y + 268, 4, 36, '#6E452A');
+  k.R(HALL.x + 54, HALL.y + 268, 4, 36, '#6E452A');
+}
+function paintHouse(){
+  var k = wk, ctx = k.ctx;
+  k.R(0, 0, 640, 480, '#170B24');   /* the dark outside the house */
+  var blocks = ROOMS.concat([HALL]);
+  /* drop shadow, then the warm border that frames the house as one object */
+  blocks.forEach(function(b){
+    k.R(b.x - 5, b.y - 1, b.w + 14, b.h + 14, 'rgba(0,0,0,0.35)');
+  });
+  blocks.forEach(function(b){
+    k.R(b.x - 7, b.y - 7, b.w + 14, b.h + 14, '#9A5A30');
+    k.R(b.x - 7, b.y - 7, b.w + 14, 3, '#D09A55');
+    k.R(b.x - 7, b.y + b.h + 4, b.w + 14, 3, '#54351D');
+    k.OR(b.x - 7, b.y - 7, b.w + 14, b.h + 14);
+  });
+  ROOMS.forEach(function(room){ paintRoomShell(k, room); });
+  paintHall(k);
+  GAPS.forEach(function(gp){
+    k.R(gp.x, gp.y, gp.w, gp.h, '#B97A42');
+    k.R(gp.x, gp.y, gp.w, 2, '#6E3E1E'); k.R(gp.x, gp.y + gp.h - 2, gp.w, 2, '#6E3E1E');
+    if (gp.w < gp.h){ k.R(gp.x, gp.y, 2, gp.h, '#6E3E1E'); k.R(gp.x + gp.w - 2, gp.y, 2, gp.h, '#6E3E1E'); }
+  });
+  /* bedroom */
+  paintWindow(k, 100, 20);
+  paintBed(k, 28, 44);
+  ctx.fillStyle = '#A62B25'; ctx.beginPath(); ctx.ellipse(96, 152, 46, 15, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = '#FFD93C'; ctx.lineWidth = 1; ctx.beginPath(); ctx.ellipse(96, 152, 38, 11, 0, 0, Math.PI * 2); ctx.stroke();
+  k.R(170, 146, 50, 26, '#6E452A'); k.OR(170, 146, 50, 26);
+  k.R(174, 150, 42, 8, '#54351D'); k.R(174, 161, 42, 8, '#54351D');
+  k.R(178, 138, 34, 8, '#C74A6B'); k.R(178, 138, 34, 3, '#D96C86');
+  paintPlant(k, 196, 54, 1);
+  /* study */
+  paintWindow(k, 470, 20);
+  paintBookshelf(k, 336, 50);
+  paintComputerDesk(k, 488, 52);
+  paintContemplateDesk(k, 488, 136);
+  ctx.fillStyle = '#6E45BE'; ctx.beginPath(); ctx.ellipse(430, 150, 58, 17, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = '#FF9A3C'; ctx.lineWidth = 1; ctx.beginPath(); ctx.ellipse(430, 150, 50, 13, 0, 0, Math.PI * 2); ctx.stroke();
+  paintPlant(k, 340, 150, 1);
+  /* kitchen */
+  paintKitchen(k);
+  paintPantry(k, 24, 360);
+  /* living room */
+  paintMirror(k, 326, 294);
+  paintFishTank(k, 374, 300);
+  paintCloset(k, 428, 294);
+  k.R(360, 262, 12, 8, '#B5651D'); k.OR(360, 262, 12, 8);
+  k.R(364, 270, 2, 10, '#2F7D46'); k.R(361, 274, 3, 8, '#4CAF6D'); k.R(367, 274, 3, 9, '#4CAF6D');
+  paintRug(k, 408, 368);
+  paintCushion(k, 336, 392);
+  paintFrontDoor(k, 376, 394);
+  paintMisoCorner(k);
+  /* studio */
+  paintWallSlot(k, 528, 262, 0);
+  paintWallSlot(k, 576, 262, 1);
+  paintSupplyShelf(k, 556, 306);
+  paintEasel(k, 524, 330);
+  paintPlant(k, 596, 404, 1);
+  ['#FF6B9D','#4CC9F0','#FFD93C','#7BD88F'].forEach(function(c, i){
+    k.R(534 + i * 14, 404 + (i % 2) * 7, 3, 3, c);
+    k.R(542 + i * 11, 416 - (i % 3) * 4, 2, 2, c);
+  });
+  /* light: window shafts and lamp pools, baked into the still house */
+  ctx.fillStyle = 'rgba(255,217,60,0.10)';
+  ctx.beginPath(); ctx.moveTo(106, 50); ctx.lineTo(152, 50); ctx.lineTo(168, 118); ctx.lineTo(122, 118); ctx.closePath(); ctx.fill();
+  ctx.beginPath(); ctx.moveTo(476, 50); ctx.lineTo(522, 50); ctx.lineTo(538, 118); ctx.lineTo(492, 118); ctx.closePath(); ctx.fill();
+  var lg = ctx.createRadialGradient(599, 146, 2, 599, 146, 30);
+  lg.addColorStop(0, 'rgba(255,217,60,0.20)'); lg.addColorStop(1, 'rgba(255,217,60,0)');
+  ctx.fillStyle = lg; ctx.fillRect(569, 116, 60, 60);
+  var mg = ctx.createRadialGradient(552, 68, 2, 552, 68, 34);
+  mg.addColorStop(0, 'rgba(76,201,240,0.10)'); mg.addColorStop(1, 'rgba(76,201,240,0)');
+  ctx.fillStyle = mg; ctx.fillRect(518, 34, 68, 68);
+  var hg = ctx.createRadialGradient(272, 190, 2, 272, 190, 26);
+  hg.addColorStop(0, 'rgba(255,217,60,0.13)'); hg.addColorStop(1, 'rgba(255,217,60,0)');
+  ctx.fillStyle = hg; ctx.fillRect(246, 164, 52, 52);
+}
+
+
+/* ================= the current look, as a flat schematic =================
+   The live home's own geometry and flat fills (its SVG at half scale),
+   so the comparison is style only: same room, same stations. */
+var curStatic = makeCanvas(320, 240);
+(function paintCurrent(){
+  var k = kit(curStatic.getContext('2d')), ctx = k.ctx;
+  k.R(0, 0, 320, 61, '#2A1A4A'); k.R(0, 59, 320, 3, '#5B3FA0');
+  k.R(0, 62, 320, 178, '#2E1B4E');
+  ctx.strokeStyle = 'rgba(0,0,0,0.18)'; ctx.lineWidth = 1;
+  for (var gy = 86; gy < 240; gy += 24){ ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(320, gy); ctx.stroke(); }
+  function box(x, y, w, h, c, label){
+    k.R(x, y, w, h, c);
+    ctx.font = '7px monospace'; ctx.fillStyle = 'rgba(255,255,255,0.85)';
+    ctx.fillText(label, x + 2, y + h + 8);
+  }
+  /* window, slots, door */
+  k.R(142, 10, 57, 37, '#5B3FA0'); k.R(145, 13, 51, 31, '#8ED8FF');
+  k.R(168, 18, 10, 10, '#FFD93C');
+  k.R(199, 5, 23, 24, '#5A3A22'); k.R(201, 8, 19, 18, '#241335');
+  k.R(199, 33, 23, 24, '#5A3A22'); k.R(201, 36, 19, 18, '#241335');
+  k.R(112, 5, 27, 56, '#6E452A'); k.R(126, 33, 4, 4, '#FFD93C');
+  k.R(113, 63, 25, 5, '#B03A5B');
+  ctx.font = '7px monospace'; ctx.fillStyle = 'rgba(255,255,255,0.85)'; ctx.fillText('Front door', 106, 76);
+  /* rug */
+  ctx.fillStyle = 'rgba(110,69,190,0.55)'; ctx.beginPath(); ctx.ellipse(160, 166, 69, 32, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = 'rgba(255,154,60,0.65)'; ctx.stroke();
+  /* stations */
+  box(9, 7, 51, 69, '#6E452A', 'Closet');
+  k.R(17, 17, 9, 14, '#A970FF'); k.R(42, 17, 8, 12, '#FF6B9D');
+  box(76, 12, 28, 52, '#5B3FA0', 'Mirror'); k.R(79, 15, 22, 46, '#D9BFFF');
+  box(226, 17, 67, 32, '#170B2C', 'Computer desk'); k.R(228, 20, 32, 21, '#4CC9F0');
+  k.R(226, 45, 67, 5, '#5A3A22');
+  box(21, 97, 34, 31, '#5A3A22', 'Painting easel'); k.R(23, 99, 30, 27, '#FFF4E0');
+  box(125, 103, 32, 17, '#B9834C', 'a cardboard box');
+  box(248, 98, 56, 19, '#3D2A63', "Being's bed"); k.R(250, 102, 17, 10, '#FFF4E0'); k.R(269, 102, 33, 12, '#7A4FD0');
+  box(18, 176, 48, 10, '#B03A5B', 'Meditate');
+  box(226, 157, 67, 19, '#5A3A22', 'Contemplate'); k.R(246, 160, 27, 8, '#FFF4E0');
+  box(108, 209, 74, 12, '#8A5BA6', 'Cat bed');
+  box(184, 209, 41, 14, '#5A3A22', 'Toy box'); k.R(198, 206, 10, 10, '#FF6B9D');
+  box(225, 209, 28, 11, '#4CC9F0', 'Cat bowl');
+  box(6, 212, 47, 12, '#6B5B8F', 'Litter box');
+  k.R(300, 26, 12, 10, '#B5651D'); k.R(298, 14, 16, 14, '#3E9B4F');
+  ctx.fillStyle = 'rgba(255,217,60,0.10)';
+  ctx.beginPath(); ctx.moveTo(151, 48); ctx.lineTo(194, 48); ctx.lineTo(224, 153); ctx.lineTo(178, 153); ctx.closePath(); ctx.fill();
+})();
+
+/* ================= the stroll ================= */
+var ROUTE_HOUSE = [
+  { x:76,  y:104, pause:2.2, pose:'idle',  facing:'down'  },
+  { x:150, y:112 }, { x:232, y:112 }, { x:272, y:112 }, { x:312, y:112 }, { x:344, y:112 },
+  { x:368, y:106, pause:1.8, pose:'read',  facing:'up'    },
+  { x:552, y:102, pause:2.4, pose:'idle',  facing:'up'    },
+  { x:470, y:110 }, { x:470, y:188 },
+  { x:552, y:188, pause:2.0, pose:'read',  facing:'up'    },
+  { x:400, y:140 }, { x:312, y:112 }, { x:272, y:112 }, { x:272, y:240 }, { x:272, y:352 },
+  { x:232, y:352 }, { x:206, y:356 }, { x:150, y:400 },
+  { x:106, y:410, pause:1.6, pose:'idle',  facing:'up'    },
+  { x:96,  y:398, pause:2.2, pose:'idle',  facing:'left'  },
+  { x:150, y:400 }, { x:206, y:356 }, { x:232, y:352 }, { x:272, y:352 },
+  { x:312, y:352 }, { x:340, y:352 },
+  { x:350, y:362, pause:1.8, pose:'idle',  facing:'up'    },
+  { x:461, y:362, pause:1.6, pose:'idle',  facing:'up'    },
+  { x:353, y:416, pause:2.2, pose:'sit',   facing:'down'  },
+  { x:408, y:372, pause:1.2, pose:'idle',  facing:'down'  },
+  { x:392, y:390, pause:1.4, pose:'idle',  facing:'down'  },
+  { x:470, y:372 }, { x:504, y:336 },
+  { x:548, y:400, pause:2.6, pose:'paint', facing:'up'    },
+  { x:504, y:336 }, { x:470, y:372 }, { x:340, y:356 }, { x:312, y:352 }, { x:272, y:352 },
+  { x:272, y:112 }, { x:232, y:112 }, { x:150, y:112 }
+];
+
+var ROUTE_CURRENT = [
+  { x:160, y:175, pause:1.6, pose:'idle',  facing:'down' },
+  { x:48,  y:152, pause:2.2, pose:'paint', facing:'up'   },
+  { x:90,  y:92,  pause:1.6, pose:'idle',  facing:'up'   },
+  { x:260, y:86,  pause:2.0, pose:'idle',  facing:'up'   }
+];
+var mode = 'pixel';           /* pixel | current */
+var strolling = true;
+var being = { x:76, y:104, wp:0, wait:0, pose:'idle', facing:'down', moving:false };
+var cam = { x:0, y:0 };
+function route(){ return mode === 'pixel' ? ROUTE_HOUSE : ROUTE_CURRENT; }
+function resetBeing(){
+  var r = route();
+  being.x = r[0].x; being.y = r[0].y; being.wp = 0; being.wait = r[0].pause || 0;
+  being.pose = r[0].pose || 'idle'; being.facing = r[0].facing || 'down'; being.moving = false;
+  cam.x = Math.max(0, Math.min(320, being.x - 160));
+  cam.y = Math.max(0, Math.min(240, being.y - 130));
+}
+function updateBeing(dt){
+  if (!strolling){ being.moving = false; if (being.pose === 'walk') being.pose = 'idle'; return; }
+  var r = route();
+  if (being.wait > 0){ being.wait -= dt; being.moving = false; return; }
+  var next = r[(being.wp + 1) % r.length];
+  var dx = next.x - being.x, dy = next.y - being.y;
+  var dist = Math.hypot(dx, dy);
+  var speed = mode === 'pixel' ? 58 : 46;
+  if (dist < 2){
+    being.wp = (being.wp + 1) % r.length;
+    being.x = next.x; being.y = next.y;
+    being.pose = next.pose || 'idle'; being.facing = next.facing || being.facing;
+    being.wait = next.pause || 0; being.moving = false;
+    return;
+  }
+  var step = Math.min(dist, speed * dt);
+  being.x += dx / dist * step; being.y += dy / dist * step;
+  being.moving = true; being.pose = 'walk';
+  being.facing = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : (dy > 0 ? 'down' : 'up');
+}
+
+/* ================= frame loop ================= */
+var view = document.getElementById('view');
+var vctx = view.getContext('2d');
+vctx.imageSmoothingEnabled = false;
+var curCv = makeCanvas(320, 240), curCtx = curCv.getContext('2d');
+var tSec = 0, lastTs = 0;
+function frame(ts){
+  var dt = Math.min(0.05, (ts - lastTs) / 1000 || 0); lastTs = ts;
+  tSec += dt;
+  updateBeing(dt);
+  var bodyTick = Math.floor(tSec * 1000 / 180);
+  var wframe = Math.floor(bodyTick / 2) % 4;
+  var iframe = Math.floor(bodyTick / 6) % 2;
+  var pose = being.pose;
+  var frameNo = pose === 'walk' ? wframe : iframe;
+  if (mode === 'pixel'){
+    var tx = Math.max(0, Math.min(320, being.x - 160));
+    var ty = Math.max(0, Math.min(240, being.y - 130));
+    cam.x += (tx - cam.x) * Math.min(1, dt * 3.2);
+    cam.y += (ty - cam.y) * Math.min(1, dt * 3.2);
+    var cx = Math.round(cam.x), cy = Math.round(cam.y);
+    vctx.drawImage(world, cx, cy, 320, 240, 0, 0, 640, 480);
+    vctx.save(); vctx.scale(2, 2);
+    drawCat(vctx, 368 - cx, 432 - cy, tSec);
+    drawBeing(vctx, being.x - cx, being.y - cy, pose, being.facing, frameNo);
+    vctx.restore();
+  } else {
+    curCtx.drawImage(curStatic, 0, 0);
+    drawCat(curCtx, 145, 224, tSec);
+    drawBeing(curCtx, being.x, being.y, pose, being.facing, frameNo);
+    vctx.drawImage(curCv, 0, 0, 640, 480);
+  }
+  requestAnimationFrame(frame);
+}
+
+/* ================= controls ================= */
+var caption = document.getElementById('caption');
+var CAPTIONS = {
+  pixel: 'Pixel study: the house is bigger than the screen, so the camera follows the being on its loop: waking in the Bedroom, down the hall to research in the Study, back along the runner to a fact from the Kitchen pantry, the Living Room\u2019s mirror, cushion and rug, painting in the Studio, and home again past the staircase. Miso keeps her corner of the Living Room.',
+  current: 'Current look: the live home today, one open room in flat vector shapes, drawn here as a faithful flat schematic in its own colors. Same stations, same being: the comparison is style only.'
+};
+function setOn(id, on){ document.getElementById(id).classList.toggle('on', on); }
+function setMode(m){
+  mode = m;
+  setOn('btnPixel', m === 'pixel'); setOn('btnCurrent', m === 'current');
+  ['btnMixed','btnPlanks','btnDiamond'].forEach(function(id){
+    document.getElementById(id).disabled = m !== 'pixel';
+  });
+  caption.textContent = CAPTIONS[m];
+  resetBeing();
+}
+function setFloor(f){
+  floorMode = f;
+  setOn('btnMixed', f === 'mixed'); setOn('btnPlanks', f === 'planks'); setOn('btnDiamond', f === 'diamond');
+  paintHouse();
+}
+function setStroll(s){
+  strolling = s;
+  setOn('btnWalk', s); setOn('btnStill', !s);
+}
+document.getElementById('btnPixel').addEventListener('click', function(){ setMode('pixel'); });
+document.getElementById('btnCurrent').addEventListener('click', function(){ setMode('current'); });
+document.getElementById('btnMixed').addEventListener('click', function(){ setFloor('mixed'); });
+document.getElementById('btnPlanks').addEventListener('click', function(){ setFloor('planks'); });
+document.getElementById('btnDiamond').addEventListener('click', function(){ setFloor('diamond'); });
+document.getElementById('btnWalk').addEventListener('click', function(){ setStroll(true); });
+document.getElementById('btnStill').addEventListener('click', function(){ setStroll(false); });
+
+/* ================= the fact jar, close up ================= */
+(function jarZoom(){
+  var cv = document.getElementById('jarzoom');
+  var ctx = cv.getContext('2d');
+  var k = kit(ctx);
+  ctx.fillStyle = '#F3E3C2'; ctx.fillRect(0, 0, 228, 132);
+  ctx.save(); ctx.scale(3, 3);
+  paintFactJar(k, 5, 9, 2, '#FFD93C');
+  paintCookieJar(k, 33, 9, 2);
+  ctx.restore();
+  k.R(6, 110, 216, 4, '#6E452A'); k.R(6, 110, 216, 1, '#D09A55');
+  ctx.font = 'bold 10px monospace'; ctx.fillStyle = '#3A2318';
+  ctx.fillText('FACT JAR', 22, 126);
+  ctx.fillText('COOKIE JAR', 128, 126);
+  ctx.font = '9px monospace'; ctx.fillStyle = '#6B5570';
+  ctx.fillText('label reads: honey never spoils', 22, 104);
+})();
+
+paintHouse();
+resetBeing();
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
