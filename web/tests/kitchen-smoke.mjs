@@ -100,10 +100,15 @@ const mockFetch = async (url) => {
   const { K } = loadKitchen(mockFetch);
   fetchCalls = [];
   let rejected = '';
-  try { await K.brokerFetch('https://www.wikidata.org/w/api.php?action=wbsearchentities&search=x&format=json'); }
+  /* Phase 4 allowlist change: www.wikidata.org/w/api.php IS now
+   * allowlisted (exact path), so the refused-before-fetch probe uses
+   * the SPARQL endpoint, which stays off the list by design (no
+   * SPARQL, no model-generated queries). The library battery covers
+   * the new endpoints, positive and negative. */
+  try { await K.brokerFetch('https://query.wikidata.org/sparql?query=SELECT%20*'); }
   catch (e) { rejected = e.message; }
   check(rejected.includes('allowlist') && fetchCalls.length === 0,
-    'broker: a non-Wikipedia URL is rejected by the allowlist before any fetch');
+    'broker: a non-allowlisted URL (the Wikidata SPARQL endpoint) is rejected by the allowlist before any fetch');
   rejected = '';
   try { await K.brokerFetch('http://en.wikipedia.org/w/api.php?action=query'); } catch (e) { rejected = e.message; }
   check(rejected.includes('https'), 'broker: plain http is refused');

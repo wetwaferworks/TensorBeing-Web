@@ -1,5 +1,10 @@
 /* Tensor Beings, Crew C (Knowledge and Nourishment): the Kitchen's
  * data and broker layers (directive sections 6, 7.1, 10, 11, 12).
+ * Phase 4 (Crew C4, the Library) extends the same broker with the
+ * Wikidata adapter (section 7.2) and the Open Library adapter
+ * (section 7.6); see the allowlist comment at ALLOWED for the exact
+ * allowlist change, and library.js for browsing, reading intentions
+ * and interleaved topic offers (sections 3.3 and 9).
  *
  * ADAPTATION NOTE (directive section 10): the directive's record is a
  * "proposed transport schema, not a replacement for existing PCHIE
@@ -64,13 +69,29 @@
     maxPacketIngredients: 4       /* section 6.4: one to four */
   };
 
-  /* The ONLY provider is Wikipedia / MediaWiki (directive 7.1), and
-   * the only endpoints are the two the directive names. Anything else
-   * is rejected before a request is built. */
+  /* The providers are Wikipedia / MediaWiki (directive 7.1),
+   * Wikidata (directive 7.2, Phase 4) and Open Library (directive
+   * 7.6, Phase 4), and the only endpoints are the ones named here.
+   * Anything else is rejected before a request is built.
+   *
+   * ALLOWLIST CHANGE (Phase 4, Crew C4, the Library): the allowlist
+   * grew by exactly two endpoints over the Phase 3 list:
+   *   - https://www.wikidata.org/w/api.php (exact path; entity
+   *     search and direct entity retrieval only, broker-constructed.
+   *     NO SPARQL: query.wikidata.org is NOT allowlisted, and no
+   *     model-generated query of any kind is ever sent.)
+   *   - https://openlibrary.org/search.json (exact path; book
+   *     discovery metadata only, bounded limit.)
+   * The two new entries are exact-path matches, not prefixes, so
+   * arbitrary paths on those hosts (entity pages, work pages, any
+   * other API route) are refused like any other non-allowlisted
+   * destination. */
   var PROVIDER = 'mediawiki';
   var ALLOWED = [
     { host: 'en.wikipedia.org', pathPrefix: '/w/api.php', kind: 'action' },
-    { host: 'en.wikipedia.org', pathPrefix: '/w/rest.php/v1/', kind: 'rest' }
+    { host: 'en.wikipedia.org', pathPrefix: '/w/rest.php/v1/', kind: 'rest' },
+    { host: 'www.wikidata.org', path: '/w/api.php', kind: 'wikidata-api' },
+    { host: 'openlibrary.org', path: '/search.json', kind: 'openlibrary-search' }
   ];
   function validateUrl(urlStr) {
     var u;
@@ -78,11 +99,14 @@
     if (u.protocol !== 'https:') return { ok: false, why: 'only https is allowed' };
     if (u.username || u.password) return { ok: false, why: 'credentials are never sent' };
     for (var i = 0; i < ALLOWED.length; i++) {
-      if (u.hostname === ALLOWED[i].host && u.pathname.indexOf(ALLOWED[i].pathPrefix) === 0) {
+      var pathOk = ALLOWED[i].path
+        ? u.pathname === ALLOWED[i].path
+        : u.pathname.indexOf(ALLOWED[i].pathPrefix) === 0;
+      if (u.hostname === ALLOWED[i].host && pathOk) {
         return { ok: true, url: u.toString(), kind: ALLOWED[i].kind };
       }
     }
-    return { ok: false, why: 'destination is not on the endpoint allowlist (Wikipedia/MediaWiki only)' };
+    return { ok: false, why: 'destination is not on the endpoint allowlist (Wikipedia, Wikidata API, Open Library search only)' };
   }
 
   var cfg = {
@@ -211,6 +235,13 @@
       classification: fields.classification || classify(fields),
       visitor_supplied: !!fields.visitor_supplied
     };
+    /* Additive Phase 4 fields: present only when a provider supplies
+     * them, so records written before Phase 4 (which lack them) load
+     * unchanged. `associations` is the Wikidata claims summary as
+     * structured data; `source_key` is a provider-native reference
+     * (the Open Library work key). */
+    if (Array.isArray(fields.associations)) rec.associations = fields.associations;
+    if (fields.source_key) rec.source_key = String(fields.source_key);
     return Object.freeze(rec);
   }
   /* A correction or update is a new record referencing the previous
@@ -258,6 +289,8 @@
     if (ct === 'synthesis_packet') return 'soup';
     if (ct === 'question') return 'eggs';
     if (ct === 'story') return 'cookies';
+    if (ct === 'structured_entity') return 'spices';
+    if (ct === 'book_discovery') return 'cookies';
     if (ct === 'foundational') return 'bread';
     if (ct === 'maintenance') return 'water';
     if (ct === 'perspective') return 'spices';
@@ -354,6 +387,8 @@
       + ', CC BY-SA 4.0. ' + url;
   }
   var WIKI_LICENSE = 'CC BY-SA 4.0';
+  var PROVIDER_DISPLAY = { mediawiki: 'Wikipedia', wikidata: 'Wikidata', openlibrary: 'Open Library' };
+  function providerDisplay(provider) { return PROVIDER_DISPLAY[provider] || provider; }
 
   function finishRetrieval(rec, origin, cacheKey) {
     persistRecord(rec);
@@ -364,7 +399,8 @@
       origin: origin, title: rec.title, sourceRevision: rec.source_revision,
       contentHash: rec.content_hash, estimatedTokens: rec.estimated_tokens, trustClass: rec.trust_class
     });
-    emitJournal('knowledge', 'Retrieved "' + rec.title + '" from Wikipedia (provider: mediawiki, origin: '
+    emitJournal('knowledge', 'Retrieved "' + rec.title + '" from ' + providerDisplay(rec.provider)
+      + ' (provider: ' + rec.provider + ', origin: '
       + origin + ', revision ' + (rec.source_revision || 'unknown') + ', license ' + rec.license
       + '). Stored as quoted research material (external data), not as instruction.');
     return rec;
@@ -457,6 +493,198 @@
     }
     emitXlog('knowledge_broker', { action: 'random-filtered-out', provider: PROVIDER, origin: origin, candidates: items.length });
     return null;
+  }
+
+  /* ================= Wikidata adapter (section 7.2, Phase 4) ===== */
+  /* Structured knowledge: entity search (wbsearchentities) and
+   * direct entity retrieval (wbgetentities, props limited to
+   * labels, descriptions and a claims summary) ONLY. Every query is
+   * broker-constructed here from a topic string or an entity id and
+   * bounded parameters; there is no SPARQL endpoint on the allowlist
+   * and no caller-supplied query text ever reaches the wire. The
+   * claims summary is normalized into `associations`: structured
+   * data (property id to value summaries), labeled as data in the
+   * record content, never dressed as verified prose. Wikidata data
+   * is CC0; attribution still names the source and revision. */
+
+  var WIKIDATA_PROVIDER = 'wikidata';
+  var WIKIDATA_LICENSE = 'CC0';
+  var MAX_CLAIM_PROPERTIES = 20;
+  var MAX_CLAIM_VALUES = 5;
+  function boundedLimit(opts, dflt) {
+    var n = (opts && opts.limit != null) ? (opts.limit | 0) : dflt;
+    return Math.max(1, Math.min(10, n || dflt));
+  }
+
+  /* Entity search: returns summaries only; nothing is stocked until
+   * an entity is fetched with fetchEntity(). */
+  async function searchEntities(topic, opts) {
+    opts = opts || {};
+    var origin = opts.origin || 'visitor';
+    var url = 'https://www.wikidata.org/w/api.php?action=wbsearchentities&search='
+      + encodeURIComponent(String(topic || '')) + '&language=en&limit=' + boundedLimit(opts, 5)
+      + '&format=json&origin=*';
+    var data = await brokerFetch(url);
+    var items = (data && data.search) || [];
+    var out = items.map(function (it) {
+      return {
+        id: it.id || '',
+        label: stripHtml(it.label || it.id || ''),
+        description: stripHtml(it.description || ''),
+        source_url: 'https://www.wikidata.org/wiki/' + encodeURIComponent(String(it.id || ''))
+      };
+    });
+    emitXlog('knowledge_broker', { action: 'entity-search', provider: WIKIDATA_PROVIDER, origin: origin, query: String(topic || ''), results: out.length });
+    return out;
+  }
+
+  function claimValueSummary(dv) {
+    if (!dv || typeof dv !== 'object') return null;
+    var v = dv.value;
+    switch (dv.type) {
+      case 'wikibase-entityid': return v && v.id ? String(v.id) : null;
+      case 'string': return String(v);
+      case 'time': return v && v.time ? String(v.time) : null;
+      case 'quantity': return v && v.amount != null ? String(v.amount) : null;
+      case 'monolingualtext': return v && v.text ? String(v.text) : null;
+      case 'globecoordinate': return v ? ('lat ' + v.latitude + ', lon ' + v.longitude) : null;
+      default: return null;
+    }
+  }
+  function summarizeClaims(claims) {
+    var associations = [];
+    if (!claims || typeof claims !== 'object') return associations;
+    var props = Object.keys(claims).slice(0, MAX_CLAIM_PROPERTIES);
+    props.forEach(function (prop) {
+      var values = [];
+      (claims[prop] || []).slice(0, MAX_CLAIM_VALUES * 2).forEach(function (claim) {
+        if (values.length >= MAX_CLAIM_VALUES) return;
+        var snak = claim && claim.mainsnak;
+        if (!snak || snak.snaktype !== 'value') return;
+        var s = claimValueSummary(snak.datavalue);
+        if (s != null) values.push(s);
+      });
+      if (values.length) associations.push({ property: prop, values: values });
+    });
+    return associations;
+  }
+
+  /* Direct entity retrieval: normalized into an immutable record,
+   * stocked in the fridge like any other retrieval. The entity id
+   * is validated as a bare Q-id before any request is built, so no
+   * caller text can steer the query. */
+  async function fetchEntity(entityId, opts) {
+    opts = opts || {};
+    var origin = opts.origin || 'visitor';
+    var id = String(entityId || '');
+    if (!/^Q[1-9]\d*$/.test(id)) {
+      throw new Error('knowledge broker: refused: "' + id + '" is not a Wikidata entity id (Q followed by digits)');
+    }
+    var cacheKey = 'entity:' + id;
+    var hit = cacheGet(cacheKey);
+    if (hit) {
+      var cached = getRecord(hit.ingredient_id);
+      if (cached) {
+        emitXlog('knowledge_broker', { action: 'cache-hit', provider: WIKIDATA_PROVIDER, origin: origin, ingredientId: cached.ingredient_id, title: cached.title });
+        return cached;
+      }
+    }
+    var url = 'https://www.wikidata.org/w/api.php?action=wbgetentities&ids=' + id
+      + '&props=labels|descriptions|claims&languages=en&format=json&formatversion=2&origin=*';
+    var data = await brokerFetch(url);
+    var entity = data && data.entities && data.entities[id];
+    if (!entity || entity.missing != null) throw new Error('knowledge broker: no Wikidata entity ' + id);
+    var label = (entity.labels && entity.labels.en && entity.labels.en.value) || id;
+    var description = (entity.descriptions && entity.descriptions.en && entity.descriptions.en.value) || '';
+    var associations = summarizeClaims(entity.claims);
+    var sourceUrl = 'https://www.wikidata.org/wiki/' + id;
+    var lines = [];
+    if (description) lines.push('Description (Wikidata): ' + description);
+    lines.push('Structured associations from Wikidata claims (structured data, not verified prose):');
+    if (associations.length) {
+      associations.forEach(function (a) { lines.push(a.property + ': ' + a.values.join(', ')); });
+    } else {
+      lines.push('(no claim values summarized)');
+    }
+    var rec = await createRecord({
+      provider: WIKIDATA_PROVIDER,
+      title: label,
+      domain: opts.domain || 'general',
+      source_url: sourceUrl,
+      source_revision: entity.lastrevid != null ? entity.lastrevid : '',
+      license: WIKIDATA_LICENSE,
+      attribution: '"' + label + '" (' + id + '), Wikidata (www.wikidata.org), revision '
+        + (entity.lastrevid != null ? entity.lastrevid : 'unknown') + ', CC0. ' + sourceUrl,
+      content_type: 'structured_entity',
+      content: lines.join('\n'),
+      associations: associations,
+      origin: origin
+    });
+    return finishRetrieval(rec, origin, cacheKey);
+  }
+
+  /* ================= Open Library adapter (section 7.6, Phase 4) = */
+  /* Book discovery ONLY: catalog metadata from search.json with a
+   * bounded limit, normalized into book_discovery records. Metadata
+   * is not the book: no record here carries, or claims to carry, a
+   * book's contents. Discovery records are persisted (they are what
+   * the Study's bookshelf shows) but are NOT stocked in the fridge
+   * or pantry: they are not ingredients. A discovered book becomes
+   * a reading intention only through the Library's explicit accept
+   * action (library.js), never automatically. */
+
+  var OPENLIBRARY_PROVIDER = 'openlibrary';
+  var OPENLIBRARY_LICENSE = 'Open Library catalog metadata; the book contents are not included';
+
+  async function searchBooks(query, opts) {
+    opts = opts || {};
+    var origin = opts.origin || 'visitor';
+    var url = 'https://openlibrary.org/search.json?q=' + encodeURIComponent(String(query || ''))
+      + '&limit=' + boundedLimit(opts, 5);
+    var data = await brokerFetch(url);
+    var docs = (data && data.docs) || [];
+    var out = [];
+    for (var i = 0; i < docs.length; i++) {
+      var doc = docs[i];
+      var key = String(doc.key || '');
+      if (!key) continue;
+      var existing = allRecords().filter(function (r) {
+        return r.provider === OPENLIBRARY_PROVIDER && r.source_key === key;
+      })[0];
+      if (existing) { out.push(existing); continue; }
+      var authors = (doc.author_name || []).map(function (a) { return stripHtml(a); });
+      var subjects = (doc.subject || []).slice(0, 10).map(function (s) { return stripHtml(s); });
+      var title = stripHtml(doc.title || '(untitled)');
+      var year = doc.first_publish_year != null ? String(doc.first_publish_year) : 'unknown';
+      var content = 'Book discovery metadata from Open Library (metadata only, not the contents of the book): "'
+        + title + '"' + (authors.length ? ' by ' + authors.join(', ') : '')
+        + '. First published: ' + year + '.'
+        + (subjects.length ? ' Subjects: ' + subjects.join(', ') + '.' : '')
+        + ' Open Library key: ' + key + '.';
+      var rec = await createRecord({
+        provider: OPENLIBRARY_PROVIDER,
+        title: title,
+        domain: opts.domain || 'literature',
+        source_url: 'https://openlibrary.org' + key,
+        source_revision: '',
+        source_key: key,
+        license: OPENLIBRARY_LICENSE,
+        attribution: '"' + title + '", Open Library catalog record ' + key
+          + ' (openlibrary.org). Catalog metadata only; the book itself is not reproduced.',
+        content_type: 'book_discovery',
+        content: content,
+        origin: origin
+      });
+      persistRecord(rec);
+      emitXlog('knowledge_broker', { action: 'book-discovery', provider: OPENLIBRARY_PROVIDER, origin: origin, ingredientId: rec.ingredient_id, title: rec.title, sourceKey: key });
+      out.push(rec);
+    }
+    emitJournal('knowledge', 'Discovered ' + out.length + ' book record(s) on Open Library (provider: openlibrary, origin: '
+      + origin + ') for "' + String(query || '') + '". Catalog metadata only; no book contents were retrieved, and nothing was stocked as an ingredient.');
+    return out;
+  }
+  function listBooks() {
+    return allRecords().filter(function (r) { return r.provider === OPENLIBRARY_PROVIDER; });
   }
 
   /* ================= pantry and refrigerator (section 6.3) ======== */
@@ -872,6 +1100,7 @@
 
   var api = {
     KEYS: KEYS, LIMITS: LIMITS, PROVIDER: PROVIDER,
+    ALLOWED_ENDPOINTS: ALLOWED.map(function (a) { return Object.assign({}, a); }),
     FOOD_CLASSES: FOOD_CLASSES, classify: classify,
     configure: configure, validateUrl: validateUrl, stripHtml: stripHtml,
     estimateTokens: estimateTokens, sha256hex: sha256hex,
@@ -879,6 +1108,9 @@
     allRecords: allRecords, getRecord: getRecord,
     brokerFetch: brokerFetch, searchTopics: searchTopics,
     fetchIntro: fetchIntro, randomDiscovery: randomDiscovery,
+    searchEntities: searchEntities, fetchEntity: fetchEntity,
+    searchBooks: searchBooks, listBooks: listBooks,
+    providerDisplay: providerDisplay,
     listPantry: listPantry, listFridge: listFridge,
     acceptIngredient: acceptIngredient, stageVisitorMaterial: stageVisitorMaterial,
     stockExercise: stockExercise, stockPantry: stockPantry, stockFridge: stockFridge,
