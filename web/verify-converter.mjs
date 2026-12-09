@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/* verify-converter.mjs — headless verification of the Tensorpets-Web
+/* verify-converter.mjs — headless verification of the Tensor Beings — Web Edition
    converter core. Loads web/converter.js, the exact file the page loads
    before app.js, and drives the same code path the page's converter demo
    drives (syntheticTensors -> quantizeModel -> recomputeGeneration, plus

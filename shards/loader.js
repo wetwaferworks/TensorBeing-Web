@@ -1,4 +1,4 @@
-/* loader.js - .nq2 shard loader for Tensorpets-Web (see SHARD-SPEC.md).
+/* loader.js - .nq2 shard loader for Tensor Beings — Web Edition (see SHARD-SPEC.md).
  *
  * Plain JS, ES module, no dependencies, no build step. Runs in browsers and
  * in Node >= 18 (tests). No Emscripten, no framework.

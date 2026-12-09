@@ -1,4 +1,4 @@
-/* TensorBeing artstudio.js , the Art Studio's web surface (Phase 2,
+/* Tensor Beings artstudio.js , the Art Studio's web surface (Phase 2,
  * Crew D). The web wears the native shape: this module mirrors the
  * engine's art module (engine-wasm/src/pchie/art.c) op for op, so a
  * canvas built here from an ordered op list replays to the same pixels

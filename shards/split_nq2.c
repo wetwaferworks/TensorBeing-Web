@@ -1,4 +1,4 @@
-/* split_nq2.c - reference .nq2 shard splitter for Tensorpets-Web.
+/* split_nq2.c - reference .nq2 shard splitter for Tensor Beings — Web Edition.
  *
  * Reads an NTSE .nq2 pack (uniform family flag 8, UDEC family flag 32; both
  * share one container skeleton, see SHARD-SPEC.md), validates the container

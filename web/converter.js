@@ -1,4 +1,4 @@
-/* Tensorpets-Web converter.js — the genuine .nq2 converter core, shared by
+/* Tensor Beings — Web Edition converter.js — the genuine .nq2 converter core, shared by
    the page (loaded before web/app.js) and the headless verification script
    (web/verify-converter.mjs, which loads this same file under Node).
    Dependency-free; no DOM, no window: pure functions only.
