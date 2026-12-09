@@ -99,12 +99,13 @@ ctx.beingRenameCat('being-deliberate', ctx.rngFromSeed(noriSeed), noriSeed);
 check(ctx.state.cat.name === 'Nori', 'rename: the seeded draw renamed her Miso -> Nori');
 check(ctx.state.cat.renames === 1, 'rename: the rename counter moves to 1');
 check(ctx.state.cat.nameSince >= sinceBefore, 'rename: her tenure clock restarts with the new name');
-check(app.el('catPlate').textContent === 'Nori \u00B7 Chief Purring Officer',
-  'rename: the gold nameplate over her bed follows');
+check(ctx.house.catPlate === 'Nori \u00B7 Chief Purring Officer',
+  'rename: the gold nameplate over her bed follows (house.catPlate, the canvas scene\'s record)');
 check(app.el('catCardName').textContent === 'Nori', 'rename: the cat card follows');
 check(ctx.catSVG().includes('aria-label="Nori the cat'), 'rename: her sprite\u2019s aria-label follows');
-check(app.el('catInRoom').title.includes('Nori'), 'rename: her room tooltip follows');
-check(app.el('catStage').innerHTML.includes('Nori'), 'rename: the living sprite in the room is re-rendered under the new name');
+check(ctx.catEl().title.includes('Nori'), 'rename: her room tooltip follows');
+check(ctx.house.catPlate.includes('Nori') && ctx.catSVG().includes('Nori'),
+  'rename: the living scene record (nameplate + sprite aria) is re-rendered under the new name');
 const renEv = lastX('cat_rename');
 check(renEv && renEv.data.from === 'Miso' && renEv.data.to === 'Nori' && renEv.data.kept === false
   && renEv.data.seed === noriSeed && renEv.data.origin === 'being-deliberate',

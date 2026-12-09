@@ -33,8 +33,8 @@ const xlog = (t) => app.xlogOf(t);
 const lastX = (t) => { const l = xlog(t); return l[l.length - 1]; };
 
 /* ---- the reflection surfaces are the page's own markup ---- */
-check(!!app.el('mirrorCanvas') && app.el('mirrorCanvas').hasAttribute('hidden'),
-  'page: the room scene carries the mirror glass canvas, hidden until a look reflects');
+check(!!app.el('houseCanvas') && ctx.house.mirrorReflection === false,
+  'page: the room scene is the house canvas; its mirror glass shows no reflection until a look reflects (house.mirrorReflection)');
 check(!!app.el('mirrorPanelCanvas') && !!app.el('mirrorViewWrap')
   && app.el('mirrorViewWrap').hasAttribute('hidden'),
   'page: the Reflect panel carries a mirror view, hidden until the first successful look');
@@ -71,15 +71,15 @@ check(boxU.includes('the being sees itself') && boxU.includes('UNDECIDED')
   'mirror (UNDECIDED): the panel shows the body and invents no description over it');
 check(ctx.mirrorSeen === true && app.el('mirrorViewWrap').hidden === false,
   'mirror: a successful look paints the reflection and unhides the panel mirror view');
-check(app.el('mirrorCanvas').hidden === true,
+check(ctx.house.mirrorReflection === false,
   'mirror: the room glass stays empty while the being is not standing at the mirror');
 ctx.beingPlace = 'mirror';
 ctx.bodyDraw();
-check(app.el('mirrorCanvas').hidden === false,
-  'mirror: standing at the mirror, the glass shows the reflection');
+check(ctx.house.mirrorReflection === true,
+  'mirror: standing at the mirror, the glass shows the reflection (drawn in the actor pass)');
 ctx.beingPlace = 'home';
 ctx.bodyDraw();
-check(app.el('mirrorCanvas').hidden === true,
+check(ctx.house.mirrorReflection === false,
   'mirror: walking away empties the glass again (the panel view keeps the last look)');
 const subU = ctx.appearancePonderSubject();
 check(!!subU && subU.subject === 'whether to visit the closet next'

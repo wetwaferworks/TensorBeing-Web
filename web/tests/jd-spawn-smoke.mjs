@@ -15,6 +15,13 @@
  * body and the dream port unchanged (the body even gained a 'door'
  * pose for the answering, asserted below as a bonus check).
  *
+ * Pixel House Engine campaign (2026-12-09): the scene is a canvas
+ * now, so the checks that read JD's DOM element read the scene
+ * records instead (house.jdVisible, house.doorOpen, and, at
+ * integration, house.jdPos for the movement check, whose DOM
+ * reference the integration lane missed; the assertion's meaning
+ * is unchanged: logic position and rendered position agree).
+ *
  * Run: node web/tests/jd-spawn-smoke.mjs [path/to/app.js]
  */
 import { loadApp, makeChecker, sleep } from './harness.mjs';
@@ -81,11 +88,10 @@ const ansEv = lastX('deliberate');
 check(ansEv && ansEv.data.knockPending === true && ansEv.data.answeredKnock === true
   && ansEv.data.jdInRoom === true,
   'answer: the answering cycle\u2019s log record flags the knock, the answer, and his presence');
-const jdEl = app.el('jdInRoom');
-check(jdEl.hidden === false && ctx.VISITORS.jd.pos.x === 39 && ctx.VISITORS.jd.pos.y === 47,
-  'answer: his avatar stands just inside the door, visible');
-check(app.el('doorOpenG').style.display === '' && app.el('doorClosedG').style.display === 'none',
-  'answer: the door stands open');
+check(ctx.house.jdVisible === true && ctx.VISITORS.jd.pos.x === 39 && ctx.VISITORS.jd.pos.y === 47,
+  'answer: his avatar stands just inside the door, visible (house.jdVisible: his engine actor is spawned)');
+check(ctx.house.doorOpen === true,
+  'answer: the door stands open (the front-door piece\'s open state)');
 check(roomLogHas('answered the door'), 'answer: the greeting is in the room log');
 check(ctx.bodyPose === 'door' || ctx.AvatarState.Posture === 'reach',
   'answer (bonus, post-body): the being\u2019s body takes the door pose as it opens the door');
@@ -97,7 +103,7 @@ check(jdScore.why.includes('JD is in the room'), 'presence: its rationale says w
 
 /* ---- movement: targets land, the floor clamps ---- */
 ctx.moveVisitor('jd', 60, 60);
-check(ctx.VISITORS.jd.pos.x === 60 && ctx.VISITORS.jd.pos.y === 60 && jdEl.style.left === '60%',
+check(ctx.VISITORS.jd.pos.x === 60 && ctx.VISITORS.jd.pos.y === 60 && ctx.house.jdPos && ctx.house.jdPos.x === 60 && ctx.house.jdPos.y === 60,
   'movement: a walk target lands where it was given');
 ctx.moveVisitor('jd', 200, 0);
 check(ctx.VISITORS.jd.pos.x === 96 && ctx.VISITORS.jd.pos.y === 29,
@@ -130,10 +136,10 @@ check(ctx.beingPlace === 'jd', 'speech: the being comes over to where he is stan
 
 /* ---- stepping out ---- */
 ctx.jdStepOut();
-check(ctx.VISITORS.jd.state === 'away' && jdEl.hidden === true && lastX('jd_despawn'),
-  'leave: he steps out, the avatar hides, and the leaving is logged');
+check(ctx.VISITORS.jd.state === 'away' && ctx.house.jdVisible === false && lastX('jd_despawn'),
+  'leave: he steps out, the avatar despawns, and the leaving is logged');
 check(!regIds().includes('jdvisit'), 'leave: the presence activity leaves the registry with him');
-check(app.el('doorClosedG').style.display === '' && app.el('doorOpenG').style.display === 'none',
+check(ctx.house.doorOpen === false,
   'leave: the door is closed again behind him');
 
 /* ---- while away, his in-room powers are gone ---- */

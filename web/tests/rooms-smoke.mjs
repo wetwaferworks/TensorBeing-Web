@@ -157,9 +157,9 @@ const savedV1 = JSON.stringify(v1State);
 const app2 = await loadApp({ storage: { 'tensorpets-web-state-v1': savedV1 } });
 check(app2.ctx.state.schemaVersion === 2,
   'migration: a save with no schemaVersion loads as v1 and migrates to schema version 2');
-check(app2.ctx.state.artHung.length === 14 && app2.ctx.state.artHung[0] === 'art-keep'
+check(app2.ctx.state.artHung.length === 15 && app2.ctx.state.artHung[0] === 'art-keep'
   && app2.ctx.state.artHungAt[0] === 12345,
-  'migration: the two-slot hanging survives, padded to the 14-slot table in its original slot');
+  'migration: the two-slot hanging survives, padded to the unified 15-slot table in its original slot');
 check(app2.ctx.state.xlog[0].data.originClass === 'VISITOR_SUGGESTED'
   && app2.ctx.state.xlog[1].data.originClass === 'ENVIRONMENT_TRIGGERED'
   && app2.ctx.state.xlog[1].data.outcome === 'pending',
@@ -173,35 +173,36 @@ check(Array.isArray(app2.ctx.state.furniture) && app2.ctx.state.furniture.length
 /* ---- JD's gallery ruling: per-room slots, studio easels ---- */
 const perRoom = {};
 ctx.GALLERY_SLOTS.forEach((sl) => { perRoom[sl.room] = (perRoom[sl.room] || 0) + 1; });
-check(ctx.GALLERY_SLOTS.length === 14 && perRoom.art === 4
+check(ctx.GALLERY_SLOTS.length === 15 && perRoom.art === 4 && perRoom.living === 3
   && Object.keys(ctx.ROOMS).every((r) => perRoom[r] >= 2 && perRoom[r] <= 4),
-  'gallery: 14 display slots total, four in the Art Studio, two to three in every other room');
-check(new Set(ctx.GALLERY_SLOTS.map((sl) => sl.id)).size === 14,
+  'gallery: 15 display slots total (unified registry), four in the Art Studio, three in the Living Room, two in every other room');
+check(new Set(ctx.GALLERY_SLOTS.map((sl) => sl.id)).size === 15,
   'gallery: slot ids are unique and room-keyed (' + ctx.GALLERY_SLOTS.map((sl) => sl.id).join(', ') + ')');
-check([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13].every((i) => !!app.el('wallArt' + i + 'G')),
-  'gallery: every slot in the table has its frame group in the scene');
+check(ctx.GALLERY_SLOTS.every((sl, i) => ctx.ensureFurniture().some((f) => f.kind === 'gallery-slot' && f.slot === i && f.id === 'slot-' + sl.id)),
+  'gallery: every slot in the unified table has its placement record (its frame in the canvas scene)');
 
 /* ---- furniture placement records (JD's roadmap note) ---- */
 const furn = ctx.ensureFurniture();
 check(furn.every((f) => f.id && f.kind && f.room && typeof f.x === 'number' && typeof f.y === 'number'),
   'furniture: every placement record carries a stable id, kind, room and position');
-check(ctx.DEFAULT_FURNITURE_PLACEMENTS.filter((f) => f.kind === 'display-easel').length === 2
-  && ctx.DEFAULT_FURNITURE_PLACEMENTS.filter((f) => f.kind === 'display-easel').every((f) => f.room === 'art' && f.display === true),
-  'furniture: the Art Studio holds two additional display easels beyond the working easel');
+check(ctx.DEFAULT_FURNITURE_PLACEMENTS.filter((f) => f.kind === 'gallery-slot' && f.slotKind === 'display-easel').length === 2
+  && ctx.DEFAULT_FURNITURE_PLACEMENTS.filter((f) => f.kind === 'gallery-slot' && f.slotKind === 'display-easel').every((f) => f.room === 'art' && f.display === true),
+  'furniture: the Art Studio holds two display easels as gallery slot records, beyond the working easel');
 check(['pantry', 'fridge', 'stove', 'table'].every((k) =>
   furn.some((f) => f.room === 'kitchen' && f.affordance === k)),
   'furniture: the Kitchen carries pantry, fridge, stove and table as affordance placeholder records (no knowledge logic)');
-check(furn.filter((f) => f.kind === 'gallery-slot').length === 14
+check(furn.filter((f) => f.kind === 'gallery-slot').length === 15
   && furn.filter((f) => f.kind === 'station').length === 11,
   'furniture: gallery slots and stations are placement records in the same model');
 check(furn.filter((f) => f.kind === 'station').every((f) => {
   const a = ctx.ANCHORS[f.station];
   return a && Math.abs(f.x - Math.round(a.x * 6.4)) <= 1 && Math.abs(f.y - Math.round(a.y * 4.8)) <= 1;
 }), 'furniture: station placement records agree with the room anchors they describe');
-const layerKids = app.el('furnitureLayer').children.length;
-check(layerKids >= 8 && app.el('furnitureLayer').innerHTML.includes('data-furniture="prop-sofa"')
-  && app.el('furnitureLayer').innerHTML.includes('data-furniture="prop-fridge"'),
-  'furniture: the scene prop layer renders from the records (' + layerKids + ' prop groups, sofa and fridge among them)');
+ctx.renderFurniture();
+const layerRecs = ctx.house.furnitureRecords;
+check(layerRecs.length >= 8 && layerRecs.some((f) => f.id === 'prop-sofa')
+  && layerRecs.some((f) => f.id === 'prop-fridge'),
+  'furniture: the scene prop layer is built from the records (' + layerRecs.length + ' placement records, sofa and fridge among them; they register as engine pieces when the engine is present)');
 ctx.saveNow();
 const savedNow = ctx.localStorage.getItem('tensorpets-web-state-v1');
 const app3 = await loadApp({ storage: { 'tensorpets-web-state-v1': savedNow } });

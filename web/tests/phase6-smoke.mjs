@@ -65,9 +65,9 @@ const check = makeChecker('phase6 smoke');
   v1.artHung = Array.from({ length: 17 }, (_, i) => 'art-' + i);
   v1.artHungAt = Array.from({ length: 17 }, (_, i) => 100 + i);
   const a = await loadApp({ storage: { 'tensorpets-web-state-v1': JSON.stringify(v1) } });
-  check(a.ctx.state.artHung.length === 14 && a.ctx.state.artOverflowArchive.length === 3
-    && a.ctx.state.artOverflowArchive[2].artId === 'art-16',
-    'F-3: migration archives overflow hangings (17 stored, 14 slotted, 3 archived) instead of dropping them');
+  check(a.ctx.state.artHung.length === 15 && a.ctx.state.artOverflowArchive.length === 2
+    && a.ctx.state.artOverflowArchive[1].artId === 'art-16',
+    'F-3: migration archives overflow hangings (17 stored, 15 slotted, 2 archived) instead of dropping them');
 }
 
 /* ================= snapshots: create, verify, restore ================= */
