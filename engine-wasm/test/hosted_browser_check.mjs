@@ -9,26 +9,24 @@
  * origin (CDP Fetch interception fulfils the page's own files from
  * this repository; every other request goes to the real network).
  *
- * Mode A (the live route, nothing about GitHub intercepted):
- * the manifest and tokenizer stages must complete same-origin, the
- * GitHub API release index must resolve, and the first shard fetch
- * must be refused by the browser with the documented CORS error
- * (MissingAllowOriginHeader on the release-storage payload hop),
- * ending at a status line that names the missing
- * Access-Control-Allow-Origin header. That refusal is the expected
- * result today: it is GitHub's hosting policy, not a loader defect
- * (shards/HOSTING.md, "Browser CORS diagnosis").
+ * Mode A (the live route, nothing about the mirror intercepted):
+ * the manifest, tokenizer and shards all come from the live
+ * Hugging Face mirror (JaydeeWetwork/tensorbeing-packs), the
+ * CORS-clean host JD chose after the GitHub diagnosis
+ * (shards/HOSTING.md, "Browser CORS diagnosis" and "Hugging Face
+ * mirror"). The same unmodified page code must download, verify,
+ * assemble and bind the pack, ending at "Pack bound". This is the
+ * route the deployed site ships; Mode A is its browser proof.
  *
- * Mode B (the machinery, bytes reachable): the API index and the
- * asset host are fulfilled locally with the release's real shard
- * bytes (TPW_SHARDS_DIR, default ~/workspace/bench-tmp/qwen3-web/
- * shards-qwen25), simulating exactly the CORS-clean asset host the
- * route needs. The same unmodified page code must then download,
- * verify, assemble and bind the pack, genInit must accept it, and
- * a bounded chat act is attempted through the page's own dispatch
- * (its completion is reported, not required: sampled decode speed
- * is a separate, known wall). Skipped, loudly, when the shard
- * bytes are not on disk.
+ * Mode B (the machinery, bytes served locally): the mirror URLs
+ * are fulfilled locally with the release's real bytes (shards from
+ * TPW_SHARDS_DIR, default ~/workspace/bench-tmp/qwen3-web/
+ * shards-qwen25; the manifest and tokenizer from this repository),
+ * so the full bind plus a bounded chat act through the page's own
+ * dispatch can be exercised without the network. The chat act's
+ * completion is reported, not required: sampled decode speed is a
+ * separate, known wall. Skipped, loudly, when the shard bytes are
+ * not on disk.
  *
  * Bench accommodations, none of which touch what is proven: the
  * bench Chromium requires the Hatch WebGL domain-policy switches
@@ -37,11 +35,13 @@
  * built from the https_proxy environment variable, with certificate
  * errors ignored because that proxy intercepts TLS with a private
  * CA this Chromium does not trust. CORS enforcement is independent
- * of both and remains fully in force (Mode A is the proof of that).
+ * of both and remains fully in force (the page origin here is a
+ * different origin from the mirror, so every mirror fetch is a
+ * real cross-origin fetch).
  *
  * Usage: node engine-wasm/test/hosted_browser_check.mjs
- * Exit 0 = Mode A held, and Mode B held or was skipped for missing
- * local shard bytes.
+ * Exit 0 = Mode A bound the pack over the live mirror route, and
+ * Mode B held or was skipped for missing local shard bytes.
  */
 import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -58,7 +58,7 @@ const CHROME = process.env.TPW_CHROME || '/opt/meta-chromium/chrome';
 const SHARDS_DIR = process.env.TPW_SHARDS_DIR
   || path.join(os.homedir(), 'workspace', 'bench-tmp', 'qwen3-web', 'shards-qwen25');
 const ORIGIN = 'https://tensorpets-proof.invalid';
-const ASSET_HOST = 'https://assets.tensorpets-proof.invalid';
+const MIRROR_BASE = 'https://huggingface.co/JaydeeWetwork/tensorbeing-packs/resolve/main';
 const SHOT_DIR = path.join(os.tmpdir(), 'tpw-browser-check');
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -168,19 +168,13 @@ async function launch({ modeB }) {
   const netLog = [];
   const rawSend = (method, params) => ws.send(JSON.stringify({ id: ++seq, method, params, sessionId }));
 
-  const manifest = JSON.parse(readFileSync(path.join(REPO, 'shards', 'manifests', '5ffe91cf6e137a3d.manifest.json'), 'utf8'));
-  const syntheticIndex = {
-    tag_name: 'weights-qwen2.5-1.5b-u4-v1',
-    assets: manifest.shards.map((s) => ({ name: s.file, url: ASSET_HOST + '/' + s.file })),
-  };
   async function fulfill(params, code, type, body, corsClean) {
     const headers = [{ name: 'Content-Type', value: type }];
     /* A fulfilled response still passes through the browser's CORS
-     * checks for fetch(). The two cross-origin stand-ins must send
-     * the header their real counterparts are defined by here: the
-     * real api.github.com sends Access-Control-Allow-Origin: *,
-     * and the Mode B asset host is by construction the CORS-clean
-     * mirror whose absence Mode A documents. */
+     * checks for fetch(). The Mode B mirror stand-in must send the
+     * header the real mirror is defined by here: Hugging Face file
+     * downloads answer with Access-Control-Allow-Origin (echo at
+     * the resolve hop, * at the storage hop). */
     if (corsClean) headers.push({ name: 'Access-Control-Allow-Origin', value: '*' });
     rawSend('Fetch.fulfillRequest', {
       requestId: params.requestId, responseCode: code,
@@ -191,14 +185,14 @@ async function launch({ modeB }) {
   async function onPaused(params) {
     const url = params.request.url;
     try {
-      if (modeB && url.startsWith(ASSET_HOST + '/')) {
-        const name = decodeURIComponent(url.slice(ASSET_HOST.length + 1));
-        const file = path.join(SHARDS_DIR, name);
-        if (!file.startsWith(SHARDS_DIR) || !existsSync(file)) return fulfill(params, 404, 'text/plain', 'no local shard', true);
-        return fulfill(params, 200, 'application/octet-stream', await readFile(file), true);
-      }
-      if (modeB && url.includes('api.github.com/repos/wetwaferworks/TensorBeing-Web/releases/tags/')) {
-        return fulfill(params, 200, 'application/json', JSON.stringify(syntheticIndex), true);
+      if (modeB && url.startsWith(MIRROR_BASE + '/')) {
+        const name = decodeURIComponent(url.slice(MIRROR_BASE.length + 1));
+        let file = null;
+        if (name.endsWith('.nq2s')) file = path.join(SHARDS_DIR, name);
+        else if (name.endsWith('.manifest.json')) file = path.join(REPO, 'shards', 'manifests', name);
+        else if (name === 'tokenizer-qwen2.5.qwt1') file = path.join(REPO, 'engine-wasm', 'test', 'tok-vectors', 'qwen25.qwt');
+        if (!file || !existsSync(file)) return fulfill(params, 404, 'text/plain', 'no local mirror file: ' + name, true);
+        return fulfill(params, 200, name.endsWith('.json') ? 'application/json' : 'application/octet-stream', await readFile(file), true);
       }
       if (url.startsWith(ORIGIN + '/')) {
         let rel = decodeURIComponent(new URL(url).pathname);
@@ -222,7 +216,7 @@ async function launch({ modeB }) {
     } else if (m.method === 'Network.loadingFailed' || m.method === 'Network.responseReceived') {
       const p = m.params || {};
       const u = (p.response && p.response.url) || '';
-      if (/github/.test(u) || m.method === 'Network.loadingFailed') {
+      if (/github|huggingface/.test(u) || m.method === 'Network.loadingFailed') {
         netLog.push({ method: m.method, url: u.slice(0, 100),
           status: p.response && p.response.status,
           errorText: p.errorText, cors: p.corsErrorStatus && p.corsErrorStatus.corsError });
@@ -242,8 +236,7 @@ async function launch({ modeB }) {
   await sleep(500);
   const patterns = [{ urlPattern: ORIGIN + '/*', requestStage: 'Request' }];
   if (modeB) {
-    patterns.unshift({ urlPattern: ASSET_HOST + '/*', requestStage: 'Request' });
-    patterns.unshift({ urlPattern: 'https://api.github.com/repos/wetwaferworks/TensorBeing-Web/releases/tags/*', requestStage: 'Request' });
+    patterns.unshift({ urlPattern: MIRROR_BASE + '/*', requestStage: 'Request' });
   }
   await send('Fetch.enable', { patterns });
   await send('Network.enable');
@@ -282,8 +275,7 @@ async function waitForApp(s) {
 
 async function driveLoad(s, capMs) {
   /* A MutationObserver records every status line, so fast early
-   * stages (same-origin manifest and tokenizer) cannot slip past
-   * the poll loop unrecorded. */
+   * stages cannot slip past the poll loop unrecorded. */
   await s.evaluate(`(() => {
     window.__statusLog = [];
     const el = document.getElementById('genPackStatus');
@@ -313,31 +305,36 @@ async function driveLoad(s, capMs) {
 }
 
 /* ---------------- Mode A: the live route ---------------- */
-console.log('--- Mode A: the hosted Load pack in a real browser, live GitHub route ---');
+console.log('--- Mode A: the hosted Load pack in a real browser, live Hugging Face mirror route ---');
 {
   const s = await launch({ modeB: false });
   try {
     check(await waitForApp(s), 'Mode A: the page loaded and the engine bridge is live');
-    const r = await driveLoad(s, 180000);
+    const t0 = Date.now();
+    const r = await driveLoad(s, 1200000);
     for (const line of r.transcript) console.log('  status| ' + line);
     check(r.transcript.some((l) => /Fetching the release manifest/.test(l)),
       'Mode A: the manifest stage fired');
     check(r.transcript.some((l) => /tokenizer table/.test(l)),
-      'Mode A: the tokenizer stage fired (same-origin table, verified by the page)');
-    check(r.outcome === 'refused' && /Access-Control-Allow-Origin/.test(r.transcript[r.transcript.length - 1] || ''),
-      'Mode A: the load stopped at the first shard and the status line names the missing CORS header');
-    const corsKill = s.netLog.filter((e) => e.method === 'Network.loadingFailed' && e.cors === 'MissingAllowOriginHeader');
-    check(corsKill.length >= 1,
-      'Mode A: the browser network log shows the CORS kill (MissingAllowOriginHeader) on the release-storage hop');
-    const apiOk = s.netLog.some((e) => e.method === 'Network.responseReceived' && /api\.github\.com/.test(e.url) && e.status === 200);
-    check(apiOk, 'Mode A: the GitHub API release index itself resolved in the browser (HTTP 200, CORS-clean)');
+      'Mode A: the tokenizer stage fired (mirror table, verified by the page)');
+    check(r.transcript.some((l) => /Downloading the hosted pack: shard/.test(l)),
+      'Mode A: the shard stage fired against the live mirror');
+    check(r.outcome === 'bound',
+      'Mode A: Load pack bound the hosted pack in the browser over the live mirror (' + ((Date.now() - t0) / 1000).toFixed(1) + 's)');
+    check(r.snap && r.snap.bound === true && r.snap.ready === true,
+      'Mode A: genPack.bound is set and genReady() reports the engine ready (genInit accepted the pack)');
+    const hfOk = s.netLog.some((e) => e.method === 'Network.responseReceived' && /huggingface\.co/.test(e.url) && (e.status === 200 || e.status === 302));
+    check(hfOk, 'Mode A: the mirror answered in the browser (huggingface.co response received)');
+    const corsKill = s.netLog.filter((e) => e.method === 'Network.loadingFailed' && e.cors);
+    check(corsKill.length === 0,
+      'Mode A: no CORS kill anywhere in the browser network log');
     const shot = await s.screenshot('mode-a.png');
     console.log('  screenshot: ' + shot);
   } finally { s.close(); }
 }
 
-/* ---------------- Mode B: the machinery with reachable bytes ---------------- */
-console.log('--- Mode B: the same page code, shard bytes served by a CORS-clean host (local release bytes) ---');
+/* ---------------- Mode B: the machinery with locally served mirror bytes ---------------- */
+console.log('--- Mode B: the same page code, mirror URLs fulfilled locally with the release\u2019s real bytes ---');
 {
   const manifest = JSON.parse(readFileSync(path.join(REPO, 'shards', 'manifests', '5ffe91cf6e137a3d.manifest.json'), 'utf8'));
   const missing = manifest.shards.filter((sh) => !existsSync(path.join(SHARDS_DIR, sh.file)));
