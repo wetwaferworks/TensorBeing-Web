@@ -711,6 +711,45 @@ function createEngineBridge(opts) {
     },
 
 
+    /* ---- hemisphere seating (Phase 2, live integration) ---- */
+    /* Two distinct paths, labelled honestly everywhere they surface:
+     * seat() is the harness's NATIVE seat path (tpw_being_seat ->
+     * pchie_being_session_seat): it streams and verifies the pack and
+     * SEALS every seat (left, right, metacognate) in the session
+     * journal. seatUdec() is the adapter-level directed bind
+     * (tpw_being_seat_udec): it deep-verifies a UDEC pack and binds it
+     * into both hemispheres, but it is NOT journal-sealed; no seat
+     * records are written, and it must never be described as sealed.
+     * packPath is a memfs name already fed via memfsAdd. A pack the
+     * engine cannot run is never presented as a live seat by either
+     * path: seating a pack whose architecture has no forward pass in
+     * this engine (today: Nemotron and Qwen3 packs) seats the weights
+     * in the harness only; it does not make that architecture
+     * runnable, and callers must say so. */
+    seatAvailable: function () {
+      return !!ex && typeof ex.tpw_being_seat === 'function' && typeof ex.tpw_being_seat_udec === 'function';
+    },
+    seat: function (packPath) {
+      var bad = needSession('tpw_being_seat'); if (bad) return bad;
+      if (typeof ex.tpw_being_seat !== 'function') return { ok: false, missing: true, error: 'tpw_being_seat export missing' };
+      var rc = withStr(packPath, function (pp) { return ex.tpw_being_seat(pp); });
+      if (rc !== 0) return fail('tpw_being_seat');
+      return { ok: true, path: 'native', sealed: true, packPath: packPath };
+    },
+    seatUdec: function (packPath) {
+      var bad = needSession('tpw_being_seat_udec'); if (bad) return bad;
+      if (typeof ex.tpw_being_seat_udec !== 'function') return { ok: false, missing: true, error: 'tpw_being_seat_udec export missing' };
+      var rc = withStr(packPath, function (pp) { return ex.tpw_being_seat_udec(pp); });
+      if (rc !== 0) return fail('tpw_being_seat_udec');
+      return { ok: true, path: 'adapter-bind', sealed: false, packPath: packPath };
+    },
+    /* The engine's own live journal recompute: 1 match, 0 mismatch,
+     * -1 no session. */
+    beingVerify: function () {
+      if (!ex || !sessionOpen || typeof ex.tpw_being_verify !== 'function') return -1;
+      return ex.tpw_being_verify();
+    },
+
     /* ---- art studio ---- */
     /* The session's studio (native art module): a deterministic
      * pixel-art canvas whose pixels are a pure function of its ordered
