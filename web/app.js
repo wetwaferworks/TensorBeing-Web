@@ -989,12 +989,11 @@ var BED_PILLOWS = [
 function defaultBed(){ return { blanket:'#7A4FD0', pillow:'#FFF4E0' }; }
 function renderBed(){
   var b = state.bed || defaultBed();
-  var bl = document.getElementById('bedBlanket');
-  if (bl) bl.setAttribute('fill', b.blanket);
-  var sh = document.getElementById('bedBlanketShade');
-  if (sh) sh.setAttribute('fill', bodyShade(b.blanket, 1.22));
-  var pi = document.getElementById('bedPillow');
-  if (pi) pi.setAttribute('fill', b.pillow);
+  /* The bed's colors ride to the scene on the Art A bed piece
+   * (arg {blanket, pillow}); house.bedColors is the record the
+   * scene keeps of them, shade included. */
+  house.bedColors = { blanket: b.blanket, pillow: b.pillow, shade: bodyShade(b.blanket, 1.22) };
+  houseRefreshBedPiece();
   [['blanketSwatches','blanket'], ['pillowSwatches','pillow']].forEach(function(pair){
     var box = document.getElementById(pair[0]);
     if (!box) return;
@@ -1283,15 +1282,6 @@ function beingHangArt(origin){
 /* ---- rendering: the easel miniature, the wall frames, the gallery ---- */
 var WALL_SLOT_RECTS = GALLERY_SLOTS.map(function(sl){ return sl.rect; });
 var EASEL_ART_RECT = { x:47, y:201, w:56, h:45 };
-function artSvgCells(art, rect){
-  var cw = rect.w / ART_W, ch = rect.h / ART_H, s = '';
-  for (var y = 0; y < ART_H; y++) for (var x = 0; x < ART_W; x++) {
-    s += '<rect x="' + (rect.x + x * cw).toFixed(1) + '" y="' + (rect.y + y * ch).toFixed(1)
-      + '" width="' + (cw + 0.4).toFixed(1) + '" height="' + (ch + 0.4).toFixed(1)
-      + '" fill="' + art.palette.colors[art.grid[y][x]] + '"/>';
-  }
-  return s;
-}
 function drawArtCanvas(cv, art, scale){
   if (!cv || !art) return;
   cv.width = ART_W * scale; cv.height = ART_H * scale;
@@ -1303,16 +1293,18 @@ function drawArtCanvas(cv, art, scale){
   }
 }
 function renderArt(){
-  var eg = document.getElementById('easelArtG');
-  if (eg) eg.innerHTML = (state.art && state.art.length)
-    ? artSvgCells(state.art[state.art.length - 1], EASEL_ART_RECT) : '';
+  /* The easel miniature and the wall frames are engine pieces and
+   * slots now: house.easelArtId and house.slotArtIds are the
+   * scene's record of what hangs where, and houseSyncSlotArt
+   * pushes each hung piece to the engine (setSlotArt) as a canvas
+   * rendered by this same art renderer (drawArtCanvas). */
+  house.easelArtId = (state.art && state.art.length) ? state.art[state.art.length - 1].id : null;
+  house.slotArtIds = [];
   for (var i = 0; i < GALLERY_SLOT_COUNT; i++) {
-    var g = document.getElementById('wallArt' + i + 'G');
-    if (!g) continue;
-    var id = state.artHung ? state.artHung[i] : null;
-    var art = id ? (state.art || []).filter(function(a){ return a.id === id; })[0] : null;
-    g.innerHTML = art ? artSvgCells(art, WALL_SLOT_RECTS[i]) : '';
+    house.slotArtIds.push(state.artHung ? (state.artHung[i] || null) : null);
+    houseSyncSlotArt(i);
   }
+  houseSyncEaselArt();
   var line = document.getElementById('artCountLine');
   if (line) {
     var hungN = (state.artHung || []).filter(Boolean).length;
@@ -1969,6 +1961,20 @@ function bodyExpression(){
   if (emo('Anxiety') >= 170 || emo('Fear') >= 170) { e.eyes = 'wide'; e.mouth = 'wavy'; e.shoulders = 'tense'; }
   else if (emo('Anger') >= 170) { e.eyes = 'angled'; e.mouth = 'flat'; e.shoulders = 'tense'; }
   if (moodInfo().word === 'Sleepy') { e.eyes = 'half'; e.speed = Math.min(e.speed, 0.8); }
+  /* Art Crew B's expressionFor hook (Pixel House Engine campaign):
+   * when PXH.chars is loaded, its PURE reader of the emotion state
+   * picks the eye/mouth variants, and this composer draws them at
+   * its existing eye/mouth steps (drawEye / drawMouth carry the
+   * variant shapes). Read-only on emotion state; posture,
+   * shoulders, speed and indicator stay this function's own.
+   * Lying poses keep their closed eye regardless (the composer's
+   * sleep override downstream). Absent PXH.chars, the table above
+   * stands exactly as before. */
+  var pxhChars = (typeof window !== 'undefined' && window.PXH && window.PXH.chars) || null;
+  if (pxhChars && typeof pxhChars.expressionFor === 'function') {
+    var xf = pxhChars.expressionFor(state.emotions);
+    if (xf && xf.eyes && xf.mouth) { e.eyes = xf.eyes; e.mouth = xf.mouth; }
+  }
   return e;
 }
 function drawEye(ctx, x, y, shape){
@@ -1982,6 +1988,10 @@ function drawEye(ctx, x, y, shape){
   else if (shape === 'angled') { bodyRect(ctx, x, y, 2, 3, E); bodyRect(ctx, x - 1, y - 1, 3, 1, E); }
   else if (shape === 'sad') { bodyRect(ctx, x, y + 1, 2, 2, E); bodyRect(ctx, x + 1, y, 1, 1, E); }
   else if (shape === 'closed') { bodyRect(ctx, x, y + 1, 3, 1, E); }
+  /* Art B expressionFor variants, drawn per its composer hook spec */
+  else if (shape === 'open') { bodyRect(ctx, x, y, 2, 3, E); bodyRect(ctx, x, y, 1, 1, W); }
+  else if (shape === 'calm') { bodyRect(ctx, x, y + 1, 2, 2, E); }
+  else if (shape === 'narrow') { bodyRect(ctx, x, y + 1, 2, 1, E); bodyRect(ctx, x, y - 1, 2, 1, E); }
 }
 function drawMouth(ctx, x, y, shape){
   var E = '#241335';
@@ -1991,6 +2001,10 @@ function drawMouth(ctx, x, y, shape){
   else if (shape === 'frown') { bodyRect(ctx, x + 1, y, 2, 1, E); bodyRect(ctx, x, y + 1, 1, 1, E); bodyRect(ctx, x + 3, y + 1, 1, 1, E); }
   else if (shape === 'o') { bodyRect(ctx, x + 1, y, 2, 2, E); }
   else if (shape === 'wavy') { bodyRect(ctx, x, y, 1, 1, E); bodyRect(ctx, x + 1, y + 1, 1, 1, E); bodyRect(ctx, x + 2, y, 1, 1, E); bodyRect(ctx, x + 3, y + 1, 1, 1, E); }
+  /* Art B expressionFor variants, drawn per its composer hook spec */
+  else if (shape === 'soft') { bodyRect(ctx, x + 1, y + 1, 2, 1, E); }
+  else if (shape === 'small') { bodyRect(ctx, x + 1, y + 2, 2, 1, E); }
+  else if (shape === 'open') { bodyRect(ctx, x + 1, y, 2, 2, E); }
 }
 
 /* ---- poses (Brief sections 4 and 8) ----
@@ -2407,7 +2421,7 @@ function bodyComposeLying(ctx, pal, outfit, expr){
 
 /* ---- drawing to the room ---- */
 function bodyDraw(){
-  var cv = document.getElementById('beingCanvas');
+  var cv = beingCanvasEl();
   if (!cv || !cv.getContext) return;
   var key = bodyComposeKey();
   if (key !== bodyCacheKey) { bodyCompose(); bodyCacheKey = key; }
@@ -4080,9 +4094,8 @@ function appearancePonderSubject(){
  * did not produce: no placeholder face, no invented reflection. */
 function paintMirrorReflection(){
   if (mirrorPainting) return;
-  var roomCv = document.getElementById('mirrorCanvas');
   var panelCv = document.getElementById('mirrorPanelCanvas');
-  if (!roomCv && !panelCv) return;
+  if (!panelCv) return;
   mirrorPainting = true;
   if (!mirrorOff) {
     mirrorOff = document.createElement('canvas');
@@ -4098,7 +4111,7 @@ function paintMirrorReflection(){
   bodyCompose(); /* restore bodyOff to the room's own view */
   bodyCacheKey = bodyComposeKey();
   bodyDraw(); /* re-blit the room view (its mirror hook is guarded) */
-  [roomCv, panelCv].forEach(function(cv){
+  [panelCv].forEach(function(cv){
     if (!cv || !cv.getContext) return;
     var c2 = cv.getContext('2d');
     if (!c2) return;
@@ -4117,8 +4130,11 @@ function paintMirrorReflection(){
   mirrorPainting = false;
 }
 function refreshMirrorGlass(){
-  var cv = document.getElementById('mirrorCanvas');
-  if (cv) cv.hidden = !(mirrorSeen && beingPlace === 'mirror');
+  /* The scene mirror's glass is on the house canvas now: the
+   * actor pass draws the reflection while this flag stands (see
+   * drawBeingActor). The Reflect panel's mirror view is separate
+   * and unchanged. */
+  house.mirrorReflection = !!(mirrorSeen && beingPlace === 'mirror');
 }
 /* The reflective handlers return a one-line summary (used by the room's
  * "what it's been up to" log); their panel output is unchanged. */
@@ -4759,25 +4775,365 @@ function furnitureInRoom(roomId){
  * plant in the Meditation Space. Station furniture and gallery
  * frames are SVG groups whose positions the same records describe;
  * the rooms battery checks the two never drift apart. */
-function furnitureShape(f){
-  var x = f.x, y = f.y;
-  switch (f.kind) {
-    case 'sofa': return '<g data-furniture="' + f.id + '"><rect x="' + (x-62) + '" y="' + (y-16) + '" width="124" height="30" rx="9" fill="#5B3FA0"/><rect x="' + (x-62) + '" y="' + (y-26) + '" width="124" height="16" rx="8" fill="#6E45BE"/><rect x="' + (x-8) + '" y="' + (y-24) + '" width="4" height="36" fill="#4A2C80"/></g>';
-    case 'chair': return '<g data-furniture="' + f.id + '"><rect x="' + (x-20) + '" y="' + (y-12) + '" width="40" height="24" rx="7" fill="#7A4FD0"/><rect x="' + (x-20) + '" y="' + (y-22) + '" width="40" height="13" rx="6" fill="#8F63E0"/></g>';
-    case 'bookshelf': return '<g data-furniture="' + f.id + '"><rect x="' + (x-32) + '" y="' + (y-11) + '" width="64" height="22" rx="3" fill="#5A3A22"/><rect x="' + (x-28) + '" y="' + (y-7) + '" width="7" height="14" fill="#FF6B9D"/><rect x="' + (x-19) + '" y="' + (y-7) + '" width="7" height="14" fill="#FFD93C"/><rect x="' + (x-10) + '" y="' + (y-7) + '" width="7" height="14" fill="#7BD88F"/><rect x="' + (x+2) + '" y="' + (y-7) + '" width="7" height="14" fill="#4CC9F0"/><rect x="' + (x+12) + '" y="' + (y-7) + '" width="7" height="14" fill="#FF9A3C"/><rect x="' + (x+21) + '" y="' + (y-7) + '" width="7" height="14" fill="#A970FF"/></g>';
-    case 'fridge': return '<g data-furniture="' + f.id + '"><rect x="' + (x-17) + '" y="' + (y-26) + '" width="34" height="52" rx="4" fill="#B9A6E0"/><line x1="' + (x-17) + '" y1="' + (y-6) + '" x2="' + (x+17) + '" y2="' + (y-6) + '" stroke="#5B3FA0" stroke-width="3"/><rect x="' + (x+9) + '" y="' + (y-22) + '" width="4" height="10" rx="2" fill="#5B3FA0"/></g>';
-    case 'pantry': return '<g data-furniture="' + f.id + '"><rect x="' + (x-15) + '" y="' + (y-26) + '" width="30" height="52" rx="3" fill="#6E452A"/><line x1="' + (x) + '" y1="' + (y-26) + '" x2="' + (x) + '" y2="' + (y+26) + '" stroke="#4A2C15" stroke-width="3"/><circle cx="' + (x-5) + '" cy="' + y + '" r="2.5" fill="#FFD93C"/><circle cx="' + (x+5) + '" cy="' + y + '" r="2.5" fill="#FFD93C"/></g>';
-    case 'stove': return '<g data-furniture="' + f.id + '"><rect x="' + (x-28) + '" y="' + (y-13) + '" width="56" height="26" rx="4" fill="#3D2A63"/><circle cx="' + (x-13) + '" cy="' + y + '" r="7" fill="#170B2C"/><circle cx="' + (x+13) + '" cy="' + y + '" r="7" fill="#170B2C"/><circle cx="' + (x-13) + '" cy="' + y + '" r="3" fill="#E25822"/><circle cx="' + (x+13) + '" cy="' + y + '" r="3" fill="#E25822"/></g>';
-    case 'table': return '<g data-furniture="' + f.id + '"><ellipse cx="' + x + '" cy="' + y + '" rx="38" ry="13" fill="#5A3A22"/><ellipse cx="' + x + '" cy="' + (y-3) + '" rx="34" ry="11" fill="#6E452A"/></g>';
-    case 'display-easel': return '<g data-furniture="' + f.id + '"><path d="M' + x + ' ' + (y-24) + ' L' + (x-16) + ' ' + (y+22) + ' L' + (x-9) + ' ' + (y+22) + ' L' + (x+1) + ' ' + (y-12) + ' L' + (x+11) + ' ' + (y+22) + ' L' + (x+18) + ' ' + (y+22) + ' Z" fill="#6E452A" opacity="0.85"/><rect x="' + (x-15) + '" y="' + (y-22) + '" width="30" height="24" rx="2" fill="#4A3566"/><rect x="' + (x-12) + '" y="' + (y-19) + '" width="24" height="18" fill="#2A1A4A"/></g>';
-    case 'plant': return '<g data-furniture="' + f.id + '"><rect x="' + (x-8) + '" y="' + (y) + '" width="16" height="12" rx="2" fill="#B5651D"/><path d="M' + x + ' ' + y + ' q-10 -14 -16 -15 q3 10 8 14 q-8 -2 -12 2 q8 5 14 2 q-1 6 3 10 q4 -6 3 -13z" fill="#3E9B4F"/></g>';
-    default: return '';
+function renderFurniture(){
+  /* The prop layer is engine pieces now, built from the same
+   * placement records (houseBuildPieces); the records are the
+   * data model, exactly as before. */
+  house.furnitureRecords = ensureFurniture();
+  houseBuildPieces();
+}
+
+/* ================= The Pixel House Engine scene =================
+ * The home is drawn by the micro engine (house-engine.js) on one
+ * canvas: rooms from the floor plan, furniture as Art A pieces,
+ * gallery frames as engine slots, and the being / Miso / JD as
+ * engine actors. PRESENTATION ONLY: every behavior (travel timing,
+ * Deliberate, cat logic, knock flow, journal, seals) is the page's
+ * existing machinery; this section only changes how things are
+ * drawn, how actors render and move, and where clicks resolve.
+ * Fail-soft like the wasm bridge: with PXH absent (or the canvas
+ * unavailable) the page runs exactly as before, minus the picture.
+ *
+ * Camera: the engine's follow (lerp, clamped, no snap) tracks the
+ * being actor at all times, so watch mode , the stream's face ,
+ * is a calm, composed frame. Nothing in this section registers
+ * per-frame work beyond the engine's own loop: actors and pieces
+ * register once at build; slot art and the bed piece re-register
+ * only when their content changes. */
+var house = {
+  available: false, engine: null, canvas: null, error: null,
+  beingPos: { x: 320, y: 317 },     /* world px ground point */
+  beingFlip: false,
+  misoFacing: 'right', misoDrawn: null, misoSpriteKey: '',
+  catPlate: '', catBowl: { food: 0.25, dirt: 0.12, water: 0.85 },
+  jdVisible: false, jdFacing: 'down',
+  doorOpen: false, knockPendingFx: false, knockShakeUntil: 0,
+  slotArtIds: [], easelArtId: null, bedColors: null,
+  propIds: [], furnitureRecords: [],
+  mirrorReflection: false,
+  slotDressing: function(i){ return i % 7; }  /* Art B motif index; 6 is blank paper */
+};
+function pxh(){ return (typeof window !== 'undefined' && window.PXH) || null; }
+function pxhArtA(){ var P = pxh(); return (P && P.artA) || null; }
+function pxhChars(){ var P = pxh(); return (P && P.chars) || null; }
+/* The being's composed body canvas (32x48): bodyDraw() renders the
+ * page's own body composer into it; the engine actor blits it. */
+var beingCv = null;
+function beingCanvasEl(){
+  if (!beingCv) {
+    beingCv = document.createElement('canvas');
+    beingCv.width = 32; beingCv.height = 48;
+  }
+  return beingCv;
+}
+/* A classList/style shim standing where the old DOM actor element
+ * stood: the page's presentation classes (pondering, resting,
+ * sleeping, dreaming; the cat's pounce/run/knead/bob/hidden/desk)
+ * keep their bookkeeping here, and the actor draws read them. */
+function pinShim(){
+  var classes = {};
+  return { style: {}, hidden: true, title: '', _classes: classes,
+    classList: {
+      add: function(c){ classes[c] = true; },
+      remove: function(c){ delete classes[c]; },
+      toggle: function(c, f){ if (f === undefined) f = !classes[c]; if (f) classes[c] = true; else delete classes[c]; return !!f; },
+      contains: function(c){ return !!classes[c]; }
+    },
+    addEventListener: function(){}, removeEventListener: function(){} };
+}
+var beingPin = pinShim();
+function beingPinEl(){ return beingPin; }
+var catPin = pinShim();
+var jdPin = pinShim();
+/* Room art direction (the art study's room language): wall tint,
+ * floor wash, floor style per room. The meditation values are Art
+ * Crew A's: wall #D8CCB4, wash rgba(40,24,60,0.16) , study-room
+ * language, dimmer and calmer. */
+var ROOM_ART = {
+  bedroom:    { wall:'#E9C4C0', wash:'rgba(176,58,91,0.10)',  floor:'plank' },
+  living:     { wall:'#F0D9A8', wash:'rgba(185,122,66,0.10)', floor:'plank' },
+  study:      { wall:'#B9BDC9', wash:'rgba(24,20,48,0.18)',   floor:'plank' },
+  art:        { wall:'#DDD0EE', wash:'rgba(110,69,190,0.08)', floor:'plank' },
+  meditation: { wall:'#D8CCB4', wash:'rgba(40,24,60,0.16)',   floor:'plank' },
+  kitchen:    { wall:'#F7E8C8', wash:null,                    floor:'diamond' }
+};
+function houseWorld(){
+  var rooms = Object.keys(ROOMS).map(function(id){
+    var rp = GALLERY_ROOM_PIXELS[id], a = ROOM_ART[id];
+    return { id: id, x: rp.x, y: rp.y, w: rp.w, h: rp.h,
+             wall: a.wall, wash: a.wash, floor: a.floor, name: ROOMS[id].label };
+  });
+  var doorways = ROOM_DOORWAYS.map(function(d){
+    var px = Math.round(d.at.x * 6.4), py = Math.round(d.at.y * 4.8);
+    var vertical = (Math.abs(d.at.x - 33.6) < 0.01 || Math.abs(d.at.x - 67.2) < 0.01);
+    return vertical ? { x: px - 3, y: py - 14, w: 6, h: 28 } : { x: px - 14, y: py - 3, w: 28, h: 6 };
+  });
+  var A = pxhArtA();
+  var decals = [];
+  if (A) {
+    decals.push(function(k){ A.paintRug(k, 320, 317); });
+    decals.push(function(k){ A.paintBedroomRug(k, 95, 238); });
+    decals.push(function(k){ A.paintRunner(k, 262, 128, 116, 322); });
+    decals.push(function(k){ A.paintCushion(k, 505, 316); });
+    decals.push(function(k){ A.paintDrops(k, 24, 448); });
+    decals.push(function(k){ A.paintStaircase(k, 378, 438); });  /* south-east base of the living column; the house continues */
+    if (A.paintKitchenRunner && A.paintKitchenRunner.length >= 3)
+      decals.push(function(k){ A.paintKitchenRunner(k, 452, 442); });  /* parameterized form only; the no-arg study form keeps its own coords */
+  }
+  var wallItems = [];
+  if (A) {
+    wallItems.push(function(k){ A.paintWallLamp(k, 250, 8); });
+    wallItems.push(function(k){ A.paintWallLamp(k, 400, 8); });
+  }
+  return {
+    w: 640, h: 480, rooms: rooms, doorways: doorways,
+    frontDoor: { x: 235, y: 2, painter: paintHouseFrontDoor },
+    windows: [ { x: 296, y: 4, w: 56, h: 28 }, { x: 64, y: 4, w: 56, h: 28 } ],
+    slots: GALLERY_SLOTS.map(function(sl){ return { x: sl.rect.x, y: sl.rect.y, w: sl.rect.w, h: sl.rect.h }; }),
+    decals: decals, wallItems: wallItems,
+    light: { windows: [ { x: 296, y: 4, w: 56, h: 28, dx: 16, dy: 68 }, { x: 64, y: 4, w: 56, h: 28, dx: 16, dy: 68 } ],
+             lamps: [ { x: 254, y: 14, r: 52 }, { x: 404, y: 14, r: 52 } ],
+             glows: [ { x: 519, y: 62, r: 44, color: '#4CC9F0', alpha: 0.10 } ] }
+  };
+}
+/* The front door, painted by the engine's doors layer: Art A's
+ * door, a gold glow while a knock is pending, a 1px shake while
+ * the knock sound lands, and the dark opening while JD is in. */
+function paintHouseFrontDoor(k, x, y){
+  var shake = (house.knockShakeUntil && Date.now() < house.knockShakeUntil) ? 1 : 0;
+  if (house.knockPendingFx) k.R(x - 6 + shake, y - 4, 44, 56, 'rgba(255,217,60,0.35)');
+  if (house.doorOpen) {
+    k.R(x - 3, y - 3, 38, 52, '#8A5A30'); k.OR(x - 3, y - 3, 38, 52);
+    k.R(x + shake, y, 32, 46, '#170B2C'); k.OR(x + shake, y, 32, 46);
+    k.R(x + shake, y + 38, 32, 8, 'rgba(255,217,60,0.25)');
+    return;
+  }
+  var A = pxhArtA();
+  if (A && A.paintFrontDoor) A.paintFrontDoor(k, x + shake, y);
+  else { k.R(x + shake, y, 32, 46, '#6E452A'); k.OR(x + shake, y, 32, 46); }
+}
+/* Station -> Art A piece, and where each piece stands (world px
+ * top-left). The kitchen stove affordance rides on the
+ * kitchenCounter piece (Art A split kitchenStove out, but the
+ * counter retains its burner top; the stove is NOT placed
+ * separately, or the burners would double). */
+var STATION_PIECES = { closet:'closet', mirror:'mirror', computer:'computerDesk',
+  contemplate:'contemplateDesk', easel:'easelMain', beingbed:'bed',
+  catbed:'catBed', catbowl:'bowls', cattoys:'toyBox', catlitter:'litterBox' };
+var PROP_PIECES = { sofa:'sofa', chair:'chair', bookshelf:'bookshelf', fridge:'fridge',
+  pantry:'pantry', stove:'kitchenCounter', table:'kitchenTable', plant:'plant' };
+var HOUSE_PIECE_SPOTS = {
+  closet:{x:24,y:16}, mirror:{x:166,y:12}, computerDesk:{x:455,y:40},
+  contemplateDesk:{x:455,y:186}, easelMain:{x:40,y:326}, bed:{x:14,y:196},
+  catBed:{x:263,y:428}, bowls:{x:488,y:444}, toyBox:{x:391,y:428}, litterBox:{x:52,y:442},
+  sofa:{x:258,y:252}, chair:{x:379,y:250}, bookshelf:{x:432,y:104}, fridge:{x:437,y:338},
+  pantry:{x:591,y:326}, kitchenCounter:{x:440,y:388}, kitchenTable:{x:570,y:418}, plant:{x:446,y:342}
+};
+function houseBuildPieces(){
+  var eng = house.engine, A = pxhArtA();
+  if (!eng) return;
+  house.propIds.forEach(function(id){ eng.removePiece(id); });
+  house.propIds = [];
+  if (!A || !A.PIECES) return;
+  ensureFurniture().forEach(function(f){
+    var pieceId = null;
+    if (f.kind === 'station') pieceId = STATION_PIECES[f.station];
+    else if (PROP_PIECES[f.kind]) pieceId = PROP_PIECES[f.kind];
+    if (!pieceId || !A.PIECES[pieceId]) return;
+    var spot = HOUSE_PIECE_SPOTS[pieceId];
+    if (!spot) return;
+    var p = A.PIECES[pieceId];
+    var id = 'piece-' + f.id;
+    /* Adaptation (noted for the coordinator): the engine's
+     * addPiece string-painter path expects PIECES entries to be
+     * painter FUNCTIONS, but Art A's PIECES entries are
+     * {w, h, base, paint(k, arg)} objects. The integration wraps
+     * each piece's paint in the function shape the engine takes;
+     * the piece draws in its own local coords either way. */
+    var spec = { id: id, painter: function(k, x, y, arg){ p.paint(k, arg); },
+                 x: spot.x, y: spot.y, w: p.w, h: p.h, base: spot.y + p.base };
+    if (pieceId === 'bed') { var b = state.bed || defaultBed(); spec.arg = { blanket: b.blanket, pillow: b.pillow }; }
+    eng.addPiece(spec);
+    house.propIds.push(id);
+  });
+}
+/* The being's ground point, in ANCHORS percent in, world px
+ * recorded: travelTo's legs set the engine actor's target with the
+ * speed that lands it when the leg timer lands. */
+function setBeingGround(ptPct, legSec){
+  var wx = ptPct.x * 6.4, wy = ptPct.y * 4.8;
+  house.beingPos = { x: wx, y: wy };
+  var actor = house.engine && house.engine.actor('being');
+  if (actor) {
+    var dist = Math.hypot(wx - actor.x, wy - actor.y);
+    actor.speed = legSec > 0 ? Math.max(24, dist / legSec) : 240;
+    actor.target = { x: wx, y: wy };
+  }
+  positionBeingOverlays();
+}
+function positionBeingOverlays(){
+  var x = house.beingPos.x / 6.4, y = house.beingPos.y / 4.8;
+  [['beingCaption', 15], ['sleepZ', 13], ['dreamFrag', 17]].forEach(function(pair){
+    var el = document.getElementById(pair[0]);
+    if (el) { el.style.left = x + '%'; el.style.top = Math.max(2, y - pair[1]) + '%'; }
+  });
+}
+/* ---- actor draws ---- */
+function drawBeingActor(ctx, sx, sy, tSec){
+  var foot = (bodyPoseDef().posture === 'sit') ? 40 : 37;  /* the study's feet anchoring */
+  ctx.fillStyle = 'rgba(20,8,30,0.30)';
+  if (typeof ctx.ellipse === 'function') { ctx.beginPath(); ctx.ellipse(Math.round(sx), Math.round(sy) - 1, 11, 3, 0, 0, Math.PI * 2); ctx.fill(); }
+  else ctx.fillRect(Math.round(sx) - 11, Math.round(sy) - 2, 22, 3);
+  var cv = beingCanvasEl();
+  if (beingPin.classList.contains('dreaming')) {
+    ctx.fillStyle = 'rgba(255,217,60,0.12)';
+    ctx.fillRect(Math.round(sx) - 18, Math.round(sy) - 50, 36, 52);
+  }
+  if (bodyFacing === 'right' || house.beingFlip) {
+    ctx.save(); ctx.translate(Math.round(sx) + 16, Math.round(sy) - foot); ctx.scale(-1, 1);
+    ctx.drawImage(cv, 0, 0); ctx.restore();
+  } else {
+    ctx.drawImage(cv, Math.round(sx) - 16, Math.round(sy) - foot);
+  }
+  /* The mirror: while the being stands at the mirror after a look,
+   * the scene mirror's glass (Art A's MIRROR_GLASS rect, in the
+   * mirror piece's local coords) shows its reflection , the front
+   * composition from paintMirrorReflection, flipped. Drawn here,
+   * in the actor pass, over the walls layer's mirror piece. */
+  if (house.mirrorReflection && house.engine) {
+    var A = pxhArtA(), g = (A && A.MIRROR_GLASS) || { dx: 3, dy: 3, w: 22, h: 42 };
+    var spot = HOUSE_PIECE_SPOTS.mirror;
+    var gx = spot.x + g.dx - house.engine.camera.x, gy = spot.y + g.dy - house.engine.camera.y;
+    var src = (typeof mirrorOff !== 'undefined' && mirrorOff) ? mirrorOff : cv;
+    ctx.save(); ctx.translate(Math.round(gx) + g.w, Math.round(gy)); ctx.scale(-1, 1);
+    ctx.drawImage(src, 0, 0, src.width, src.height, 0, 0, g.w, g.h);
+    ctx.restore();
   }
 }
-function renderFurniture(){
-  var layer = document.getElementById('furnitureLayer');
-  if (!layer) return;
-  layer.innerHTML = ensureFurniture().map(furnitureShape).join('');
+var MISO_BEHAVIOR_MAP = { nap:'nap', sunbathe:'nap', boxnap:'nap', hide:'hide',
+  distract:'leap', groom:'groom', knead:'knead', purr:'purr', zoomies:'zoomies',
+  scamper:'scamper', laser:'scamper', play:'scamper', seekfood:'watch' };
+function misoBehaviorName(){
+  if (MISO_BEHAVIOR_MAP[catBehavior]) return MISO_BEHAVIOR_MAP[catBehavior];
+  var actor = house.engine && house.engine.actor('miso');
+  if (actor && actor.moving) return 'walk';
+  return 'sit';
+}
+function drawMisoActor(ctx, sx, sy, tSec){
+  var name = misoBehaviorName();
+  house.misoDrawn = name;
+  var C = pxhChars();
+  if (C && C.drawMiso) C.drawMiso(ctx, sx, sy, name, tSec);
+}
+function drawJDActor(ctx, sx, sy, tSec){
+  var C = pxhChars();
+  if (!C || !C.drawJD) return;
+  var actor = house.engine && house.engine.actor('jd');
+  var pose = (actor && actor.moving) ? 'walk' : 'idle';
+  var frame = actor ? Math.floor((actor.walkPhase % 1) * 4) : 0;
+  C.drawJD(ctx, sx, sy, pose, (actor && actor.facing) || 'down', frame);
+}
+/* JD's engine actor follows VISITORS.jd: spawned on answer, gone
+ * on step-out, gliding to his live position on move. */
+function houseSyncJD(direct){
+  var v = VISITORS.jd, eng = house.engine;
+  if (!eng) { house.jdVisible = (v.state === 'inroom'); return; }
+  var actor = eng.actor('jd');
+  if (v.state === 'inroom') {
+    house.jdVisible = true;
+    if (!actor) actor = eng.addActor({ id: 'jd', x: v.pos.x * 6.4, y: v.pos.y * 4.8, speed: 150, draw: drawJDActor });
+    if (direct) { actor.target = null; actor.x = v.pos.x * 6.4; actor.y = v.pos.y * 4.8; }
+    else actor.target = { x: v.pos.x * 6.4, y: v.pos.y * 4.8 };
+  } else {
+    house.jdVisible = false;
+    if (actor) eng.removeActor('jd');
+  }
+}
+/* One slot's scene art: the being's hung artwork (its op-canvas
+ * through the page's own art renderer), or, empty, Art B's slot
+ * motif dressing / blank paper per the slot's dressing state. */
+function houseSyncSlotArt(i){
+  var eng = house.engine;
+  if (!eng) return;
+  var id = state.artHung ? state.artHung[i] : null;
+  var art = id ? (state.art || []).filter(function(a){ return a.id === id; })[0] : null;
+  if (art) {
+    var cv = document.createElement('canvas');
+    drawArtCanvas(cv, art, 2);
+    eng.setSlotArt(i, cv);
+  } else {
+    var C = pxhChars();
+    eng.setSlotArt(i, (C && C.slotMotif) ? C.slotMotif(house.slotDressing(i)) : null);
+  }
+}
+function houseSyncEaselArt(){
+  var eng = house.engine;
+  if (!eng) return;
+  eng.removePiece('easel-art');
+  var art = (state.art && state.art.length) ? state.art[state.art.length - 1] : null;
+  if (!art) return;
+  var cv = document.createElement('canvas');
+  drawArtCanvas(cv, art, 2);
+  eng.addPiece({ id: 'easel-art', cv: cv, x: 54, y: 334, base: 372 });
+}
+function houseRefreshBedPiece(){
+  if (!house.engine || !pxhArtA()) return;
+  houseBuildPieces();  /* the bed piece re-registers with the live colors */
+}
+function houseRefreshBowls(){
+  /* Miso's bowl opacities ride in house.catBowl (renderCat keeps
+   * them); the bowls piece is static art, so the values are the
+   * record the scene keeps, checked by the cat battery. */
+}
+/* Cat spots (the old .catspot groups) as world hit rects. */
+var CATSPOT_HITS = {
+  sun:  { x: 330, y: 250, w: 110, h: 60 },
+  box:  { x: 245, y: 190, w: 75,  h: 55 },
+  post: { x: 140, y: 395, w: 60,  h: 80 }
+};
+function routeHousePick(id){
+  if (!id) return;
+  if (id.indexOf('station:') === 0) { goToStation(id.slice(8), false); return; }
+  if (id.indexOf('catspot:') === 0) { catSpotClick(id.slice(8)); return; }
+  if (id === 'door') { jdKnock(); return; }
+  if (id.indexOf('slot:') === 0) { openSlotFrame(Number(id.slice(5))); return; }
+}
+function openSlotFrame(idx){
+  var id = state.artHung ? state.artHung[idx] : null;
+  if (id) showArtOverlay(id);
+  else roomLog('that frame on the wall is empty; the being hangs what it paints there, by its own choice');
+}
+function buildHouse(){
+  var cv = document.getElementById('houseCanvas');
+  house.canvas = cv || null;
+  var P = pxh();
+  if (!cv || !P || !P.Engine) { house.available = false; return false; }
+  try {
+    var eng = new P.Engine(cv, houseWorld());
+    house.engine = eng;
+    house.available = true;
+    houseBuildPieces();
+    var a = ANCHORS[beingPlace] || ANCHORS.home;
+    house.beingPos = { x: a.x * 6.4, y: a.y * 4.8 };
+    var being = eng.addActor({ id: 'being', x: house.beingPos.x, y: house.beingPos.y, speed: 120, draw: drawBeingActor });
+    eng.camera.target = being;   /* the calm follow: lerp + clamp, never a snap */
+    eng.addActor({ id: 'miso', x: catPos.x * 6.4, y: catPos.y * 4.8, speed: 60, draw: drawMisoActor });
+    STATIONS.forEach(function(st){ eng.addHitRegion({ id: 'station:' + st.id, x: st.hit.x, y: st.hit.y, w: st.hit.w, h: st.hit.h }); });
+    Object.keys(CATSPOT_HITS).forEach(function(spot){
+      var r = CATSPOT_HITS[spot];
+      eng.addHitRegion({ id: 'catspot:' + spot, x: r.x, y: r.y, w: r.w, h: r.h });
+    });
+    eng.addHitRegion({ id: 'door', x: 224, y: 6, w: 66, h: 120 });
+    GALLERY_SLOTS.forEach(function(sl, i){ eng.addHitRegion({ id: 'slot:' + i, x: sl.rect.x, y: sl.rect.y, w: sl.rect.w, h: sl.rect.h }); });
+    for (var i = 0; i < GALLERY_SLOT_COUNT; i++) houseSyncSlotArt(i);
+    houseSyncJD(true);
+    eng.start();  /* returns false, no throw, when rAF is absent (the harness) */
+    return true;
+  } catch (e) {
+    house.available = false;
+    house.error = String((e && e.message) || e);
+    return false;
+  }
 }
 
 var traveling = false;
@@ -4795,9 +5151,8 @@ var PLACE_LABELS = {
   beingbed:'the being\u2019s own bed'
 };
 function travelTo(place, done){
-  var being = document.getElementById('beingInRoom');
   var a = ANCHORS[place];
-  if (!being || !a) { if (done) done(); return; }
+  if (!a) { if (done) done(); return; }
   setActivity('Walking to ' + (PLACE_LABELS[place] || place)
     + (roomOfPlace(place) !== roomOfPlace(beingPlace) ? ' (' + ROOMS[roomOfPlace(place)].label + ')' : ''));
   /* The body walks: facing from the direction of travel, clip walk.
@@ -4827,9 +5182,12 @@ function travelTo(place, done){
     if (tdx || tdy) bodyFacing = Math.abs(tdx) > Math.abs(tdy)
       ? (tdx > 0 ? 'right' : 'left') : (tdy > 0 ? 'down' : 'up');
     bodySetPose('walk');
-    being.style.transitionDuration = legMs + 'ms';
-    being.style.left = pt.x + '%';
-    being.style.top = pt.y + '%';
+    /* The engine actor walks the leg: its target is the waypoint,
+     * its speed the leg distance over the leg's seconds, so the
+     * picture arrives when this timer does. The timing spine
+     * (travelMs total, per-leg setTimeout, done -> visitStation)
+     * is unchanged. */
+    setBeingGround(pt, legMs / 1000);
     travelTimer = setTimeout(step, legMs);
   };
   step();
@@ -5043,7 +5401,7 @@ function setActivity(text){
 }
 function showCaption(text){
   var c = document.getElementById('beingCaption');
-  if (c) { c.textContent = text; c.hidden = false; }
+  if (c) { positionBeingOverlays(); c.textContent = text; c.hidden = false; }
 }
 function hideCaption(){
   var c = document.getElementById('beingCaption');
@@ -5392,7 +5750,7 @@ async function ponderBeat(p){
   lastPonder = {mode:p.mode, subject:p.subject || null, seed:p.seed, ts:new Date(),
     dreamId: p.dreamId || null};
   renderPonderCard();
-  var pin = document.getElementById('beingInRoom');
+  var pin = beingPinEl();
   if (pin) pin.classList.add('pondering');
   beingAnim = 'ponder'; renderBeing();
   bodySetPose('ponder'); /* the thoughtful pose: hand to chin, still */
@@ -5413,7 +5771,7 @@ async function restBeat(){
   resting = true;
   sleepState = 'resting'; renderSleepState();
   engineRestCall(6000); /* the engine seals its REST act (event 27) alongside, when loaded */
-  var pin = document.getElementById('beingInRoom');
+  var pin = beingPinEl();
   if (pin) pin.classList.add('resting');
   beingAnim = 'rest'; renderBeing();
   bodySetPose('rest'); /* lying down on the rug for the rest beat */
@@ -6075,7 +6433,7 @@ async function startSleep(origin, seedBasis){
   sleepSession = session;
   resting = true; /* ordinary environmental activity selection suspends */
   sleepState = 'sleeping';
-  var pin = document.getElementById('beingInRoom');
+  var pin = beingPinEl();
   if (pin) pin.classList.add('resting');
   beingAnim = 'rest'; renderBeing();
   bodySetPose('sleep'); /* in its bed, lying down */
@@ -6233,7 +6591,7 @@ function wakeBeingVisitor(){
 /* ---- Sleep state presentation ---- */
 var SLEEP_STATE_WORDS = { awake: 'Awake', resting: 'Resting', sleeping: 'Sleeping', dreaming: 'Dreaming', waking: 'Waking' };
 function setSleepVisuals(){
-  var pin = document.getElementById('beingInRoom');
+  var pin = beingPinEl();
   if (pin) {
     pin.classList.toggle('sleeping', sleepState === 'sleeping');
     pin.classList.toggle('dreaming', sleepState === 'dreaming');
@@ -6389,11 +6747,13 @@ function knockSound(){
   } catch (e) { /* silence is fine */ }
 }
 function doorKnockFx(){
-  var g = document.getElementById('doorGroup');
-  if (g) {
-    g.classList.add('knocking');
-    setTimeout(function(){ g.classList.remove('knocking'); }, 1000);
-  }
+  /* The knock shake/glow is an engine overlay on the front-door
+   * piece (paintHouseFrontDoor reads these flags); the doors
+   * layer repaints while the shake stands, and knockTick clears
+   * it. */
+  house.knockShakeUntil = Date.now() + 1000;
+  if (house.engine) house.engine.invalidate('doors');
+  setTimeout(function(){ if (house.engine) house.engine.invalidate('doors'); }, 1100);
   var cap = document.getElementById('doorCaption');
   if (cap) {
     cap.hidden = false;
@@ -6401,9 +6761,8 @@ function doorKnockFx(){
   }
 }
 function setDoorOpen(open){
-  var c = document.getElementById('doorClosedG'), o = document.getElementById('doorOpenG');
-  if (c) c.style.display = open ? 'none' : '';
-  if (o) o.style.display = open ? '' : 'none';
+  house.doorOpen = !!open;
+  if (house.engine) house.engine.invalidate('doors');
 }
 
 /* ---- The knock ---- */
@@ -6465,6 +6824,19 @@ function knockTick(){
   if (jdNotice && Date.now() - jdNoticeAt > 9000) { jdNotice = null; renderJdBar(); }
   var kb = document.getElementById('knockBtn');
   if (kb && v.state === 'away') kb.disabled = Date.now() < knockCooldownUntil;
+  if (house.knockShakeUntil && Date.now() > house.knockShakeUntil) {
+    house.knockShakeUntil = 0;
+    if (house.engine) house.engine.invalidate('doors');
+  }
+  /* The streamer's frame-cost readout (watch mode only): the
+   * engine's own stats, refreshed on this existing 1s tick. */
+  var ws = document.getElementById('watchStats');
+  if (ws) {
+    ws.textContent = (document.body && document.body.classList.contains('watch') && house.engine)
+      ? 'Pixel House Engine \u00B7 frame ' + house.engine.stats.avgFrameMs.toFixed(2) + ' ms avg \u00B7 '
+        + house.engine.stats.piecesDrawn + ' pieces \u00B7 ' + house.engine.stats.frames + ' frames'
+      : '';
+  }
 }
 
 /* ---- The answer: the being opens the door ---- */
@@ -6484,6 +6856,7 @@ function answerDoor(){
     el.hidden = false;
     setTimeout(function(){ el.style.transitionDuration = ''; }, 60);
   }
+  houseSyncJD(true); /* his engine actor spawns at the door */
   buildActivityRegistry(); /* his presence is now a registry fact */
   journalAppend('visit', 'The being answered the door and JD stepped into the room (origin: jd-in-room). He is a guest in the being\u2019s home; the being chose to let him in.');
   xlog('jd_spawn', {visitor:'jd', origin:'jd-in-room', via:'the being answered the door'});
@@ -6501,6 +6874,7 @@ function jdStepOut(){
   v.state = 'away';
   var el = v.el || document.getElementById(v.elId);
   if (el) el.hidden = true;
+  houseSyncJD(true); /* his engine actor leaves with him */
   setDoorOpen(false);
   buildActivityRegistry(); /* the presence activity leaves with him */
   journalAppend('visit', 'JD stepped out of the room and the front door closed behind him (origin: jd-in-room).');
@@ -6516,9 +6890,10 @@ function renderJdBar(){
   var bar = document.getElementById('jdBar'), status = document.getElementById('jdStatus'),
       form = document.getElementById('jdForm'), leave = document.getElementById('jdLeaveBtn'),
       away = document.getElementById('jdAwayBtn'), knock = document.getElementById('knockBtn'),
-      door = document.getElementById('doorGroup');
+      door = null;
   if (!bar || !knock) return;
-  if (door) door.classList.toggle('knockpending', v.state === 'atdoor');
+  var kp = (v.state === 'atdoor');
+  if (kp !== house.knockPendingFx) { house.knockPendingFx = kp; if (house.engine) house.engine.invalidate('doors'); }
   knock.hidden = (v.state === 'inroom');
   if (v.state === 'inroom') {
     bar.hidden = false; form.hidden = false; leave.hidden = false; away.hidden = true;
@@ -6555,24 +6930,19 @@ function jdAnchorBeside(){
   };
 }
 function beingFaceToward(x){
-  var being = document.getElementById('beingInRoom'), stage = document.getElementById('beingStage');
-  if (!being || !stage) return;
-  var px = parseFloat(being.style.left);
-  if (isNaN(px)) px = ANCHORS[beingPlace].x;
-  stage.style.transform = (x < px) ? 'scaleX(-1)' : '';
+  /* The flip the old stage transform carried, now a flag the
+   * being's actor draw reads. */
+  house.beingFlip = (x < house.beingPos.x / 6.4);
 }
 function moveVisitor(id, x, y){
   var v = VISITORS[id];
   if (!v || v.state !== 'inroom') return;
   x = Math.max(4, Math.min(96, x));
   y = Math.max(29, Math.min(95, y)); /* the floor; he does not climb the walls */
-  var el = v.el || document.getElementById(v.elId);
-  if (!el) return;
-  if (x < v.pos.x - 1) el.classList.add('face-left');
-  else if (x > v.pos.x + 1) el.classList.remove('face-left');
-  el.style.left = x + '%';
-  el.style.top = y + '%';
+  if (x < v.pos.x - 1) house.jdFacing = 'left';
+  else if (x > v.pos.x + 1) house.jdFacing = 'right';
   v.pos = {x: x, y: y};
+  houseSyncJD(false); /* his engine actor glides to the new spot */
   beingFaceToward(x);
   /* The being notices a guest who comes close, and the cat notices
    * too; both reactions are throttled so walking is not spam. */
@@ -6604,6 +6974,7 @@ function jdBubble(text){
   var v = VISITORS.jd;
   var cap = document.getElementById(v.captionId);
   if (!cap) return;
+  cap.style.left = v.pos.x + '%'; cap.style.top = Math.max(2, v.pos.y - 14) + '%';
   cap.textContent = text;
   cap.hidden = false;
   if (jdCaptionTimer) clearTimeout(jdCaptionTimer);
@@ -6754,7 +7125,7 @@ var CAT_ORIGINS = {
   'visitor': 'a visitor, directly'
 };
 function clamp100(v){ return Math.max(0, Math.min(100, v)); }
-function catEl(){ return document.getElementById('catInRoom'); }
+function catEl(){ return catPin; }
 function catName(){ return (state.cat && state.cat.name) || 'Miso'; }
 function catAfter(ms, fn){ catFx.push({at: Date.now() + ms, fn: fn}); }
 
@@ -6878,12 +7249,13 @@ function catSVG(){
   return s;
 }
 function renderCatSprite(){
-  var stage = document.getElementById('catStage');
-  if (!stage) return;
+  /* Her sprite is PXH.chars.drawMiso on the house canvas now; the
+   * behavior/mood key and the presentation classes are kept here
+   * as the scene's record (the actor draw reads the behavior). */
   var key = catBehavior + '|' + catMood();
   if (key === catSpriteKey) return;
   catSpriteKey = key;
-  stage.innerHTML = catSVG();
+  house.misoSpriteKey = key;
   var wrap = catEl();
   if (wrap) {
     wrap.classList.toggle('cat-pounce', catBehavior === 'play' || catBehavior === 'laser');
@@ -6905,8 +7277,7 @@ function renderCat(){
    * over her bed, the cat card, her room tooltip, and every static
    * label that names her. Past journal and log entries keep the name
    * she had when they happened; only the living labels move. */
-  var plate = document.getElementById('catPlate');
-  if (plate) plate.textContent = catName() + ' \u00B7 Chief Purring Officer';
+  house.catPlate = catName() + ' \u00B7 Chief Purring Officer';
   var cardName = document.getElementById('catCardName');
   if (cardName) cardName.textContent = catName();
   var wrap0 = catEl();
@@ -6924,25 +7295,32 @@ function renderCat(){
       + catBar('Litter (debt)', c.litter, c.litter >= CAT_LITTER_PRESS ? 'bad' : c.litter >= 30 ? 'need' : 'good')
       + catBar('Energy', c.energy, c.energy >= 40 ? 'good' : 'need');
   }
-  var food = document.getElementById('catFood');
-  if (food) food.setAttribute('opacity', (0.15 + 0.85 * (1 - c.hunger / 100)).toFixed(2));
-  var dirt = document.getElementById('catDirt');
-  if (dirt) dirt.setAttribute('opacity', (0.10 + 0.85 * (c.litter / 100)).toFixed(2));
-  var water = document.getElementById('catWater');
-  if (water) water.setAttribute('opacity', (0.25 + 0.65 * (1 - c.thirst / 100)).toFixed(2));
+  house.catBowl = {
+    food: Number((0.15 + 0.85 * (1 - c.hunger / 100)).toFixed(2)),
+    dirt: Number((0.10 + 0.85 * (c.litter / 100)).toFixed(2)),
+    water: Number((0.25 + 0.65 * (1 - c.thirst / 100)).toFixed(2))
+  };
+  houseRefreshBowls();
 }
 function catMoveTo(x, y, fast){
-  var el = catEl(); if (!el) return;
-  if (x < catPos.x - 1) el.classList.add('face-left');
-  else if (x > catPos.x + 1) el.classList.remove('face-left');
-  el.style.transitionDuration = fast ? '0.85s' : '2.6s';
-  el.style.left = x + '%';
-  el.style.top = y + '%';
+  /* Her ground point is the engine actor's target now, at the
+   * speed that keeps her old glide times (0.85s fast, 2.6s amble).
+   * catPos , the logic's own record , is unchanged. */
+  if (x < catPos.x - 1) house.misoFacing = 'left';
+  else if (x > catPos.x + 1) house.misoFacing = 'right';
+  var actor = house.engine && house.engine.actor('miso');
+  if (actor) {
+    var wx = x * 6.4, wy = y * 4.8;
+    var dist = Math.hypot(wx - actor.x, wy - actor.y);
+    actor.speed = Math.max(20, dist / (fast ? 0.85 : 2.6));
+    actor.target = { x: wx, y: wy };
+  }
   catPos = {x: x, y: y};
 }
 function catSay(text, ms){
   var cap = document.getElementById('catCaption');
   if (!cap) return;
+  cap.style.left = catPos.x + '%'; cap.style.top = Math.max(2, catPos.y - 13) + '%';
   cap.textContent = text;
   cap.hidden = false;
   if (catCaptionTimer) clearTimeout(catCaptionTimer);
@@ -7907,7 +8285,6 @@ function init(){
    * skipped while the tab is hidden so a background tab spends its
    * budget on inference, not frames (Brief section 9). */
   setInterval(function(){ if (!document.hidden) bodyAdvance(1); }, BODY_TICK_MS);
-  document.getElementById('beingStage').addEventListener('click', bounce);
   document.getElementById('chatForm').addEventListener('submit', function(e){
     e.preventDefault();
     var input = document.getElementById('chatInput');
@@ -7998,12 +8375,28 @@ function init(){
   wirePop('popStatus', 'statusTab');
   wirePop('popState', 'stateTab');
   if (window.matchMedia && matchMedia('(max-width: 899px)').matches) openPop('popStatus', true);
-  document.querySelectorAll('.station').forEach(function(g){
-    var place = g.getAttribute('data-station');
-    g.addEventListener('click', function(){ goToStation(place, false); });
-    g.addEventListener('keydown', function(e){
-      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); goToStation(place, false); }
-    });
+  /* The scene is the house canvas: build the engine world, then
+   * clicks resolve through engine.pick (stations, cat spots, the
+   * front door, gallery slots are hit regions). A click that hits
+   * no region falls to the actors: near the being it bounces her,
+   * near Miso it pets her, and while JD is in the room a bare
+   * floor spot walks him there (the room-level handler below also
+   * serves clicks outside the canvas). */
+  buildHouse();
+  var houseCv = document.getElementById('houseCanvas');
+  if (houseCv) houseCv.addEventListener('click', function(e){
+    lastInteract = Date.now();
+    var eng = house.engine;
+    var id = eng ? eng.pick(e.clientX, e.clientY) : null;
+    if (id) { routeHousePick(id); return; }
+    var rect = houseCv.getBoundingClientRect();
+    if (!rect.width || !rect.height) return;
+    var bx = (e.clientX - rect.left) * (houseCv.width / rect.width);
+    var by = (e.clientY - rect.top) * (houseCv.height / rect.height);
+    var wx = bx + (eng ? eng.camera.x : 0), wy = by + (eng ? eng.camera.y : 0);
+    if (Math.hypot(wx - house.beingPos.x, wy - house.beingPos.y) < 26) { bounce(); return; }
+    if (Math.hypot(wx - catPos.x * 6.4, wy - catPos.y * 4.8) < 26) { petTheCat(); return; }
+    if (jdInRoom()) moveVisitor('jd', wx / 6.4, wy / 4.8);
   });
   ['pointerdown', 'keydown'].forEach(function(ev){
     document.addEventListener(ev, function(){ lastInteract = Date.now(); }, {passive: true});
@@ -8028,17 +8421,10 @@ function init(){
    * is in the room, clicking a bare floor spot walks him there, and
    * the arrow keys / WASD walk him while a form field does not have
    * focus. */
-  VISITORS.jd.el = document.getElementById('jdInRoom');
-  var jdStageEl = document.getElementById('jdStage');
-  if (jdStageEl) jdStageEl.innerHTML = visitorSVG('jd');
+  VISITORS.jd.el = jdPin;  /* the DOM avatar is an engine actor now; the pin shim keeps the old element writes harmless */
   document.getElementById('knockBtn').addEventListener('click', jdKnock);
-  var doorEl = document.getElementById('doorGroup');
-  if (doorEl) {
-    doorEl.addEventListener('click', jdKnock);
-    doorEl.addEventListener('keydown', function(e){
-      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); jdKnock(); }
-    });
-  }
+  /* The door itself is clickable to knock: it is the 'door' hit
+   * region on the house canvas (routeHousePick). */
   document.getElementById('jdForm').addEventListener('submit', function(e){
     e.preventDefault();
     var input = document.getElementById('jdInput');
@@ -8049,6 +8435,7 @@ function init(){
   document.getElementById('jdAwayBtn').addEventListener('click', jdStepAway);
   var roomClickEl = document.getElementById('room');
   if (roomClickEl) roomClickEl.addEventListener('click', function(e){
+    if (e.target && e.target.id === 'houseCanvas') return;  /* the canvas handler resolved it */
     if (!jdInRoom()) return;
     if (e.target.closest && e.target.closest('.station,.catspot,.popzone,.beinginroom,.catinroom,.jdinroom,button,input,select,textarea,a,label')) return;
     var scene = document.querySelector('.roomscene');
@@ -8077,17 +8464,12 @@ function init(){
    * her bed corner and start her clocks. */
   if (!state.cat) state.cat = defaultCat();
   catDrift();
-  var catElInit = catEl();
-  if (catElInit) {
-    catElInit.style.transitionDuration = '0s';
-    catElInit.style.left = catPos.x + '%';
-    catElInit.style.top = catPos.y + '%';
-  }
   renderCat();
   renderCatSprite();
   renderXlogCount();
   xlog('session', {note: 'home opened; the log resumes', origin: 'system'});
-  catEl().addEventListener('click', petTheCat);
+  /* Clicking Miso pets her: the canvas click handler's proximity
+   * check (her old .catinroom click, re-homed). */
   document.getElementById('catFeedBtn').addEventListener('click', function(){ roomLog(catCare('feed', 'visitor')); });
   document.getElementById('catScoopBtn').addEventListener('click', function(){ roomLog(catCare('scoop', 'visitor')); });
   document.getElementById('catPlayBtn').addEventListener('click', function(){ roomLog(catCare('play', 'visitor')); });
@@ -8114,25 +8496,9 @@ function init(){
   document.getElementById('artOverlayClose').addEventListener('click', closeArtOverlay);
   var artOv = document.getElementById('artOverlay');
   if (artOv) artOv.addEventListener('click', function(e){ if (e.target === artOv) closeArtOverlay(); });
-  document.querySelectorAll('.wallslot').forEach(function(g){
-    var idx = Number(g.getAttribute('data-slot'));
-    var open = function(){
-      var id = state.artHung ? state.artHung[idx] : null;
-      if (id) showArtOverlay(id);
-      else roomLog('that frame on the wall is empty; the being hangs what it paints there, by its own choice');
-    };
-    g.addEventListener('click', open);
-    g.addEventListener('keydown', function(e){
-      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(); }
-    });
-  });
-  document.querySelectorAll('.catspot').forEach(function(g){
-    var spot = g.getAttribute('data-spot');
-    g.addEventListener('click', function(){ catSpotClick(spot); });
-    g.addEventListener('keydown', function(e){
-      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); catSpotClick(spot); }
-    });
-  });
+  /* Wall frames and cat spots are canvas hit regions now
+   * ('slot:N' -> openSlotFrame, 'catspot:X' -> catSpotClick,
+   * routed by routeHousePick). */
   var roomEl = document.getElementById('room');
   if (roomEl) roomEl.addEventListener('mousemove', function(e){
     if (!laserOn || laserBeingSession) return;

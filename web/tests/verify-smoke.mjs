@@ -329,10 +329,10 @@ const redirectResp = (loc) => ({ ok: false, status: 302, headers: { get: (n) => 
   const doc = readFileSync(path.join(WEB_DIR, 'GALLERY-RECONCILIATION.md'), 'utf8');
   const scenePerRoom = {};
   ctx.GALLERY_SLOTS.forEach((s) => { scenePerRoom[s.room] = (scenePerRoom[s.room] || 0) + 1; });
-  check(ctx.GALLERY_SLOTS.length === 14 && scenePerRoom.living === 2 && scenePerRoom.bedroom === 2 && scenePerRoom.study === 2
+  check(ctx.GALLERY_SLOTS.length === 15 && scenePerRoom.living === 3 && scenePerRoom.bedroom === 2 && scenePerRoom.study === 2
     && scenePerRoom.art === 4 && scenePerRoom.kitchen === 2 && scenePerRoom.meditation === 2
-    && doc.includes('14 wall slots + 2 easel props'),
-    'gallery doc: the scene registry is 14 wall slots (living 2, bedroom 2, study 2, art 4, kitchen 2, meditation 2), as the reconciliation doc states');
+    && doc.includes('UNIFICATION: DONE'),
+    'gallery doc: the scene registry is the unified 15 (living 3, bedroom 2, study 2, art 4, kitchen 2, meditation 2), as the reconciliation doc\'s DONE section states');
   const engPerRoom = {};
   A.SLOT_TABLE.forEach((s) => { engPerRoom[s.room] = (engPerRoom[s.room] || 0) + 1; });
   check(A.SLOT_TABLE.length === 15 && engPerRoom['living-room'] === 3 && engPerRoom.studio === 4
@@ -343,9 +343,10 @@ const redirectResp = (loc) => ({ ok: false, status: 302, headers: { get: (n) => 
   const jsIds = A.SLOT_TABLE.map((s) => s.id).sort();
   check(JSON.stringify(cIds) === JSON.stringify(jsIds),
     'gallery doc: the C SLOT_TABLE and the JS SLOT_TABLE carry the identical 15 slot ids (' + jsIds.join(', ') + ')');
-  const easelFurn = ctx.DEFAULT_FURNITURE_PLACEMENTS.filter((f) => f.kind === 'display-easel');
-  check(easelFurn.length === 2 && easelFurn.every((f) => f.room === 'art' && f.display === true),
-    'gallery doc: the scene side really does carry its 2 studio display easels as furniture placement records, outside its slot table, as the doc states');
+  const easelFurn = ctx.DEFAULT_FURNITURE_PLACEMENTS.filter((f) => f.kind === 'gallery-slot' && f.slotKind === 'display-easel');
+  check(easelFurn.length === 2 && easelFurn.every((f) => f.room === 'art' && f.display === true)
+    && !ctx.DEFAULT_FURNITURE_PLACEMENTS.some((f) => f.kind === 'display-easel'),
+    'gallery doc: the scene side carries its 2 studio display easels as gallery slot records inside the unified table (the prop records folded in), as the doc\'s DONE section states');
 }
 
 /* ================= 7. baseline integrity ================= */

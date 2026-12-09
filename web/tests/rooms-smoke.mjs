@@ -198,10 +198,11 @@ check(furn.filter((f) => f.kind === 'station').every((f) => {
   const a = ctx.ANCHORS[f.station];
   return a && Math.abs(f.x - Math.round(a.x * 6.4)) <= 1 && Math.abs(f.y - Math.round(a.y * 4.8)) <= 1;
 }), 'furniture: station placement records agree with the room anchors they describe');
-const layerKids = app.el('furnitureLayer').children.length;
-check(layerKids >= 8 && app.el('furnitureLayer').innerHTML.includes('data-furniture="prop-sofa"')
-  && app.el('furnitureLayer').innerHTML.includes('data-furniture="prop-fridge"'),
-  'furniture: the scene prop layer renders from the records (' + layerKids + ' prop groups, sofa and fridge among them)');
+ctx.renderFurniture();
+const layerRecs = ctx.house.furnitureRecords;
+check(layerRecs.length >= 8 && layerRecs.some((f) => f.id === 'prop-sofa')
+  && layerRecs.some((f) => f.id === 'prop-fridge'),
+  'furniture: the scene prop layer is built from the records (' + layerRecs.length + ' placement records, sofa and fridge among them; they register as engine pieces when the engine is present)');
 ctx.saveNow();
 const savedNow = ctx.localStorage.getItem('tensorpets-web-state-v1');
 const app3 = await loadApp({ storage: { 'tensorpets-web-state-v1': savedNow } });
