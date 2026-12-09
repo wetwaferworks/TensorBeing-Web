@@ -98,8 +98,8 @@
       desk, and the bookshelf, the house's thinking furniture in one room.</li>
       <li><strong>Kitchen: Synthesis.</strong> The new room. What the being takes in here is
       knowledge, and taking it in is how separate facts become a meal of thought. See below.</li>
-      <li><strong>Studio: Expression.</strong> The painting easel and the two wall slots where the
-      being hangs what it makes.</li>
+      <li><strong>Studio: Expression.</strong> The painting easel, spare easels standing by, and
+      a gallery wall of four wall slots where the being hangs what it makes.</li>
       <li><strong>Living Room: Social and rest.</strong> The front door and its knock, the mirror,
       the closet, the meditation cushion, the rug, and Miso's corner: the room where the being
       meets others and idles.</li>
@@ -115,6 +115,30 @@
     the Kitchen, warm gold in the Living Room, pale lilac in the Studio), so a room is known by
     its colors before its furniture is even read. Outside the plan there is simply dark, and a
     warm wood border frames the whole house as one object: a home, not a diagram.</p>
+  </div>
+
+  <h2>Pictures everywhere: the wall slot rule</h2>
+  <div class="card">
+    <p>JD's amendment to this study, now a house rule: decoration is not a gallery corner.
+    Every room carries framed wall slots of its own, so the being can put pictures up
+    anywhere it lives, and its walls fill with its own work over time:</p>
+    <ul>
+      <li><strong>Two to three slots in every room:</strong> three each in the Bedroom, the
+      Study, the Kitchen, and the Living Room, hung on the wall the room actually shows.</li>
+      <li><strong>Four in the Studio:</strong> a full gallery wall across its north wall, and
+      spare easels standing around the room as furniture and future workstations, one holding
+      a blank canvas, one holding a work in progress.</li>
+      <li><strong>Sixteen slots across the house.</strong> Some already hang finished pieces
+      (a sun over hills, a stack of tensors, a moon and stars, waves, a small house with a lit
+      window, garden rows), and some hang empty, paper blank, awaiting work that has not been
+      made yet. The empty frames are part of the design: capacity the being can grow into, an
+      invitation rather than a gap.</li>
+    </ul>
+    <p>Counted against the Residential directive from Gizmo (section 5.5: a minimum of eight
+    configurable artwork display slots throughout the residence), the rule satisfies the
+    minimum and then does something better than meet it: it distributes the slots as a
+    per room rule, so hanging a picture is something the being does in the room it is standing
+    in, not a pilgrimage to one designated wall.</p>
   </div>
 
   <h2>Why the game look</h2>
@@ -200,7 +224,13 @@
       <li><strong>The body:</strong> the being keeps its existing modular pixel body (32 by 48),
       which was always drawn in this grammar. In the pixel house, body and rooms finally speak
       the same visual language, and its walk cycle (four frames, legs and arms swinging in
-      opposition, a one pixel bob) can be judged as animation, not as a sliding icon.</li>
+      opposition, a one pixel bob) can be judged as animation, not as a sliding icon. The walk
+      is grounded, not floating: a soft contact shadow stays on the floor plane under the feet
+      (wide and dark on the contact frames, smaller and lighter as the body passes), the sprite
+      is anchored at its feet instead of at the bottom of its canvas, the stride has real
+      contact and passing beats with the trailing foot on its toe, and the cycle advances with
+      distance travelled (one full cycle per 16 pixels of floor) so the feet plant and push
+      instead of skating.</li>
     </ul>
   </div>
 
@@ -233,7 +263,8 @@
       coordinates.</li>
       <li><strong>Asset count:</strong> roughly 75 to 95 small sprites and tiles across five
       rooms: floor tiles with variants, wall and wainscot pieces per room, about 30 station and
-      furniture pieces, a dozen clutter pieces (plants, books, the fish tank, the fact jars),
+      furniture pieces (the sixteen wall frames and the Studio's spare easels among them), a
+      dozen clutter pieces (plants, books, the fish tank, the fact jars),
       Miso's poses, and the being's body, which already exists. Every piece is small and drawn
       in code or as sprite sheets in the same style as this study.</li>
       <li><strong>What does not change:</strong> the engine, the journal, the Deliberate
@@ -360,6 +391,8 @@ var SPR = {
   armDown: ["TTT","TTT","TTT","SSS","SSS","SSS","SSS","SSS","SSS","SSS","SSS"],
   armFwd: ["TTT","TTT","TSS","SSS","SSS","SSS","SS."],
   legStand: ["PPPP","PPPP","PPPP","PPPP","PPPP","PPPP","PPPP","PPPP","BBBB","BBBBB"],
+  legStride: ["PPPP..","PPPP..",".PPPP.",".PPPP.",".PPPP.","..PPPP","..PPPP","..PPPP","..BBBB",".BBBBB"],
+  legTrail: ["..PPPP","..PPPP",".PPPP.",".PPPP.",".PPPP.","PPPP..","PPPP..","PPPP..","BBBB..","BBBBB."],
   legsSit: ["PPPPPPP..PPPPPPP","PPPPPPP..PPPPPPP","PPPPPPP..PPPPPPP","BBBBBBB..BBBBBBB"],
   legSideStand: [".PPPP.",".PPPP.",".PPPP.",".PPPP.",".PPPP.",".PPPP.",".PPPP.",".PPPP.",".BBBB.","BBBBBB"],
   legSideFwd: ["PPPP...","PPPP...",".PPPP..",".PPPP..","..PPPP.","..PPPP.","..PPPP.","..PPPP.","..BBBB.",".BBBBBB"],
@@ -367,6 +400,9 @@ var SPR = {
   brush: ["...RR","..RR.",".WW..","WW..."],
   book: ["WWWWWWWWWW","WDDDDDDDDW","WDWWWWWWDW","WDWWWWWWDW","WDDDDDDDDW","WWWWWWWWWW"]
 };
+function flipMap(map){ return map.map(function(r){ return r.split('').reverse().join(''); }); }
+SPR.legStrideF = flipMap(SPR.legStride);   /* the stride and trail, mirrored for the right leg */
+SPR.legTrailF = flipMap(SPR.legTrail);
 var BODY_PAL = {
   K:'#26142F', S:'#F4C79B', s:'#DFA878',
   H:'#5B3A22', h:'#3E2716',
@@ -392,11 +428,13 @@ function composeBeing(pose, facing, frame){
   var bobY = 0;
   if (pose === 'walk') bobY = (frame === 1 || frame === 3) ? -1 : 0;
   if (pose === 'idle') bobY = frame === 1 ? 1 : 0;
-  ctx.fillStyle = 'rgba(0,0,0,0.25)';
-  ctx.beginPath(); ctx.ellipse(16, 44, 11, 2.5, 0, 0, Math.PI * 2); ctx.fill();
+  /* no shadow in here: the contact shadow is drawn by drawBeing, in
+     world space, anchored to the floor plane under the feet */
   if (facing === 'left' || facing === 'right'){
     if (pose === 'walk'){
-      drawMap(ctx, frame === 1 ? SPR.legSideFwd : frame === 3 ? SPR.legSideBack : SPR.legSideStand, 12, 27 + bobY, pal);
+      /* contact frames (0 and 2) get the stride poses; passing frames
+         (1 and 3) get the legs together, with the body riding up */
+      drawMap(ctx, frame === 0 ? SPR.legSideFwd : frame === 2 ? SPR.legSideBack : SPR.legSideStand, 12, 27 + bobY, pal);
     } else if (pose === 'sit'){
       drawMap(ctx, SPR.legsSit, 8, 29 + bobY, pal);
     } else {
@@ -415,6 +453,22 @@ function composeBeing(pose, facing, frame){
   var back = facing === 'up';
   if (pose === 'sit'){
     drawMap(ctx, SPR.legsSit, 8, 29 + bobY, pal);
+  } else if (pose === 'walk' && !back){
+    /* a real stride, front on: frame 0, left leg planted forward and
+       right leg trailing on its toe; frame 2, the mirror; frames 1
+       and 3, the passing beat, legs together and the body up a pixel.
+       The planted foot lands exactly on the ground anchor (local 37);
+       the trailing toe rides one pixel short of it. */
+    if (frame === 0){
+      drawMap(ctx, SPR.legStride, 10, 27 + bobY, pal);
+      drawMap(ctx, SPR.legTrailF, 16, 26 + bobY, pal);
+    } else if (frame === 2){
+      drawMap(ctx, SPR.legTrail, 10, 26 + bobY, pal);
+      drawMap(ctx, SPR.legStrideF, 16, 27 + bobY, pal);
+    } else {
+      drawMap(ctx, SPR.legStand, 11, 27 + bobY, pal);
+      drawMap(ctx, SPR.legStand, 17, 27 + bobY, pal);
+    }
   } else {
     var lo = 0, ro = 0, ll = 0, rl = 0;
     if (pose === 'walk'){
@@ -428,8 +482,13 @@ function composeBeing(pose, facing, frame){
   drawMap(ctx, SPR.torso, 10, 16 + bobY, pal);
   var swingL = 0, swingR = 0;
   if (pose === 'walk'){
-    swingL = frame === 1 ? 1 : frame === 3 ? -1 : 0;
-    swingR = -swingL;
+    /* arms swing in opposition to the same side leg: on a contact
+       frame the arm on the planted leg's side rides back, the other
+       forward; the passing frames carry the swing through */
+    if (frame === 0){ swingL = -2; swingR = 2; }
+    else if (frame === 2){ swingL = 2; swingR = -2; }
+    else if (frame === 1){ swingL = 1; swingR = -1; }
+    else { swingL = -1; swingR = 1; }
   }
   drawMap(ctx, SPR.armDown, 7, 17 + bobY + swingL, pal);
   if (pose === 'paint'){
@@ -451,10 +510,26 @@ function composeBeing(pose, facing, frame){
   return beingCv;
 }
 function drawBeing(ctx, x, y, pose, facing, frame){
+  /* The contact shadow lives on the floor plane, not on the body: it
+     is drawn first, centered under the feet at the ground point, and
+     it never bobs. On contact frames (0 and 2 of the stride) it
+     presses wide and dark; on passing frames the body is up and
+     moving, so it shrinks and lightens; seated, it spreads. */
+  var contact = (pose !== 'walk') || (frame === 0 || frame === 2);
+  var shR = pose === 'sit' ? 15 : contact ? 12.5 : 10.5;
+  var shA = pose === 'sit' ? 0.28 : contact ? 0.32 : 0.21;
+  if (pose === 'idle') shA = 0.26;
+  ctx.fillStyle = 'rgba(20,8,30,' + shA + ')';
+  ctx.beginPath(); ctx.ellipse(Math.round(x), Math.round(y) - 1, shR, 3, 0, 0, Math.PI * 2); ctx.fill();
   var cv = composeBeing(pose, facing === 'right' ? 'left' : facing, frame);
+  /* The sprite's ground anchor is its feet, not the bottom of its 48
+     tall canvas: standing, the shoe bottoms sit at local y 37, so the
+     canvas is placed by that line and the feet land on the floor line
+     of the tile the being stands on. Seated, the anchor is the seat. */
+  var foot = pose === 'sit' ? 40 : 37;
   ctx.save();
-  if (facing === 'right'){ ctx.translate(Math.round(x) + 16, Math.round(y) - 48); ctx.scale(-1, 1); ctx.drawImage(cv, 0, 0); }
-  else ctx.drawImage(cv, Math.round(x) - 16, Math.round(y) - 48);
+  if (facing === 'right'){ ctx.translate(Math.round(x) + 16, Math.round(y) - foot); ctx.scale(-1, 1); ctx.drawImage(cv, 0, 0); }
+  else ctx.drawImage(cv, Math.round(x) - 16, Math.round(y) - foot);
   ctx.restore();
 }
 
@@ -862,21 +937,68 @@ function paintMisoCorner(k){
 }
 
 /* ================= the studio ================= */
-function paintWallSlot(k, x, y, kind){
-  k.R(x, y, 32, 27, '#5A3A22'); k.OR(x, y, 32, 27);
-  k.R(x + 3, y + 3, 26, 21, '#241335'); k.OR(x + 3, y + 3, 26, 21);
+/* Wall slots: framed places on a wall where the being can hang work.
+   Kinds: 0 sun over hills, 1 a stack of tensors, 2 moon and stars,
+   3 waves, 4 a house with a lit window, 5 garden rows, 6 an empty
+   frame, paper blank, waiting for work that has not been made yet.
+   Each slot is rendered once to a small canvas, then blitted (the
+   Studio's gallery row blits them a little smaller). */
+var slotArtCache = {};
+function slotArt(kind){
+  if (slotArtCache[kind]) return slotArtCache[kind];
+  var cv = makeCanvas(32, 27);
+  var k = kit(cv.getContext('2d'));
+  k.R(0, 0, 32, 27, '#5A3A22'); k.OR(0, 0, 32, 27);
+  k.R(3, 3, 26, 21, '#241335'); k.OR(3, 3, 26, 21);
   if (kind === 0){ /* sun over hills, in the being's own hand */
-    k.R(x + 4, y + 4, 24, 11, '#8ED8FF');
-    k.R(x + 22, y + 6, 4, 4, '#FFD93C');
-    k.R(x + 4, y + 13, 24, 4, '#7BD88F'); k.R(x + 4, y + 16, 24, 8, '#3E9B4F');
-    k.R(x + 8, y + 15, 5, 2, '#2F7D46'); k.R(x + 18, y + 18, 6, 2, '#2F7D46');
-  } else {       /* a stack of tensors */
-    k.R(x + 4, y + 4, 24, 20, '#2A1A4A');
-    k.R(x + 8, y + 16, 16, 6, '#A970FF'); k.R(x + 10, y + 11, 12, 5, '#4CC9F0');
-    k.R(x + 12, y + 6, 8, 5, '#FFD93C');
-    k.R(x + 9, y + 17, 14, 1, '#C39BFF');
+    k.R(4, 4, 24, 11, '#8ED8FF');
+    k.R(22, 6, 4, 4, '#FFD93C');
+    k.R(4, 13, 24, 4, '#7BD88F'); k.R(4, 16, 24, 8, '#3E9B4F');
+    k.R(8, 15, 5, 2, '#2F7D46'); k.R(18, 18, 6, 2, '#2F7D46');
+  } else if (kind === 1){ /* a stack of tensors */
+    k.R(4, 4, 24, 20, '#2A1A4A');
+    k.R(8, 16, 16, 6, '#A970FF'); k.R(10, 11, 12, 5, '#4CC9F0');
+    k.R(12, 6, 8, 5, '#FFD93C');
+    k.R(9, 17, 14, 1, '#C39BFF');
+  } else if (kind === 2){ /* moon and stars */
+    k.R(3, 3, 26, 21, '#1D1440');
+    k.R(19, 6, 7, 7, '#FFD93C'); k.R(21, 5, 7, 7, '#1D1440');
+    k.R(6, 6, 1, 1, '#FFF4E0'); k.R(9, 11, 1, 1, '#FFF4E0'); k.R(6, 17, 1, 1, '#FFF4E0');
+    k.R(13, 7, 1, 1, '#FFF4E0'); k.R(15, 19, 2, 1, '#FFF4E0'); k.R(10, 20, 1, 1, '#FFF4E0');
+  } else if (kind === 3){ /* waves */
+    k.R(3, 3, 26, 21, '#2A6FA8');
+    k.R(5, 8, 5, 1, '#4CC9F0'); k.R(13, 8, 5, 1, '#4CC9F0'); k.R(21, 8, 5, 1, '#4CC9F0');
+    k.R(8, 13, 5, 1, '#4CC9F0'); k.R(16, 13, 5, 1, '#4CC9F0'); k.R(24, 13, 4, 1, '#4CC9F0');
+    k.R(5, 18, 5, 1, '#4CC9F0'); k.R(13, 18, 5, 1, '#4CC9F0'); k.R(21, 18, 5, 1, '#4CC9F0');
+    k.R(7, 7, 1, 1, '#FFF4E0'); k.R(18, 12, 1, 1, '#FFF4E0'); k.R(10, 17, 1, 1, '#FFF4E0');
+  } else if (kind === 4){ /* a house with a lit window */
+    k.R(3, 3, 26, 21, '#3A2A63');
+    k.R(6, 5, 1, 1, '#FFF4E0'); k.R(24, 6, 1, 1, '#FFF4E0');
+    k.R(3, 18, 26, 6, '#241335');
+    k.R(11, 13, 10, 8, '#FFF4E0');
+    k.R(10, 11, 12, 3, '#A62B25'); k.R(13, 9, 6, 2, '#A62B25');
+    k.R(14, 15, 3, 3, '#FFD93C'); k.R(18, 16, 3, 5, '#6E452A');
+  } else if (kind === 5){ /* garden rows */
+    k.R(3, 3, 26, 7, '#8ED8FF');
+    k.R(24, 4, 3, 3, '#FFD93C');
+    k.R(3, 10, 26, 14, '#6E452A');
+    k.R(3, 15, 26, 1, '#54351D'); k.R(3, 20, 26, 1, '#54351D');
+    [6, 11, 16, 21, 25].forEach(function(gx, gi){
+      k.R(gx, 11, 2, 3, gi % 2 ? '#7BD88F' : '#4CAF6D');
+      k.R(gx, 16, 2, 3, gi % 2 ? '#4CAF6D' : '#7BD88F');
+      k.R(gx, 21, 2, 2, '#4CAF6D');
+    });
+  } else { /* kind 6: an empty frame, awaiting work */
+    k.R(3, 3, 26, 21, '#FFF4E0');
+    var ctx = k.ctx; ctx.strokeStyle = '#E3CC9E'; ctx.lineWidth = 1;
+    ctx.strokeRect(5.5, 5.5, 21, 16);
+    k.R(14, 20, 4, 1, '#E3CC9E');
   }
+  slotArtCache[kind] = cv;
+  return cv;
 }
+function paintWallSlot(k, x, y, kind){ k.ctx.drawImage(slotArt(kind), x, y); }
+function paintWallSlotS(k, x, y, w, h, kind){ k.ctx.drawImage(slotArt(kind), x, y, w, h); }
 function paintEasel(k, x, y){
   var ctx = k.ctx;
   ctx.strokeStyle = '#6E452A'; ctx.lineWidth = 3;
@@ -895,6 +1017,28 @@ function paintEasel(k, x, y){
   k.R(x + 24, y + 30, 6, 6, '#FFD93C'); k.OR(x + 24, y + 30, 6, 6);
   k.R(x + 52, y + 44, 14, 12, '#6E452A'); k.OR(x + 52, y + 44, 14, 12);
   k.R(x + 52, y + 41, 14, 4, '#8A5A30');
+}
+function paintSmallEasel(k, x, y, kind){
+  /* a spare easel standing around the Studio: a small tripod holding a
+     board. kind 'blank' holds an untouched canvas; kind 'wip' holds a
+     work in progress, sky and horizon down, the rest still paper. */
+  var ctx = k.ctx;
+  ctx.strokeStyle = '#6E452A'; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(x + 16, y + 4); ctx.lineTo(x + 5, y + 38); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(x + 16, y + 4); ctx.lineTo(x + 27, y + 38); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(x + 16, y + 8); ctx.lineTo(x + 16, y + 38); ctx.stroke();
+  k.R(x + 3, y, 26, 20, '#5A3A22'); k.OR(x + 3, y, 26, 20);
+  if (kind === 'wip'){
+    k.R(x + 6, y + 3, 20, 14, '#FFF4E0'); k.OR(x + 6, y + 3, 20, 14);
+    k.R(x + 6, y + 3, 20, 6, '#8ED8FF');
+    k.R(x + 21, y + 4, 3, 3, '#FFD93C');
+    k.R(x + 6, y + 9, 20, 2, '#7BD88F');
+    k.R(x + 9, y + 13, 6, 1, '#B9A6E0');
+  } else {
+    k.R(x + 6, y + 3, 20, 14, '#FFF4E0'); k.OR(x + 6, y + 3, 20, 14);
+    k.R(x + 8, y + 5, 16, 1, '#F1E4CB');
+  }
+  k.R(x + 1, y + 20, 30, 3, '#5A3A22'); k.OR(x + 1, y + 20, 30, 3);
 }
 function paintSupplyShelf(k, x, y){
   k.R(x, y, 50, 6, '#6E452A'); k.OR(x, y, 50, 6);
@@ -955,6 +1099,14 @@ function paintHouse(){
     k.R(gp.x, gp.y, gp.w, 2, '#6E3E1E'); k.R(gp.x, gp.y + gp.h - 2, gp.w, 2, '#6E3E1E');
     if (gp.w < gp.h){ k.R(gp.x, gp.y, 2, gp.h, '#6E3E1E'); k.R(gp.x + gp.w - 2, gp.y, 2, gp.h, '#6E3E1E'); }
   });
+  /* wall slots in every room (JD's rule: two to three per room, so the
+     being can decorate anywhere it lives; the Studio's four are placed
+     with its furniture below). Some hang finished pieces, some hang
+     empty, paper blank, awaiting work. */
+  paintWallSlot(k, 24, 17, 0);  paintWallSlot(k, 64, 17, 2);  paintWallSlot(k, 186, 17, 6);   /* bedroom: sun, moon, empty */
+  paintWallSlot(k, 340, 17, 1); paintWallSlot(k, 424, 17, 4); paintWallSlot(k, 548, 17, 6);   /* study: tensors, house, empty */
+  paintWallSlot(k, 24, 290, 5); paintWallSlot(k, 104, 290, 0); paintWallSlot(k, 176, 290, 6); /* kitchen: garden, sun, empty */
+  paintWallSlot(k, 326, 258, 4); paintWallSlot(k, 384, 258, 3); paintWallSlot(k, 446, 258, 6); /* living room: house, waves, empty */
   /* bedroom */
   paintWindow(k, 100, 20);
   paintBed(k, 28, 44);
@@ -985,12 +1137,17 @@ function paintHouse(){
   paintCushion(k, 336, 392);
   paintFrontDoor(k, 376, 394);
   paintMisoCorner(k);
-  /* studio */
-  paintWallSlot(k, 528, 262, 0);
-  paintWallSlot(k, 576, 262, 1);
+  /* studio: a gallery wall of four slots across the north wall, the
+     working easel, and two spare easels standing around the room */
+  paintWallSlotS(k, 514, 261, 26, 21, 0);
+  paintWallSlotS(k, 541, 261, 26, 21, 1);
+  paintWallSlotS(k, 568, 261, 26, 21, 5);
+  paintWallSlotS(k, 595, 261, 26, 21, 6);
   paintSupplyShelf(k, 556, 306);
   paintEasel(k, 524, 330);
-  paintPlant(k, 596, 404, 1);
+  paintPlant(k, 606, 352, 1);
+  paintSmallEasel(k, 514, 402, 'blank');
+  paintSmallEasel(k, 586, 402, 'wip');
   ['#FF6B9D','#4CC9F0','#FFD93C','#7BD88F'].forEach(function(c, i){
     k.R(534 + i * 14, 404 + (i % 2) * 7, 3, 3, c);
     k.R(542 + i * 11, 416 - (i % 3) * 4, 2, 2, c);
@@ -1091,6 +1248,9 @@ var ROUTE_CURRENT = [
 var mode = 'pixel';           /* pixel | current */
 var strolling = true;
 var being = { x:76, y:104, wp:0, wait:0, pose:'idle', facing:'down', moving:false };
+var walkPhase = 0;      /* stride phase, in full cycles; it advances with distance
+                           travelled, never with the clock, so the feet cannot skate */
+var STRIDE_CYCLE = 16;  /* floor pixels covered by one full stride cycle (two steps) */
 var cam = { x:0, y:0 };
 function route(){ return mode === 'pixel' ? ROUTE_HOUSE : ROUTE_CURRENT; }
 function resetBeing(){
@@ -1107,7 +1267,7 @@ function updateBeing(dt){
   var next = r[(being.wp + 1) % r.length];
   var dx = next.x - being.x, dy = next.y - being.y;
   var dist = Math.hypot(dx, dy);
-  var speed = mode === 'pixel' ? 58 : 46;
+  var speed = mode === 'pixel' ? 48 : 46;
   if (dist < 2){
     being.wp = (being.wp + 1) % r.length;
     being.x = next.x; being.y = next.y;
@@ -1117,6 +1277,7 @@ function updateBeing(dt){
   }
   var step = Math.min(dist, speed * dt);
   being.x += dx / dist * step; being.y += dy / dist * step;
+  walkPhase += step / STRIDE_CYCLE;   /* the legs keep up with the ground, exactly */
   being.moving = true; being.pose = 'walk';
   being.facing = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : (dy > 0 ? 'down' : 'up');
 }
@@ -1132,7 +1293,7 @@ function frame(ts){
   tSec += dt;
   updateBeing(dt);
   var bodyTick = Math.floor(tSec * 1000 / 180);
-  var wframe = Math.floor(bodyTick / 2) % 4;
+  var wframe = Math.floor(walkPhase * 4) % 4;   /* quarter turns of the stride cycle */
   var iframe = Math.floor(bodyTick / 6) % 2;
   var pose = being.pose;
   var frameNo = pose === 'walk' ? wframe : iframe;
