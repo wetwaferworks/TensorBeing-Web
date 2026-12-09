@@ -538,3 +538,8 @@ body.watch .jdbar{display:none}
   .jdinroom{transition:none}
   .door.knocking,.door.knockpending .door-glow{animation:none}
 }
+
+/* Crew C pantry panel (Phase 3 Kitchen data layer) */
+.pantryitem{display:flex;gap:10px;align-items:flex-start;justify-content:space-between;
+  border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin:6px 0}
+.pantryitem .cookpick{margin-top:4px}
