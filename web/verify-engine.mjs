@@ -330,7 +330,59 @@ check(jH.ok && jH.verify.liveChain === 1 &&
   'engine journal verifies live and by file replay after the body battery (' +
   (jH.ok ? jH.entries.length : '?') + ' records)');
 
+
+/* ---- the art studio API over the same session ---- */
+const ac = bridge.artCreate(32, 32);
+check(ac.ok && ac.width === 32 && ac.height === 32, 'art: a 32x32 canvas is created through the bridge (event 48)');
+check(!bridge.artCreate(65, 32).ok, 'art: a 65-wide canvas refused by the engine (bounded dimensions)');
+const aOps = bridge.artSelect(2);
+check(aOps.ok && bridge.artPixel(3, 3).ok && bridge.artLine(0, 0, 10, 0).ok &&
+  bridge.artRect(5, 5, 12, 9, true).ok && bridge.artCircle(20, 20, 4, false).ok &&
+  bridge.artOpCount() === 5,
+  'art: select, pixel, line, rect and circle ops apply in order (event 49)');
+check(bridge.artPixelAt(3, 3) === 2 && bridge.artPixelAt(10, 0) === 2 && bridge.artPixelAt(31, 31) === 0,
+  'art: pixels land where the ops put them');
+const aHash = bridge.artHash();
+check(aHash.ok && aHash.hash === '9bbdfbbbbd6decd81149335633806da9ff561c8dd7706aeb1b1aa4e51ae757ea',
+  'art: the canvas hash equals the golden hash the JS mirror produces for the same ops (native/wasm/JS determinism)');
+check(bridge.artErase(3, 3).ok && bridge.artPixelAt(3, 3) === 0 && bridge.artUndo().ok &&
+  bridge.artPixelAt(3, 3) === 2 && bridge.artHash().hash === aHash.hash,
+  'art: erase then undo restores the pixel and the hash (events 49, 50)');
+check(bridge.artRedo().ok && bridge.artPixelAt(3, 3) === 0 && bridge.artUndo().ok,
+  'art: redo reapplies the erase (event 51)');
+const aInsp = bridge.artInspect();
+check(aInsp.ok && aInsp.text.indexOf('INSPECT SYMBOLIC 1') === 0 && aInsp.text.includes('SHAPE line') &&
+  aInsp.text.includes('SHAPE circle'),
+  'art: inspect returns the symbolic structured form (runs and named shapes)');
+const aSave = bridge.artSave('qweno', 'First Study', '', E.ART_ORIGINS.engineOp, 1000);
+check(aSave.ok && aSave.id === 1, 'art: save seals the artwork record (event 52), id 1');
+const aRec = bridge.artRecord(1);
+check(aRec.ok && aRec.title === 'First Study' && aRec.originName === 'engine-op' &&
+  aRec.revision === 1 && aRec.hash === aHash.hash,
+  'art: the record reads back (title, origin engine-op, revision, content hash)');
+const aSlots = bridge.artSlots();
+check(aSlots.ok && aSlots.slots.length === 15 &&
+  aSlots.slots.filter(x => x.room === 'studio').length === 4 &&
+  aSlots.slots.filter(x => x.kind === 'display-easel').length === 2 &&
+  aSlots.slots.every(x => x.name && typeof x.x === 'number'),
+  'art: the slot registry is data: 15 placement records, studio 4 with 2 display easels');
+check(bridge.artDisplay(1, 10).ok && bridge.artSlotArtwork(10) === 1,
+  'art: the work displays on studio-easel-1 (slot 10, event 53)');
+check(bridge.artRemoveDisplay(10).ok && bridge.artSlotArtwork(10) === 0,
+  'art: remove takes the work down (event 54)');
+const aReplay = bridge.artReplay(1);
+check(aReplay.ok && aReplay.hashMatches, 'art: replay of the saved ops reproduces the identical hash');
+check(bridge.artArchive(1).ok && bridge.artRecord(1).archived && !bridge.artDisplay(1, 2).ok,
+  'art: archive seals (event 55); an archived work cannot be displayed');
+const jArt = bridge.journalExport();
+check(jArt.ok && ['ART_CREATE', 'ART_OP', 'ART_SAVE', 'ART_DISPLAY', 'ART_ARCHIVE'].every(w =>
+  jArt.entries.some(e => e.event.indexOf(w) === 0)),
+  'art: the engine journal carries the ART seals, named from their provisional codes');
+check(jArt.ok && jArt.verify.liveChain === 1 && jArt.verify.fileReplay.ok,
+  'art: the journal still verifies live and by file replay after the art battery (' +
+  (jArt.ok ? jArt.entries.length : '?') + ' records)');
+
 console.log(failures === 0
-  ? 'PASS: engine bridge verification, all checks green (real engine.wasm, Stage C reflective API + rest & dream API + body schema API)'
+  ? 'PASS: engine bridge verification, all checks green (real engine.wasm, Stage C reflective API + rest & dream API + body schema API + art studio API)'
   : 'FAIL: ' + failures + ' check(s) failed');
 process.exit(failures === 0 ? 0 : 1);

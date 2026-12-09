@@ -18,7 +18,9 @@
  * included), mirror (the mirror rewire: the reflection, its two
  * layers, and the appearance ponder a look leaves behind), kitchen
  * (the Knowledge Broker, the pantry, and the procedural generator,
- * against a mocked fetch). They are slow on purpose
+ * against a mocked fetch), studio (the Art Studio: deterministic
+ * op canvas, undo/redo, symbolic inspect, records, replay, the
+ * 15-slot gallery). They are slow on purpose
  * where the page is slow: ponder and rest beats run at their real
  * lengths.
  */
@@ -36,6 +38,7 @@ const ALL = [
   ['logcopy', 'logcopy-smoke.mjs'],
   ['mirror', 'mirror-smoke.mjs'],
   ['kitchen', 'kitchen-smoke.mjs'],
+  ['studio', 'studio-smoke.mjs'],
 ];
 const wanted = process.argv.slice(2);
 const suite = wanted.length ? ALL.filter(([name]) => wanted.includes(name)) : ALL;
