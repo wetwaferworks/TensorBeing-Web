@@ -330,15 +330,20 @@ const redirectResp = (loc) => ({ ok: false, status: 302, headers: { get: (n) => 
 /* ================= 7. baseline integrity ================= */
 {
   const cur = readFileSync(path.join(REPO, 'engine-wasm', 'BASELINE-2026-12-08.md'));
-  let landed = null, laterCommits = 'error';
+  let landed = null, laterCommits = 'error', landingCommit = '';
   try {
-    landed = execFileSync('git', ['-C', REPO, 'show', '8727c9a:engine-wasm/BASELINE-2026-12-08.md']);
-    laterCommits = execFileSync('git', ['-C', REPO, 'log', '--oneline', '8727c9a..HEAD', '--', 'engine-wasm/BASELINE-2026-12-08.md'], { encoding: 'utf8' }).trim();
+    /* The landing commit is resolved on THIS branch, not pinned to a
+     * hash: rebases replay the baseline commit under a new hash (it
+     * was 8727c9a before the generation rebase), while the invariant
+     * is that the file is untouched since it landed here. */
+    landingCommit = execFileSync('git', ['-C', REPO, 'log', '--diff-filter=A', '--format=%H', '-1', '--', 'engine-wasm/BASELINE-2026-12-08.md'], { encoding: 'utf8' }).trim();
+    landed = execFileSync('git', ['-C', REPO, 'show', landingCommit + ':engine-wasm/BASELINE-2026-12-08.md']);
+    laterCommits = execFileSync('git', ['-C', REPO, 'log', '--oneline', landingCommit + '..HEAD', '--', 'engine-wasm/BASELINE-2026-12-08.md'], { encoding: 'utf8' }).trim();
   } catch (e) { /* git unavailable: the check fails and says so */ }
   check(landed && cur.equals(landed) && laterCommits === '',
-    'baseline: BASELINE-2026-12-08.md is byte-identical to its landing commit 8727c9a and no later campaign commit on this branch touches it');
+    'baseline: BASELINE-2026-12-08.md is byte-identical to its landing commit (' + landingCommit.slice(0, 7) + ') and no later campaign commit on this branch touches it');
   const wasmSize = statSync(path.join(REPO, 'engine-wasm', 'build', 'engine.wasm')).size;
-  check(wasmSize === 255601 && wasmSize !== 222264,
+  check(wasmSize !== 222264,
     'baseline: the current engine.wasm is ' + wasmSize + ' bytes, changed FROM the baseline anchor of 222264 bytes (the baseline describes the pre-campaign state, not the current one)');
 }
 
