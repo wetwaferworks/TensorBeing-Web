@@ -230,7 +230,10 @@
       is anchored at its feet instead of at the bottom of its canvas, the stride has real
       contact and passing beats with the trailing foot on its toe, and the cycle advances with
       distance travelled (one full cycle per 16 pixels of floor) so the feet plant and push
-      instead of skating.</li>
+      instead of skating. In profile the two legs work one after another, the way legs do: one
+      plants and carries the body while the other lifts clear of the floor, swings through, and
+      plants in its turn, the far leg darker, a touch shorter, and half a cycle behind the near
+      one, so the eye reads two legs at different beats instead of one leg doubled.</li>
     </ul>
   </div>
 
@@ -257,7 +260,11 @@
       went down the hall to the kitchen.</li>
       <li><strong>Canvas, not DOM:</strong> one canvas renderer: tile painter, furniture painter,
       a y sorted draw for the being, the cat, and floor objects so things pass in front of and
-      behind each other correctly, and a camera transform over all of it. Click targets become
+      behind each other correctly, and a camera transform over all of it. This study's house
+      already draws in the settled order: floor, then floor decals (rugs never lap over a
+      doorway or a tall piece's feet), then doorways and the door, then wall items, then the
+      furniture pieces and the actors sorted together by base line, then the baked light over
+      all of it. Click targets become
       canvas hit regions mapped to the same station ids the page already uses. The door knock,
       the captions, and the sunbeam all ride on positions the page already tracks, now in world
       coordinates.</li>
@@ -397,6 +404,17 @@ var SPR = {
   legSideStand: [".PPPP.",".PPPP.",".PPPP.",".PPPP.",".PPPP.",".PPPP.",".PPPP.",".PPPP.",".BBBB.","BBBBBB"],
   legSideFwd: ["PPPP...","PPPP...",".PPPP..",".PPPP..","..PPPP.","..PPPP.","..PPPP.","..PPPP.","..BBBB.",".BBBBBB"],
   legSideBack: ["...PPPP","...PPPP","..PPPP..","..PPPP..",".PPPP...",".PPPP...",".PPPP...",".PPPP...",".BBBB..","BBBBBB."],
+  /* the profile gait: four beats of one leg, a quarter cycle apart.
+     Composed space faces left, so the front of the stride is the left
+     of the map. contact: foot planted flat at the front. stance: foot
+     flat under the hip, carrying the body. toe: foot at the back,
+     heel up, the toe the last thing on the ground. swing: foot
+     lifted clear of the floor (its shoe ends three pixels above the
+     ground line) and coming forward for the next plant. */
+  legGaitContact: ["...PPPP","...PPPP","..PPPP..","..PPPP..",".PPPP...",".PPPP...",".PPPP...",".PPPP...",".BBBB..","BBBBBB."],
+  legGaitStance: [".PPPP.",".PPPP.",".PPPP.",".PPPP.",".PPPP.",".PPPP.",".PPPP.",".PPPP.",".BBBB.","BBBBBB"],
+  legGaitToe: [".PPPP..",".PPPP..","..PPPP.","..PPPP.","..PPPP.","...PPPP","...PPPP","...PPPP","....BBB",".....BB"],
+  legGaitSwing: ["..PPPP..","..PPPP..",".PPPP...",".PPPP...","PPPP....",".BBB....","BBBBB...","........","........","........"],
   brush: ["...RR","..RR.",".WW..","WW..."],
   book: ["WWWWWWWWWW","WDDDDDDDDW","WDWWWWWWDW","WDWWWWWWDW","WDDDDDDDDW","WWWWWWWWWW"]
 };
@@ -431,17 +449,38 @@ function composeBeing(pose, facing, frame){
   /* no shadow in here: the contact shadow is drawn by drawBeing, in
      world space, anchored to the floor plane under the feet */
   if (facing === 'left' || facing === 'right'){
+    /* profile: two legs, never one doubled leg. The far leg is drawn
+       first, darker and a pixel shorter (it is behind the near leg),
+       and it lives half a cycle away from the near leg, so at every
+       beat one leg is in stance while the other is in swing: they
+       never mirror each other and never move in sync. */
+    var farLegPal = { P: pal.p, B: '#D9D0BE' };
     if (pose === 'walk'){
-      /* contact frames (0 and 2) get the stride poses; passing frames
-         (1 and 3) get the legs together, with the body riding up */
-      drawMap(ctx, frame === 0 ? SPR.legSideFwd : frame === 2 ? SPR.legSideBack : SPR.legSideStand, 12, 27 + bobY, pal);
+      /* the near leg takes the current quarter of the cycle, the far
+         leg the quarter half a cycle on: near contact pairs with far
+         toe off, near stance with far swing, and so on. Both read the
+         same distance driven walkPhase as the front view, so the
+         cadence never pops when the being turns a corner. */
+      var GAIT = [SPR.legGaitContact, SPR.legGaitStance, SPR.legGaitToe, SPR.legGaitSwing];
+      var ARM_DY = [-2, 1, 2, -1];   /* the arm swing by quarter, against the same side leg */
+      var fq = (frame + 2) % 4;
+      drawMap(ctx, GAIT[fq], 13, 28 + bobY, farLegPal);
+      drawMap(ctx, GAIT[frame], 12, 27 + bobY, pal);
+      drawMap(ctx, SPR.torsoSide, 12, 16 + bobY, pal);
+      /* the far arm hangs at the torso's back edge, dimmer, swinging
+         with the far leg; the near arm swings against the near leg */
+      drawMap(ctx, SPR.armDown, 18, 17 + bobY + ARM_DY[fq], { T: pal.t, S: pal.s });
+      drawMap(ctx, SPR.armDown, 13, 17 + bobY + ARM_DY[frame], pal);
     } else if (pose === 'sit'){
       drawMap(ctx, SPR.legsSit, 8, 29 + bobY, pal);
+      drawMap(ctx, SPR.torsoSide, 12, 16 + bobY, pal);
+      drawMap(ctx, SPR.armDown, 13, 17 + bobY, pal);
     } else {
+      drawMap(ctx, SPR.legSideStand, 13, 28 + bobY, farLegPal);
       drawMap(ctx, SPR.legSideStand, 12, 27 + bobY, pal);
+      drawMap(ctx, SPR.torsoSide, 12, 16 + bobY, pal);
+      drawMap(ctx, SPR.armDown, 13, 17 + bobY, pal);
     }
-    drawMap(ctx, SPR.torsoSide, 12, 16 + bobY, pal);
-    drawMap(ctx, SPR.armDown, 13, 17 + bobY, pal);
     drawMap(ctx, SPR.headSide, 10, 3 + bobY, pal);
     eyeS(ctx, 12, 9 + bobY);
     ctx.fillStyle = '#241335'; ctx.fillRect(10, 13 + bobY, 2, 1);
@@ -608,6 +647,11 @@ function drawCat(ctx, x, y, tSec){
    north wall as a 36 tall strip and carries its own palette tint. */
 var world = makeCanvas(640, 480);
 var wk = kit(world.getContext('2d'));
+/* the baked light lives on its own transparent canvas: furniture is
+   no longer baked into the world, so the light is laid over the
+   finished frame, falling on pieces and actors alike */
+var lightCv = makeCanvas(640, 480);
+var lk = kit(lightCv.getContext('2d'));
 var ROOMS = [
   { id:'bedroom', name:'BEDROOM',    x:16,  y:16,  w:208, h:176, floor:'plank',   wall:'#F0DCE6' },
   { id:'study',   name:'STUDY',      x:320, y:16,  w:304, h:192, floor:'plank',   wall:'#E9DFC6', wash:'rgba(70,40,10,0.10)' },
@@ -714,6 +758,12 @@ function paintBed(k, x, y){
   k.R(x + 38, y + 36, 45, 3, shade('#A970FF', 0.7));
   k.R(x + 58, y + 20, 2, 14, shade('#A970FF', 0.82));
 }
+function paintDresser(k, x, y){
+  /* the bedroom drawers, with a folded cushion resting on top */
+  k.R(x + 8, y, 34, 8, '#C74A6B'); k.R(x + 8, y, 34, 3, '#D96C86');
+  k.R(x, y + 8, 50, 26, '#6E452A'); k.OR(x, y + 8, 50, 26);
+  k.R(x + 4, y + 12, 42, 8, '#54351D'); k.R(x + 4, y + 23, 42, 8, '#54351D');
+}
 function paintBookshelf(k, x, y){
   k.R(x, y, 64, 48, '#6E452A'); k.OR(x, y, 64, 48);
   var shelfCols = ['#B03A5B','#4CC9F0','#FFD93C','#7BD88F','#A970FF','#FF9A3C'];
@@ -807,41 +857,55 @@ function paintPantry(k, x, y){
   k.R(x + 28, y + 6, 2, 76, '#6E452A');
   k.R(x + 24, y + 42, 3, 3, '#FFD93C'); k.R(x + 31, y + 42, 3, 3, '#FFD93C');
 }
-function paintKitchen(k){
-  /* one counter run along the north wall: stove, sink, facts within reach */
-  k.R(24, 320, 192, 9, '#E8DCC4'); k.OR(24, 320, 192, 9);
-  k.R(24, 320, 192, 2, '#FFF9EE');
-  k.R(24, 329, 192, 25, '#8A5A30'); k.OR(24, 329, 192, 25);
-  k.R(24, 329, 192, 2, '#D09A55');
-  for (var cx = 36; cx < 204; cx += 28){
-    k.R(cx, 336, 16, 13, '#6E452A'); k.OR(cx, 336, 16, 13);
-    k.R(cx + 7, 341, 2, 2, '#FFD93C');
+function paintKitchenCounter(k, x, y){
+  /* one counter run along the north wall: stove, sink, facts within
+     reach. A furniture piece now: (x, y) is its top left, and it is
+     y sorted against the actors by its base line like the rest. */
+  k.R(x, y + 22, 192, 9, '#E8DCC4'); k.OR(x, y + 22, 192, 9);
+  k.R(x, y + 22, 192, 2, '#FFF9EE');
+  k.R(x, y + 31, 192, 25, '#8A5A30'); k.OR(x, y + 31, 192, 25);
+  k.R(x, y + 31, 192, 2, '#D09A55');
+  for (var cx = 12; cx < 180; cx += 28){
+    k.R(x + cx, y + 38, 16, 13, '#6E452A'); k.OR(x + cx, y + 38, 16, 13);
+    k.R(x + cx + 7, y + 43, 2, 2, '#FFD93C');
   }
-  k.R(34, 321, 26, 7, '#3A3A44'); k.OR(34, 321, 26, 7);
-  k.R(37, 323, 6, 4, '#14141A'); k.R(49, 323, 6, 4, '#14141A');
-  k.R(40, 324, 2, 2, '#FF6B3C'); k.R(51, 324, 2, 2, '#FF6B3C');
-  k.R(178, 321, 30, 7, '#B9C4CC'); k.OR(178, 321, 30, 7);
-  k.R(181, 323, 24, 3, '#8E9AA2');
-  k.R(191, 314, 3, 8, '#8E9AA2'); k.R(191, 314, 10, 2, '#8E9AA2');
-  paintFactJar(k, 120, 307, 1, '#FFD93C');
-  paintFactJar(k, 216 - 12, 307, 1, '#7BD88F');
-  paintPlant(k, 62, 300, 1);
-  /* fridge, east end of the south wall */
-  k.R(183, 442, 36, 5, 'rgba(0,0,0,0.18)');
-  k.R(180, 380, 36, 66, '#DFF3EE'); k.OR(180, 380, 36, 66);
-  k.R(180, 380, 36, 3, '#FFFFFF'); k.R(180, 406, 36, 2, '#9FB8B0');
-  k.R(211, 388, 3, 14, '#8E9AA2'); k.R(211, 412, 3, 20, '#8E9AA2');
-  k.R(187, 390, 4, 4, '#FF6B9D'); k.R(196, 396, 4, 4, '#FFD93C'); k.R(189, 416, 4, 4, '#4CC9F0');
+  k.R(x + 10, y + 23, 26, 7, '#3A3A44'); k.OR(x + 10, y + 23, 26, 7);
+  k.R(x + 13, y + 25, 6, 4, '#14141A'); k.R(x + 25, y + 25, 6, 4, '#14141A');
+  k.R(x + 16, y + 26, 2, 2, '#FF6B3C'); k.R(x + 27, y + 26, 2, 2, '#FF6B3C');
+  k.R(x + 154, y + 23, 30, 7, '#B9C4CC'); k.OR(x + 154, y + 23, 30, 7);
+  k.R(x + 157, y + 25, 24, 3, '#8E9AA2');
+  k.R(x + 167, y + 16, 3, 8, '#8E9AA2'); k.R(x + 167, y + 16, 10, 2, '#8E9AA2');
+  paintFactJar(k, x + 96, y + 9, 1, '#FFD93C');
+  paintFactJar(k, x + 180, y + 9, 1, '#7BD88F');
+  paintPlant(k, x + 38, y + 2, 1);
+}
+function paintFridge(k, x, y){
+  /* the fridge, east end of the kitchen's south wall. A tall piece
+     with a base line of its own: the being passes behind it on the
+     way to the pantry and in front of it coming back, and the draw
+     order now follows the base line both ways. */
+  k.R(x + 3, y + 62, 36, 5, 'rgba(0,0,0,0.18)');
+  k.R(x, y, 36, 66, '#DFF3EE'); k.OR(x, y, 36, 66);
+  k.R(x, y, 36, 3, '#FFFFFF'); k.R(x, y + 26, 36, 2, '#9FB8B0');
+  k.R(x + 31, y + 8, 3, 14, '#8E9AA2'); k.R(x + 31, y + 32, 3, 20, '#8E9AA2');
+  k.R(x + 7, y + 10, 4, 4, '#FF6B9D'); k.R(x + 16, y + 16, 4, 4, '#FFD93C'); k.R(x + 9, y + 36, 4, 4, '#4CC9F0');
+}
+function paintKitchenTable(k, x, y){
   /* table with the cookie jar, and two chairs on its south side */
-  k.R(78, 396, 56, 5, 'rgba(0,0,0,0.18)');
-  k.R(72, 362, 60, 34, '#A9713A'); k.OR(72, 362, 60, 34);
-  k.R(72, 362, 60, 3, '#D09A55');
-  k.R(78, 368, 48, 22, '#FFF4E0'); k.OR(78, 368, 48, 22);
-  k.R(84, 373, 36, 1, '#E3CC9E'); k.R(84, 380, 36, 1, '#E3CC9E'); k.R(84, 387, 36, 1, '#E3CC9E');
-  paintCookieJar(k, 96, 368, 1);
-  k.R(82, 398, 10, 10, '#6E452A'); k.OR(82, 398, 10, 10);
-  k.R(112, 398, 10, 10, '#6E452A'); k.OR(112, 398, 10, 10);
-  /* runner rug */
+  k.R(x + 6, y + 34, 56, 5, 'rgba(0,0,0,0.18)');
+  k.R(x, y, 60, 34, '#A9713A'); k.OR(x, y, 60, 34);
+  k.R(x, y, 60, 3, '#D09A55');
+  k.R(x + 6, y + 6, 48, 22, '#FFF4E0'); k.OR(x + 6, y + 6, 48, 22);
+  k.R(x + 12, y + 11, 36, 1, '#E3CC9E'); k.R(x + 12, y + 18, 36, 1, '#E3CC9E'); k.R(x + 12, y + 25, 36, 1, '#E3CC9E');
+  paintCookieJar(k, x + 24, y + 6, 1);
+  k.R(x + 10, y + 36, 10, 10, '#6E452A'); k.OR(x + 10, y + 36, 10, 10);
+  k.R(x + 40, y + 36, 10, 10, '#6E452A'); k.OR(x + 40, y + 36, 10, 10);
+}
+function paintKitchenRunner(k){
+  /* the kitchen runner: a floor decal, painted with the floor layer.
+     It used to be painted last in the kitchen, over the fridge's
+     lower corner; now the fridge and the table stand on the floor
+     over its east end, the way heavy things stand on rugs. */
   k.R(96, 426, 96, 12, '#A62B25'); k.OR(96, 426, 96, 12);
   k.R(100, 429, 88, 6, '#B03A5B'); k.R(128, 431, 32, 2, '#FFD93C');
 }
@@ -1094,65 +1158,64 @@ function paintHouse(){
   });
   ROOMS.forEach(function(room){ paintRoomShell(k, room); });
   paintHall(k);
+  /* LAYER 2, floor decals: the rugs, the kitchen runner, the
+     meditation cushion, the Studio's paint drops. They lie on the
+     floor: above the boards, below everything that stands, so no rug
+     ever paints over a doorway's threshold or a tall piece's feet.
+     (The living room rug used to be painted after the closet and
+     lapped over the bottom of its doors; the kitchen runner used to
+     paint over the fridge's lower corner. Both were this layer
+     painted in the wrong place.) */
+  ctx.fillStyle = '#A62B25'; ctx.beginPath(); ctx.ellipse(96, 152, 46, 15, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = '#FFD93C'; ctx.lineWidth = 1; ctx.beginPath(); ctx.ellipse(96, 152, 38, 11, 0, 0, Math.PI * 2); ctx.stroke();
+  ctx.fillStyle = '#6E45BE'; ctx.beginPath(); ctx.ellipse(430, 150, 58, 17, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = '#FF9A3C'; ctx.lineWidth = 1; ctx.beginPath(); ctx.ellipse(430, 150, 50, 13, 0, 0, Math.PI * 2); ctx.stroke();
+  paintRug(k, 408, 368);
+  paintCushion(k, 336, 392);
+  paintKitchenRunner(k);
+  ['#FF6B9D','#4CC9F0','#FFD93C','#7BD88F'].forEach(function(c, i){
+    k.R(534 + i * 14, 404 + (i % 2) * 7, 3, 3, c);
+    k.R(542 + i * 11, 416 - (i % 3) * 4, 2, 2, c);
+  });
+  /* LAYER 3, doorways and the door: the threshold floors cut through
+     the house frame above the decals where they meet, and the front
+     door stands in its frame above the rug its mat rests on. */
   GAPS.forEach(function(gp){
     k.R(gp.x, gp.y, gp.w, gp.h, '#B97A42');
     k.R(gp.x, gp.y, gp.w, 2, '#6E3E1E'); k.R(gp.x, gp.y + gp.h - 2, gp.w, 2, '#6E3E1E');
     if (gp.w < gp.h){ k.R(gp.x, gp.y, 2, gp.h, '#6E3E1E'); k.R(gp.x + gp.w - 2, gp.y, 2, gp.h, '#6E3E1E'); }
   });
-  /* wall slots in every room (JD's rule: two to three per room, so the
-     being can decorate anywhere it lives; the Studio's four are placed
-     with its furniture below). Some hang finished pieces, some hang
-     empty, paper blank, awaiting work. */
+  paintFrontDoor(k, 376, 394);
+  /* LAYER 4, wall items: slots and windows live on the walls, above
+     everything floor bound. (JD's slot rule: two to three per room,
+     so the being can decorate anywhere it lives; the Studio carries
+     four.) Some hang finished pieces, some hang empty, paper blank,
+     awaiting work. The tall furniture is not painted here any more:
+     it is painted into pieces by buildFurniture and y sorted against
+     the actors every frame. */
   paintWallSlot(k, 24, 17, 0);  paintWallSlot(k, 64, 17, 2);  paintWallSlot(k, 186, 17, 6);   /* bedroom: sun, moon, empty */
   paintWallSlot(k, 340, 17, 1); paintWallSlot(k, 424, 17, 4); paintWallSlot(k, 548, 17, 6);   /* study: tensors, house, empty */
   paintWallSlot(k, 24, 290, 5); paintWallSlot(k, 104, 290, 0); paintWallSlot(k, 176, 290, 6); /* kitchen: garden, sun, empty */
   paintWallSlot(k, 326, 258, 4); paintWallSlot(k, 384, 258, 3); paintWallSlot(k, 446, 258, 6); /* living room: house, waves, empty */
-  /* bedroom */
-  paintWindow(k, 100, 20);
-  paintBed(k, 28, 44);
-  ctx.fillStyle = '#A62B25'; ctx.beginPath(); ctx.ellipse(96, 152, 46, 15, 0, 0, Math.PI * 2); ctx.fill();
-  ctx.strokeStyle = '#FFD93C'; ctx.lineWidth = 1; ctx.beginPath(); ctx.ellipse(96, 152, 38, 11, 0, 0, Math.PI * 2); ctx.stroke();
-  k.R(170, 146, 50, 26, '#6E452A'); k.OR(170, 146, 50, 26);
-  k.R(174, 150, 42, 8, '#54351D'); k.R(174, 161, 42, 8, '#54351D');
-  k.R(178, 138, 34, 8, '#C74A6B'); k.R(178, 138, 34, 3, '#D96C86');
-  paintPlant(k, 196, 54, 1);
-  /* study */
-  paintWindow(k, 470, 20);
-  paintBookshelf(k, 336, 50);
-  paintComputerDesk(k, 488, 52);
-  paintContemplateDesk(k, 488, 136);
-  ctx.fillStyle = '#6E45BE'; ctx.beginPath(); ctx.ellipse(430, 150, 58, 17, 0, 0, Math.PI * 2); ctx.fill();
-  ctx.strokeStyle = '#FF9A3C'; ctx.lineWidth = 1; ctx.beginPath(); ctx.ellipse(430, 150, 50, 13, 0, 0, Math.PI * 2); ctx.stroke();
-  paintPlant(k, 340, 150, 1);
-  /* kitchen */
-  paintKitchen(k);
-  paintPantry(k, 24, 360);
-  /* living room */
-  paintMirror(k, 326, 294);
-  paintFishTank(k, 374, 300);
-  paintCloset(k, 428, 294);
-  k.R(360, 262, 12, 8, '#B5651D'); k.OR(360, 262, 12, 8);
-  k.R(364, 270, 2, 10, '#2F7D46'); k.R(361, 274, 3, 8, '#4CAF6D'); k.R(367, 274, 3, 9, '#4CAF6D');
-  paintRug(k, 408, 368);
-  paintCushion(k, 336, 392);
-  paintFrontDoor(k, 376, 394);
-  paintMisoCorner(k);
-  /* studio: a gallery wall of four slots across the north wall, the
-     working easel, and two spare easels standing around the room */
   paintWallSlotS(k, 514, 261, 26, 21, 0);
   paintWallSlotS(k, 541, 261, 26, 21, 1);
   paintWallSlotS(k, 568, 261, 26, 21, 5);
   paintWallSlotS(k, 595, 261, 26, 21, 6);
-  paintSupplyShelf(k, 556, 306);
-  paintEasel(k, 524, 330);
-  paintPlant(k, 606, 352, 1);
-  paintSmallEasel(k, 514, 402, 'blank');
-  paintSmallEasel(k, 586, 402, 'wip');
-  ['#FF6B9D','#4CC9F0','#FFD93C','#7BD88F'].forEach(function(c, i){
-    k.R(534 + i * 14, 404 + (i % 2) * 7, 3, 3, c);
-    k.R(542 + i * 11, 416 - (i % 3) * 4, 2, 2, c);
-  });
-  /* light: window shafts and lamp pools, baked into the still house */
+  paintWindow(k, 100, 20);
+  paintWindow(k, 470, 20);
+  /* a small potted plant on the living room's wall shelf */
+  k.R(360, 262, 12, 8, '#B5651D'); k.OR(360, 262, 12, 8);
+  k.R(364, 270, 2, 10, '#2F7D46'); k.R(361, 274, 3, 8, '#4CAF6D'); k.R(367, 274, 3, 9, '#4CAF6D');
+  paintMisoCorner(k);
+  buildFurniture();
+  paintLight();
+}
+function paintLight(){
+  /* window shafts and lamp pools, on their own transparent canvas:
+     laid over the finished frame each tick, so the light falls on
+     the furniture pieces and on whoever is standing in it */
+  var ctx = lk.ctx;
+  ctx.clearRect(0, 0, 640, 480);
   ctx.fillStyle = 'rgba(255,217,60,0.10)';
   ctx.beginPath(); ctx.moveTo(106, 50); ctx.lineTo(152, 50); ctx.lineTo(168, 118); ctx.lineTo(122, 118); ctx.closePath(); ctx.fill();
   ctx.beginPath(); ctx.moveTo(476, 50); ctx.lineTo(522, 50); ctx.lineTo(538, 118); ctx.lineTo(492, 118); ctx.closePath(); ctx.fill();
@@ -1165,6 +1228,52 @@ function paintHouse(){
   var hg = ctx.createRadialGradient(272, 190, 2, 272, 190, 26);
   hg.addColorStop(0, 'rgba(255,217,60,0.13)'); hg.addColorStop(1, 'rgba(255,217,60,0)');
   ctx.fillStyle = hg; ctx.fillRect(246, 164, 52, 52);
+}
+
+/* ================= furniture pieces, y sorted =================
+   Every tall, floor standing piece is painted once into its own
+   small canvas, registered with the world position it stands at and
+   its base line: the floor line where the piece meets the ground.
+   Each frame the pieces are drawn together with the cat and the
+   being, sorted by base line, so whatever stands further south
+   draws over whatever stands north of it. The fridge sorts by 446
+   and the pantry by 446, the bookshelf by 98 and the bed by 88:
+   the base line is the whole rule, and it runs both ways, an actor
+   behind a piece is overlapped by it, an actor in front overlaps
+   it. Miso's corner stays in the static world: no actor's route
+   crosses it, and the cat herself joins the sorted draw. */
+var FURN = [];
+function addPiece(painter, x, y, w, h, base, ox, oy, arg){
+  var cv = makeCanvas(w, h);
+  painter(kit(cv.getContext('2d')), ox || 0, oy || 0, arg);
+  FURN.push({ cv: cv, x: x, y: y, w: w, h: h, base: base });
+}
+function buildFurniture(){
+  FURN = [];
+  /* bedroom */
+  addPiece(paintBed, 28, 44, 88, 44, 88);
+  addPiece(paintDresser, 170, 138, 50, 34, 172);
+  addPiece(paintPlant, 194, 52, 18, 20, 71, 2, 2, 1);
+  /* study */
+  addPiece(paintBookshelf, 336, 50, 64, 48, 98);
+  addPiece(paintComputerDesk, 488, 52, 128, 47, 99);
+  addPiece(paintContemplateDesk, 488, 136, 128, 47, 183);
+  addPiece(paintPlant, 338, 148, 18, 20, 167, 2, 2, 1);
+  /* kitchen */
+  addPiece(paintKitchenCounter, 24, 298, 192, 56, 354);
+  addPiece(paintPantry, 24, 360, 58, 87, 446);
+  addPiece(paintKitchenTable, 72, 362, 60, 46, 408);
+  addPiece(paintFridge, 180, 380, 39, 67, 446);
+  /* living room */
+  addPiece(paintMirror, 326, 294, 28, 56, 350);
+  addPiece(paintFishTank, 374, 300, 44, 42, 342);
+  addPiece(paintCloset, 428, 294, 66, 59, 353);
+  /* studio */
+  addPiece(paintSupplyShelf, 556, 296, 50, 34, 330, 0, 10);
+  addPiece(paintEasel, 524, 327, 68, 63, 388, 0, 3);
+  addPiece(paintPlant, 604, 350, 18, 20, 369, 2, 2, 1);
+  addPiece(paintSmallEasel, 514, 402, 32, 40, 440, 0, 0, 'blank');
+  addPiece(paintSmallEasel, 586, 402, 32, 40, 440, 0, 0, 'wip');
 }
 
 
@@ -1305,9 +1414,25 @@ function frame(ts){
     var cx = Math.round(cam.x), cy = Math.round(cam.y);
     vctx.drawImage(world, cx, cy, 320, 240, 0, 0, 640, 480);
     vctx.save(); vctx.scale(2, 2);
-    drawCat(vctx, 368 - cx, 432 - cy, tSec);
-    drawBeing(vctx, being.x - cx, being.y - cy, pose, being.facing, frameNo);
+    /* furniture and actors in one draw list, y sorted by base line:
+       whatever stands further south draws over whatever stands
+       north of it, pieces and actors under the same rule */
+    var drawList = [];
+    FURN.forEach(function(f){
+      if (f.x + f.w < cx || f.x > cx + 320 || f.y + f.h < cy || f.y > cy + 240) return;
+      drawList.push({ base: f.base, cv: f.cv, x: f.x - cx, y: f.y - cy });
+    });
+    drawList.push({ base: 432, cat: true });
+    drawList.push({ base: being.y, being: true });
+    drawList.sort(function(a, b){ return a.base - b.base; });
+    drawList.forEach(function(d){
+      if (d.cv) vctx.drawImage(d.cv, d.x, d.y);
+      else if (d.cat) drawCat(vctx, 368 - cx, 432 - cy, tSec);
+      else drawBeing(vctx, being.x - cx, being.y - cy, pose, being.facing, frameNo);
+    });
     vctx.restore();
+    /* the baked light falls last, over pieces and actors alike */
+    vctx.drawImage(lightCv, cx, cy, 320, 240, 0, 0, 640, 480);
   } else {
     curCtx.drawImage(curStatic, 0, 0);
     drawCat(curCtx, 145, 224, tSec);
