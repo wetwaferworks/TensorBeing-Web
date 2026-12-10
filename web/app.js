@@ -3646,6 +3646,11 @@ function sendChat(rawText, kind){
   state.chatCount += 1;
   nudge({Interest: 6, Amusement: 4});
   if (state.chatCount === 1) journalAppend('chat', 'First chat with ' + state.beingName + '. The conversation begins.');
+  /* JD's ruling (2026-12-09): the string is fed to the metacognate
+   * whole, and the metacognate invokes deliberate on it with ponder
+   * enabled. The feed runs beside the reply dispatch below, which
+   * is unchanged. */
+  metacognateReceive(text, { source:'chat', receiptType:'chat' });
   var p = dispatchBeingReply(text, kind);
   scheduleSave();
   return p;
@@ -5991,7 +5996,13 @@ function travelPromise(place){
     setTimeout(function(){ resolve(beingPlace === place && !traveling); }, travelMs() + 1500);
   });
 }
-async function executeActivity(sel, rng, planSeed){
+async function executeActivity(sel, rng, planSeed, origin){
+  /* The acts inside journal under this origin. The scheduler's
+   * cycles pass nothing and get the historical 'being-deliberate';
+   * the metacognate text feed (JD's ruling, 2026-12-09) passes the
+   * request's own origin, so an act a visitor asked for in words
+   * journals under its true class instead of the scheduler's. */
+  var actOrigin = origin || 'being-deliberate';
   var id = sel.id;
   if (id === 'observe' || id === 'sit') {
     var okSit = await travelPromise('home');
@@ -6017,7 +6028,7 @@ async function executeActivity(sel, rng, planSeed){
   if (id === 'catrename') {
     var okRen = await travelPromise('catbed');
     if (!okRen) return 'set aside: you took the being elsewhere before it could rename the cat';
-    return beingRenameCat('being-deliberate', rng, planSeed);
+    return beingRenameCat(actOrigin, rng, planSeed);
   }
   if (id === 'door') {
     /* The being chose to answer. It walks to the door; if the knock
@@ -6042,7 +6053,7 @@ async function executeActivity(sel, rng, planSeed){
   if (id === 'catshoo') {
     var okShoo = await travelPromise('catbed');
     if (!okShoo) return 'set aside: you took the being elsewhere before it could answer the cat';
-    return catShoo('being-deliberate');
+    return catShoo(actOrigin);
   }
   if (id === 'rest') {
     var okRest = await travelPromise('home');
@@ -6052,7 +6063,7 @@ async function executeActivity(sel, rng, planSeed){
   if (id === 'sleep') {
     var okSleep = await travelPromise('beingbed');
     if (!okSleep) return 'set aside: you took the being elsewhere before it could get to its bed';
-    return await startSleep('being-deliberate', planSeed);
+    return await startSleep(actOrigin, planSeed);
   }
   if (id === 'paint') {
     var okPaint = await travelPromise('easel');
@@ -6063,7 +6074,7 @@ async function executeActivity(sel, rng, planSeed){
      * first when a pack is bound (attemptModelMotif); on any failure
      * the seeded painter chooses, badged procedural, as before. */
     var motifPick = await attemptModelMotif();
-    var paintedD = beingPaint('being-deliberate', planSeed, motifPick);
+    var paintedD = beingPaint(actOrigin, planSeed, motifPick);
     return 'painted "' + paintedD.art.title + '" at the easel '
       + (motifPick
         ? '(motif "' + paintedD.art.motif + '" chosen by the model, badge MODEL_INFERENCE, GENERATE seed '
@@ -6072,12 +6083,14 @@ async function executeActivity(sel, rng, planSeed){
         : '(procedural, environment-made; seed ' + paintedD.art.seed + ')')
       + (paintedD.hung
         ? '; it hung the new piece in display slot ' + GALLERY_SLOTS[paintedD.hung.slot - 1].id + ' as the second half of the visit'
-        : '; every display slot in the home is full, so the piece waits in the gallery for a hanging decision');
+        : actOrigin === 'being-deliberate'
+          ? '; every display slot in the home is full, so the piece waits in the gallery for a hanging decision'
+          : '; the piece waits in the gallery for a hanging decision (hanging is the being\u2019s own deliberate act, not part of a requested visit)');
   }
   if (id === 'hangart') {
     var okHang = await travelPromise('easel');
     if (!okHang) return 'set aside: you took the being elsewhere before it could hang a painting';
-    var hungD = beingHangArt('being-deliberate');
+    var hungD = beingHangArt(actOrigin);
     if (!hungD) return 'reached the easel and found nothing waiting to hang after all';
     return 'hung "' + hungD.art.title + '" in display slot ' + GALLERY_SLOTS[hungD.slot - 1].id
       + (hungD.replaced ? ', taking down "' + titleOfArt(hungD.replaced) + '", the piece that had hung the longest' : '')
@@ -6096,7 +6109,7 @@ async function executeActivity(sel, rng, planSeed){
   var arrived = await travelPromise(sel.place);
   if (!arrived) return 'set aside: you took the being elsewhere first';
   contemplateVisitResult = null;
-  await visitStation(sel.place, true, 'being-deliberate');
+  await visitStation(sel.place, true, actOrigin);
   if (sel.place === 'cushion' || sel.place === 'contemplate') lastWanderSeal[sel.place] = Date.now();
   if (id === 'catfeed') return 'fed ' + catName() + ' at her bowl; her hunger is down to ' + Math.round(state.cat.hunger) + '/100 (scripted companion state; the act is journaled with its origin)';
   if (id === 'catscoop') return 'scooped ' + catName() + '\u2019s litter box; it is clean again (scripted companion state; the act is journaled with its origin)';
@@ -6125,7 +6138,7 @@ async function executeActivity(sel, rng, planSeed){
     for (var i = 0; i < state.shelf.length; i++) if (!state.shelf[i].read) { idx = i; break; }
     if (idx >= 0) {
       var item = state.shelf[idx];
-      performRead(item, 'being-deliberate');
+      performRead(item, actOrigin);
       return 'read "' + item.title + '" together at the computer desk (page journal: reading event; no summary claimed)';
     }
     if (mazeState === 'waiting' || mazeState === 'finished') {
@@ -6137,10 +6150,255 @@ async function executeActivity(sel, rng, planSeed){
   return 'done';
 }
 
+/* ================= Metacognate text feed (JD's ruling, 2026-12-09) =================
+ * JD's ruling, given the night the path-vs-pack diagnostic cleared
+ * the text path: any text string or chat message is fed to the
+ * METACOGNATE directly, whole. Text does NOT go through hemisphere
+ * interleave processing on the chat/text path. The interleave
+ * splitter exists in the tree (engine-wasm/src/pchie/
+ * interleave_text.c, pchie_it_split) but has zero callers, and this
+ * feed keeps it that way for text intake: the string the visitor
+ * sent is the string the metacognate receives, character for
+ * character, and the receipt journal entry below quotes it whole.
+ *
+ * On receipt the metacognate immediately invokes DELIBERATE in its
+ * string overload form: deliberate(origin, { text, ponder: true }).
+ * The overload (deliberateOnText, below):
+ *   (a) evaluates whether the string requests one of the being's
+ *       activities, against the residential activity set the home
+ *       already has (ACTIVITY_DEFS / ACTIVITY_REGISTRY; no activity
+ *       is invented here), and routes a matched request through the
+ *       existing activity machinery: executeActivity, the same
+ *       executor the scheduler's cycles use, handed the request's
+ *       own origin so the act journals under its true class; and
+ *   (b) in all cases also calls PONDER on the string as a secondary
+ *       action: a directed ponder beat (ponderBeat) whose subject
+ *       is the received string itself. Presentation only, in the
+ *       house's standing honesty: no reflection is generated for
+ *       this beat, and none is claimed.
+ * Receipt, evaluation, any action taken, and the ponder are all
+ * recorded in the page journal through journalAppend, under the
+ * existing page-layer types: the receipt under the intake's own
+ * type ('chat' for the sky chat, 'jd' for speech in the room), the
+ * evaluation and its outcome under 'deliberate', the ponder under
+ * 'ponder'. No new journal event codes are allocated anywhere by
+ * this feed: the page types are reused, and the engine's event code
+ * space is untouched (codes are allocated in bolt-pch-ie first, by
+ * standing rule).
+ *
+ * Doctrine note: the Dec 5 interleave doctrine on file in the
+ * harness layer still specifies interleave routing for text feeds.
+ * JD's ruling of 2026-12-09 supersedes it for the chat/text intake
+ * path, and this section implements the ruling on this path. The
+ * doctrine conflict, and the bolt-pch-ie sync obligation it leaves,
+ * are flagged in the crew report; nothing in bolt-pch-ie or in the
+ * native TensorBeing repo is touched here.
+ *
+ * The feed is invoked synchronously at intake (sendChat and
+ * visitorSay) and runs as a tracked task, lastMetacognatePromise,
+ * beside the reply dispatch, so the chat path's existing provenance
+ * and timing are unchanged: the being still answers through
+ * dispatchBeingReply exactly as before, while the metacognate's
+ * deliberation proceeds the way every other beat in this house
+ * proceeds: asynchronously, and journaled. */
+var lastMetacognatePromise = Promise.resolve(null);
+var textDelibNo = 0;
+var textDelibInFlight = false;
+
+/* FNV-1a over the string, in the house's FNV tradition: a text
+ * deliberation's seed derives from the string itself and the
+ * deliberation counter, so the same conversation replays the same
+ * deliberations, seeds included. */
+function textFeedSeed(text, n){
+  var h = 0x811c9dc5;
+  for (var i = 0; i < text.length; i++){ h ^= text.charCodeAt(i); h = Math.imul(h, 0x01000193); }
+  return ((h >>> 0) ^ Math.imul(n, 2654435761)) >>> 0;
+}
+
+/* Request markers: the shapes of asking. The two soft patterns
+ * (meditate, study/read) only count as requests when the string is
+ * shaped like one, so a visitor talking ABOUT meditation is not
+ * misread as asking the being to meditate. The other patterns are
+ * request-shaped in themselves. */
+var TEXT_REQUEST_MARKER = /\b(let'?s|can you|could you|would you|will you|please|hey|go and|time to|i want you to|i'?d like you to|shall we|why don'?t you|want to|wanna)\b/i;
+
+/* The evaluation set: phrases that ask the being to do one of the
+ * activities the home already has. Every entry names an
+ * ACTIVITY_DEFS id; there is deliberately no entry for anything the
+ * registry does not have. First match wins, and the journal records
+ * the matched phrase, so the evaluation is inspectable, never just
+ * believed. JD's examples (2026-12-09): "hey let's change your
+ * outfit" (closet), "hey let's meditate" (meditate), "hey can you
+ * paint me a painting" (paint), a request that the being play with
+ * him or visit (jdvisit), play with the cat (catplay), study
+ * (computer, the desk where the shelf is read). */
+var TEXT_REQUEST_PATTERNS = [
+  { id:'closet', needsMarker:false,
+    re:/\b(change|switch|swap|wear|try on|put on|pick|choose|new)\b[^.?!]{0,30}\b(outfit|clothes|clothing|garments?|dress|shirt|hat)\b|\b(get changed|visit the closet|browse the closet|open the wardrobe)\b/i },
+  { id:'meditate', needsMarker:true,
+    re:/\bmeditat\w*\b/i },
+  { id:'paint', needsMarker:false,
+    re:/\b(paint|draw|sketch)\b[^.?!]{0,30}\b(painting|picture|portrait|canvas|artwork|something|one)\b|\bpaint me\b|\bmake (?:me |us )?(?:a |some )?art\b/i },
+  { id:'catplay', needsMarker:false,
+    re:/\bplay\b[^.?!]{0,25}\b(cat|miso|kitty)\b|\b(cat|miso|kitty)\b[^.?!]{0,20}\bplay\b/i },
+  { id:'jdvisit', needsMarker:false,
+    re:/\b(play with me|come here|come over|come visit|visit me|visit with me|spend (?:a moment|some time|time) with me|let'?s play|hang out with me|keep me company|come sit with me)\b/i },
+  { id:'computer', needsMarker:true,
+    re:/\b(study|learn|research|read)\b[^.?!]{0,30}\b(shelf|book|books|computer|desk|something|topic|more|it)\b|\bstudy\b|\bvisit the computer\b|\bcheck the shelf\b/i }
+];
+function evaluateTextRequest(text){
+  var hasMarker = TEXT_REQUEST_MARKER.test(text);
+  for (var i = 0; i < TEXT_REQUEST_PATTERNS.length; i++){
+    var p = TEXT_REQUEST_PATTERNS[i];
+    if (p.needsMarker && !hasMarker) continue;
+    var m = String(text).match(p.re);
+    if (m) return { id:p.id, phrase:m[0] };
+  }
+  return null;
+}
+function textRequestEntry(id){
+  for (var i = 0; i < ACTIVITY_REGISTRY.length; i++)
+    if (ACTIVITY_REGISTRY[i].id === id) return ACTIVITY_REGISTRY[i];
+  return null;
+}
+function activityLabel(id){
+  var def = ACTIVITY_DEFS[id];
+  if (!def) return id;
+  return typeof def.label === 'function' ? def.label() : def.label;
+}
+
+/* The string overload of deliberate: deliberate(origin, { text,
+ * ponder: true }) lands here (see the dispatch at the head of
+ * deliberate()). It evaluates the string, routes a matched request
+ * through executeActivity, and ponders the string in all cases.
+ * If the being is mid-cycle (a scheduler deliberate is in flight,
+ * or an earlier text deliberation is still running) the evaluation
+ * still happens and is journaled, and the action and the ponder
+ * are set aside, said plainly, rather than run over the top of the
+ * cycle: the house's beats do not interrupt each other. A short
+ * settle wait covers the lesser busy states (a walk, a rest, a
+ * ponder already presenting), so a string spoken while the being
+ * walks over to its speaker still gets its ponder once it arrives. */
+async function deliberateOnText(text, origin){
+  textDelibNo += 1;
+  var n = textDelibNo;
+  var seed = textFeedSeed(text, n);
+  var originClass = originClassFor(origin, 'deliberate') || 'VISITOR_SUGGESTED';
+  var match = evaluateTextRequest(text);
+  var label = match ? activityLabel(match.id) : null;
+  xlog('metacognate_feed', { n:n, origin:origin, originClass:originClass, text:text,
+    matched: match ? match.id : null, matchedPhrase: match ? match.phrase : null,
+    ponder:true, seed:seed,
+    note:'the string was fed to the metacognate whole and evaluated by the string overload of deliberate (JD\u2019s ruling, 2026-12-09); no hemisphere interleave was applied to it' });
+  if (textDelibInFlight || planInFlight) {
+    journalAppend('deliberate',
+      'Deliberate, text overload #' + n + ' (JD\u2019s ruling, 2026-12-09; origin: ' + origin
+      + '; origin class: ' + originClass + '; seed ' + seed + '). The metacognate evaluated the received string '
+      + (match ? 'and found a request in it: "' + label + '" (activity ' + match.id
+                + '; matched phrase "' + match.phrase + '")'
+              : 'and found no activity request in it')
+      + '. The being is mid-' + (textDelibInFlight ? 'an earlier text deliberation' : 'a deliberate cycle')
+      + ', so the action and the ponder beat were set aside rather than run over the top of it; '
+      + 'the evaluation stands as the record.');
+    return { n:n, matched: match ? match.id : null, acted:false, pondered:false, setAside:true };
+  }
+  textDelibInFlight = true;
+  try {
+    var waited = 0;
+    while ((traveling || pondering || resting || wakingPonder) && waited < 10000) {
+      await waitMs(200); waited += 200;
+    }
+    var busyWord = traveling ? 'walk' : pondering ? 'ponder' : resting ? 'rest' : wakingPonder ? 'waking ponder' : null;
+    var outcome = null, acted = false;
+    if (match) {
+      if (busyWord) {
+        outcome = 'the being stayed mid-' + busyWord + ', so "' + label + '" was not carried out this time; the request is on the record';
+      } else if (match.id === 'jdvisit' && !(typeof VISITORS !== 'undefined' && VISITORS.jd && VISITORS.jd.state === 'inroom')) {
+        outcome = 'the request asks for JD\u2019s company, but JD is not in the room; the being cannot visit with an absent guest, and does not pretend to';
+      } else {
+        if (!ACTIVITY_REGISTRY.length) buildActivityRegistry();
+        var entry = textRequestEntry(match.id);
+        if (!entry && match.id === 'jdvisit') entry = { id:'jdvisit', place:'jd', room:roomOfPoint(ANCHORS.jd) };
+        if (!entry) {
+          outcome = '"' + label + '" is not in the being\u2019s activity registry right now, so it was not carried out; the request is on the record';
+        } else {
+          var rng = rngFromSeed(seed);
+          var sel = scoreOne(entry, rng, Date.now());
+          outcome = await executeActivity(sel, rng, seed, origin);
+          lastDoneAt[match.id] = Date.now();
+          acted = true;
+        }
+      }
+    }
+    var ponderSeed = (seed ^ 0x9E3779B9) >>> 0;
+    journalAppend('deliberate',
+      'Deliberate, text overload #' + n + ' (JD\u2019s ruling, 2026-12-09; origin: ' + origin
+      + '; origin class: ' + originClass + '; seed ' + seed + '). The metacognate received the string whole '
+      + 'and evaluated it for an activity request: '
+      + (match ? 'matched "' + label + '" (activity ' + match.id + '; matched phrase "' + match.phrase
+                + '"), routed through the existing activity machinery under the request\u2019s own origin. Outcome: '
+                + outcome + '. '
+              : 'no activity request was found in it, so no action was routed. ')
+      + 'The secondary action follows: a ponder on the string itself (seed ' + ponderSeed + ').');
+    var pondered = false;
+    if (busyWord || traveling || pondering || resting || wakingPonder) {
+      journalAppend('ponder',
+        'Ponder on a received string (JD\u2019s ruling, 2026-12-09) was set aside: the being was mid-'
+        + (busyWord || 'another beat') + ' when the ponder\u2019s moment came (text overload #' + n
+        + '; seed ' + ponderSeed + '). No ponder is claimed; the string stands in the receipt entry, whole.');
+    } else {
+      var subject = text.length <= 160 ? text : text.slice(0, 157) + '...';
+      await ponderBeat({ mode:'directed', subject:subject, seed:ponderSeed,
+        origin:origin, originClass:originClass });
+      pondered = true;
+      journalAppend('ponder',
+        'Ponder on a received string (JD\u2019s ruling, 2026-12-09): the metacognate pondered the string whole, '
+        + 'as received: "' + text.slice(0, 240) + '" (directed ponder beat; text overload #' + n
+        + '; seed ' + ponderSeed + '; origin: ' + origin + '; origin class: ' + originClass + '). '
+        + 'Presentation of the Ponder state only: no reflection was generated, and none is claimed. '
+        + 'The string was not interleaved or split between the hemispheres at any point.');
+    }
+    return { n:n, matched: match ? match.id : null, acted:acted, pondered:pondered, setAside:false };
+  } finally {
+    textDelibInFlight = false;
+  }
+}
+
+/* The intake itself: every text string addressed to the being
+ * (the sky chat through sendChat, speech in the room through
+ * visitorSay) is received here first. The receipt is journaled
+ * under the intake's own existing type, quoting the string whole;
+ * then deliberate is invoked on the string with ponder enabled,
+ * in its overload form. Returns the tracked deliberation promise. */
+function metacognateReceive(text, opts){
+  opts = opts || {};
+  var source = opts.source || 'chat';
+  var receiptType = opts.receiptType || 'chat';
+  journalAppend(receiptType,
+    'Metacognate feed (JD\u2019s ruling, 2026-12-09): a text string arrived by ' + source
+    + ' and was fed to the metacognate whole, exactly as received, with no hemisphere interleave '
+    + 'applied to it: "' + String(text).slice(0, 240) + '". The metacognate invokes deliberate on the '
+    + 'string with ponder enabled (the string overload); the evaluation, any action, and the ponder '
+    + 'are recorded in the entries that follow.');
+  lastMetacognatePromise = deliberate(source === 'jd-in-room' ? 'jd-in-room' : 'visitor',
+    { text:text, ponder:true });
+  return lastMetacognatePromise;
+}
+
 /* ---- The deliberate cycle itself ---- */
 var delibCycleNo = 0, lastDelibAt = 0, planInFlight = false;
 var pageStartAt = Date.now();
-async function deliberate(origin){
+async function deliberate(origin, opts){
+  if (opts && typeof opts.text === 'string') {
+    /* The string overload (JD's ruling, 2026-12-09): the
+     * metacognate hands deliberate a received text string, with
+     * ponder enabled, and deliberate evaluates the string, routes
+     * any requested activity, and ponders the string. See
+     * deliberateOnText and the Metacognate text feed section. The
+     * scheduler form below is unchanged for every existing caller,
+     * none of which passes a second argument. */
+    return deliberateOnText(opts.text, origin);
+  }
   if (planInFlight) { setDelibStatus('A deliberate cycle is already running; this press was noted and set aside.'); return; }
   if (wakingPonder) { setDelibStatus('The being just woke and is pondering its dream first (JD\u2019s ruling); ordinary deliberation resumes right after.'); return; }
   if (traveling || pondering || resting) { setDelibStatus('The being is mid-' + (traveling ? 'walk' : pondering ? 'ponder' : 'rest') + '; the cycle waits for a quieter moment.'); return; }
@@ -7191,6 +7449,11 @@ function visitorSay(id, rawText){
   roomLog(v.name + ', standing in the room, said: "' + text + '"');
   beingAttendJD();
   catReactToJD('voice');
+  /* JD's ruling (2026-12-09): speech in the room is a text string
+   * too; it is fed to the metacognate whole, and the metacognate
+   * invokes deliberate on it with ponder enabled, exactly as chat
+   * is. The reply dispatch below is unchanged. */
+  metacognateReceive(text, { source:'jd-in-room', receiptType:'jd' });
   dispatchBeingReply(text, null);
   scheduleSave();
 }
