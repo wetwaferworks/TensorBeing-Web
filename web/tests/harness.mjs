@@ -29,7 +29,7 @@
  * app.js is reachable on it (state, xlog events via state.xlog,
  * journal, appendChain for flushing the async journal, ...).
  */
-import { readFileSync } from 'node:fs';
+import { readFileSync, existsSync } from 'node:fs';
 import vm from 'node:vm';
 import { webcrypto } from 'node:crypto';
 import path from 'node:path';
@@ -362,6 +362,155 @@ export function makePinnedClock(startMs, stepMs) {
   };
 }
 
+/* ---------------- the fake IndexedDB ----------------
+ * A minimal in-memory IndexedDB, sufficient for the surface
+ * web/storage.js uses: open with upgrade, one object store,
+ * get/put/delete requests, and transactions whose abort ROLLS
+ * BACK the writes they already made (a snapshot of the store is
+ * taken when the transaction starts and restored on abort, which
+ * is the atomicity the W-H3/W-H4 batteries exist to prove).
+ * Requests settle on microtasks; a request error aborts its
+ * transaction unless the handler calls preventDefault(), as in
+ * the real API.
+ *
+ * Test controls on the returned factory object:
+ *  - failNextPuts(n): the next n put requests error out.
+ *  - failPutsWhen(fn): put requests whose key satisfies fn error
+ *    out, until clearPutFaults() is called.
+ *  - dump(dbName, storeName): a Map copy of a store's contents.
+ * Pass one factory as opts.idb to several loadApp calls to give
+ * them one shared profile (a true reload, a second tab). */
+export function createFakeIndexedDB() {
+  const dbs = new Map(); /* name -> {version, stores: Map(store -> Map(key -> value))} */
+  const faults = { failPuts: 0, predicate: null };
+
+  function makeRequest() {
+    return { result: undefined, error: null, onsuccess: null, onerror: null, readyState: 'pending' };
+  }
+  function fireSuccess(req, result) {
+    req.result = result; req.readyState = 'done';
+    if (req.onsuccess) req.onsuccess({ target: req });
+  }
+  function fireError(req, err) {
+    req.error = err; req.readyState = 'done';
+    let prevented = false;
+    if (req.onerror) req.onerror({ target: req, preventDefault: () => { prevented = true; } });
+    return prevented;
+  }
+
+  class FakeTx {
+    constructor(dbRec, storeName, mode) {
+      this._dbRec = dbRec;
+      this._storeName = storeName;
+      this.mode = mode;
+      this.error = null;
+      this.oncomplete = null; this.onerror = null; this.onabort = null;
+      this._queue = [];
+      this._running = false;
+      this._finished = false;
+      const store = dbRec.stores.get(storeName);
+      this._snapshot = store ? new Map(store) : null;
+    }
+    objectStore(name) {
+      if (name !== this._storeName) throw new Error('fake idb: store not in transaction: ' + name);
+      const tx = this;
+      const enqueue = (fn) => {
+        const req = makeRequest();
+        tx._queue.push({ req, fn });
+        tx._pump();
+        return req;
+      };
+      return {
+        get: (key) => enqueue(() => {
+          const s = tx._dbRec.stores.get(tx._storeName);
+          return s && s.has(key) ? s.get(key) : undefined;
+        }),
+        put: (value, key) => enqueue(() => {
+          if (faults.failPuts > 0) { faults.failPuts--; throw new Error('fake idb: injected put failure'); }
+          if (faults.predicate && faults.predicate(key)) throw new Error('fake idb: injected put failure for key ' + key);
+          let s = tx._dbRec.stores.get(tx._storeName);
+          if (!s) { s = new Map(); tx._dbRec.stores.set(tx._storeName, s); }
+          s.set(key, value);
+          return key;
+        }),
+        delete: (key) => enqueue(() => {
+          const s = tx._dbRec.stores.get(tx._storeName);
+          if (s) s.delete(key);
+          return undefined;
+        }),
+      };
+    }
+    _pump() {
+      if (this._running || this._finished) return;
+      this._running = true;
+      queueMicrotask(() => {
+        this._running = false;
+        if (this._finished) return;
+        const item = this._queue.shift();
+        if (!item) { this._complete(); return; }
+        let result, err = null;
+        try { result = item.fn(); } catch (e) { err = e; }
+        if (err) {
+          this.error = err;
+          const prevented = fireError(item.req, err);
+          if (!prevented) { this._abort(); return; }
+        } else {
+          fireSuccess(item.req, result);
+        }
+        this._pump();
+      });
+    }
+    _complete() {
+      if (this._finished) return;
+      this._finished = true;
+      if (this.oncomplete) this.oncomplete({ target: this });
+    }
+    _abort() {
+      if (this._finished) return;
+      this._finished = true;
+      if (this._snapshot) this._dbRec.stores.set(this._storeName, this._snapshot);
+      if (this.onabort) this.onabort({ target: this });
+      else if (this.onerror) this.onerror({ target: this });
+    }
+    abort() { this._abort(); }
+  }
+
+  function makeDb(name, rec) {
+    return {
+      name,
+      objectStoreNames: { contains: (s) => rec.stores.has(s) },
+      createObjectStore: (s) => { if (!rec.stores.has(s)) rec.stores.set(s, new Map()); return {}; },
+      transaction: (storeName, mode) => new FakeTx(rec, storeName, mode || 'readonly'),
+      close: () => {},
+    };
+  }
+
+  return {
+    open(name, version) {
+      const req = makeRequest();
+      queueMicrotask(() => {
+        let rec = dbs.get(name);
+        const isNew = !rec;
+        if (isNew) { rec = { version: version || 1, stores: new Map() }; dbs.set(name, rec); }
+        const db = makeDb(name, rec);
+        req.result = db;
+        if (isNew && req.onupgradeneeded) req.onupgradeneeded({ target: req });
+        fireSuccess(req, db);
+      });
+      return req;
+    },
+    failNextPuts(n) { faults.failPuts = n; },
+    failPutsWhen(fn) { faults.predicate = fn; },
+    clearPutFaults() { faults.failPuts = 0; faults.predicate = null; },
+    dump(dbName, storeName) {
+      const rec = dbs.get(dbName);
+      if (!rec) return new Map();
+      const s = rec.stores.get(storeName);
+      return s ? new Map(s) : new Map();
+    },
+  };
+}
+
 /* ---------------- the app loader ---------------- */
 
 export async function loadApp(opts = {}) {
@@ -394,6 +543,11 @@ export async function loadApp(opts = {}) {
    * option, the vm sees the real Date, exactly as before. */
   const clock = opts.clock ? makePinnedClock(opts.clock.startMs, opts.clock.stepMs) : null;
 
+  /* One fake IndexedDB per load, unless the battery passes a
+   * shared factory (opts.idb) to model a reload or a second tab
+   * against the same profile. */
+  const idb = opts.idb || createFakeIndexedDB();
+
   const blobs = [];
   const urlStub = Object.create(URL);
   urlStub.createObjectURL = (blob) => { blobs.push(blob); return 'blob:smoke-' + blobs.length; };
@@ -402,8 +556,9 @@ export async function loadApp(opts = {}) {
   const ctx = {
     console,
     document,
-    navigator: {},
+    navigator: opts.navigator || {},
     localStorage,
+    indexedDB: idb,
     crypto: webcrypto,
     TextEncoder,
     TextDecoder,
@@ -427,8 +582,19 @@ export async function loadApp(opts = {}) {
   };
   ctx.window = ctx;
   vm.createContext(ctx);
+  /* web/storage.js (the transactional persistence module) loads
+   * before app.js, exactly as index.html orders the scripts. A
+   * tree without it (an older copied tree) simply skips it, and
+   * app.js runs its legacy fallback. */
+  const storagePath = path.join(path.dirname(appPath), 'storage.js');
+  if (existsSync(storagePath)) {
+    vm.runInContext(readFileSync(storagePath, 'utf8'), ctx, { filename: storagePath });
+  }
   vm.runInContext(readFileSync(appPath, 'utf8'), ctx, { filename: appPath });
-  ctx.init();
+  /* init() is async since the IndexedDB boot: it resolves only
+   * once persistence is open, any migration has run, and the
+   * persisted state is loaded. */
+  await ctx.init();
   /* init() opens the journal genesis through the async append chain;
    * flushing it here means every battery starts from a sealed,
    * one-entry journal, like a freshly opened page. */
@@ -440,6 +606,7 @@ export async function loadApp(opts = {}) {
     intervals,
     blobs,
     clock,
+    idb,
     el: (id) => document.getElementById(id),
     sleep,
     setRandom: (fn) => { randomImpl = fn; },
