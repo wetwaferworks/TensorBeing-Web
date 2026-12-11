@@ -451,11 +451,11 @@ bool pchie_being_session_turn(pchie_being_session *ps, int side, const char *lin
     const char *text = pchie_buf_cstr(&rd.text);
     if (!text) text = "";
     const size_t tl = strlen(text);
-    char *said = malloc(tl + 6);
+    char *said = malloc(tl + 8);
     bool ok = said != NULL;
     if (ok) {
-        memcpy(said, "being: ", 5);
-        memcpy(said + 5, text, tl + 1);
+        memcpy(said, "being: ", 7);
+        memcpy(said + 7, text, tl + 1);
         ok = pchie_pillars_remember(ps->pp, said, NULL, 0, err);
     } else if (err) {
         pchie_err_set(err, "being session: out of memory");
