@@ -43,7 +43,11 @@
  * experiment scaffold's results file), hosted-wiring (the Dec 9
  * fix: the hosted Load pack dispatch from the page's own button,
  * the release tokenizer fetch and its SHA-256 refusal, and honest
- * failure in the status line). They are slow on purpose
+ * failure in the status line), metacognate-feed (JD's ruling,
+ * 2026-12-09: the metacognate text feed: whole-string receipt
+ * with no hemisphere interleave, the string overload of
+ * deliberate, request evaluation against the existing activity
+ * set, and the ponder on the string). They are slow on purpose
  * where the page is slow: ponder and rest beats run at their real
  * lengths.
  */
@@ -72,6 +76,7 @@ const ALL = [
   ['live-int', 'live-int-smoke.mjs'],
   ['knowledge-eval', 'knowledge-eval-smoke.mjs'],
   ['hosted-wiring', 'hosted-wiring-smoke.mjs'],
+  ['metacognate-feed', 'metacognate-feed-smoke.mjs'],
   ['station-parity', 'station-parity-smoke.mjs'],
   ['gallery-unification', 'gallery-unification-smoke.mjs'],
   ['art-a', 'art-a-smoke.mjs'],
