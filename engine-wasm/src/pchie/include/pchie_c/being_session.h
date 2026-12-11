@@ -64,6 +64,7 @@ typedef struct {
     uint8_t prev_head[32];
     uint64_t turns;
     bool open, seated, self_home;
+    bool pillars_staged;         /* the pillars on disk already hold this session's live pillar state for the next commit */
     pchie_being_state shown;     /* the last state read (journaled reads), for display */
 } pchie_being_session;
 
