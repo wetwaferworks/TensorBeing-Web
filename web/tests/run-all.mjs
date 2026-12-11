@@ -83,6 +83,7 @@ const ALL = [
   ['phase6', 'phase6-smoke.mjs'],
   ['live-int', 'live-int-smoke.mjs'],
   ['knowledge-eval', 'knowledge-eval-smoke.mjs'],
+  ['knowledge-stream', 'knowledge-stream-smoke.mjs'],
   ['hosted-wiring', 'hosted-wiring-smoke.mjs'],
   ['metacognate-feed', 'metacognate-feed-smoke.mjs'],
   ['station-parity', 'station-parity-smoke.mjs'],
