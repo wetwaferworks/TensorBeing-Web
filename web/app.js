@@ -437,6 +437,96 @@ function quarantineCorruptSave(raw, why){
   return slot;
 }
 function isPlainObject(v){ return !!v && typeof v === 'object' && !Array.isArray(v); }
+
+/* ================= Transactional storage boot (W-H3) =================
+ * Gizmo engineering review, 2026-12-09, Crew W1. The managed
+ * records (page state, page journal, snapshot slots) are owned by
+ * TensorStorage (web/storage.js): IndexedDB is the store of
+ * record, commits land in single transactions, and the first boot
+ * against a legacy profile migrates the localStorage records into
+ * it, verified against the journal chain, before the legacy
+ * copies are retired. Everything in this section reads and writes
+ * managed records through that module. If the module itself is
+ * missing (its script failed to load), the page falls back to the
+ * legacy localStorage behavior and says so in the boot notice and
+ * the journal, rather than pretending to guarantees it no longer
+ * has. */
+var storageBoot = null; /* TensorStorage.status() after open, or a fallback record */
+function managedPersistKeys(){ return [STATE_KEY, JOURNAL_KEY, SNAPSHOT_SLOTS_KEY]; }
+var storageNoticeShown = false;
+function storageModule(){ return (typeof TensorStorage !== 'undefined') ? TensorStorage : null; }
+function persistGetRaw(key){
+  var m = storageModule();
+  if (m && m.ready()) return m.getRaw(key);
+  try { return localStorage.getItem(key); } catch (e) { return null; }
+}
+async function verifyJournalEntries(entries){
+  /* The chain check, shared by the Verify button and the storage
+   * migration: sequence, linkage, and a recomputed hash per entry.
+   * The detail strings are the ones verifyChain has always shown. */
+  if (!Array.isArray(entries)) return { ok: false, detail: 'the journal is not an array of entries' };
+  var prevHash = ZERO_HASH;
+  for (var i = 0; i < entries.length; i++) {
+    var e = entries[i];
+    if (!e || e.seq !== i + 1) return { ok: false, detail: 'Sequence gap at entry ' + (e && e.seq) + ': expected ' + (i + 1) + '.' };
+    if (e.prevHash !== prevHash) return { ok: false, detail: 'Entry ' + e.seq + ' does not point at the previous hash.' };
+    var h = await sha256hex(e.prevHash + e.seq + '|' + e.ts + '|' + e.type + '|' + e.text);
+    if (h === null) return { ok: false, detail: 'SHA-256 is unavailable in this context, so the chain cannot be verified.' };
+    if (h !== e.hash) return { ok: false, detail: 'Entry ' + e.seq + ' hash mismatch: the payload does not match its hash.' };
+    prevHash = e.hash;
+  }
+  return { ok: true };
+}
+function noteStorageProblem(kind, info){
+  /* A runtime storage failure (a refused or failed commit) is
+   * journaled once per distinct failure and shown in the save
+   * notice element; the session keeps running in memory, and the
+   * journal says the record may not be durable. */
+  var msg = 'Storage problem (' + kind + '): ' + (info && info.message ? info.message : 'unknown error')
+    + ' Changes made since the last durable commit may not survive a reload.';
+  var el = document.getElementById('saveRecoveryNotice');
+  if (el) { el.hidden = false; el.textContent = msg; }
+  journalAppend('session', 'Storage: ' + msg);
+}
+async function bootPersistence(){
+  var m = storageModule();
+  if (!m) {
+    storageBoot = { backend: 'legacy', writer: 'owner', migration: 'not-needed',
+      migrationDetail: null, lastError: null, degraded: true,
+      backendReason: 'the storage module (storage.js) did not load, so persistence runs on direct localStorage writes and commits are not atomic across keys' };
+    return storageBoot;
+  }
+  storageBoot = await m.open({
+    managedKeys: managedPersistKeys(),
+    verifyJournal: verifyJournalEntries,
+    onError: function(kind, info){
+      if (storageNoticeShown) return;
+      storageNoticeShown = true;
+      noteStorageProblem(kind, info);
+    }
+  });
+  return storageBoot;
+}
+function storageBootNotice(){
+  /* The visitor-facing sentence for anything about the boot that
+   * was not the clean path, or null when there is nothing to say. */
+  if (!storageBoot) return null;
+  var parts = [];
+  if (storageBoot.migration === 'migrated') {
+    parts.push('Your saved residence was carried into transactional storage (IndexedDB) on this visit: '
+      + (storageBoot.migrationDetail || 'verified before the legacy copies were retired') + '.');
+  } else if (storageBoot.migration === 'refused') {
+    parts.push('Your saved residence was NOT carried into transactional storage: '
+      + (storageBoot.migrationDetail || 'the migration was refused') + '. Nothing was deleted; the migration will be tried again on a later visit.');
+  }
+  if (storageBoot.degraded && storageBoot.backendReason) {
+    parts.push('Storage notice: ' + storageBoot.backendReason + '.');
+  }
+  if (storageBoot.writer === 'contended') {
+    parts.push('Another tab appears to hold this being\'s records, so this tab will not write them; close the other tab and reload to take over.');
+  }
+  return parts.length ? parts.join(' ') : null;
+}
 function salvageState(parsed){
   var d = defaultState();
   var out = defaultState();
@@ -504,7 +594,7 @@ function salvageState(parsed){
 function loadPersisted(){
   loadRecovery = null;
   var parsed = null, raw = null, quarantineSlot = null, quarantineFailed = false;
-  try { raw = localStorage.getItem(STATE_KEY); } catch (e) { raw = null; }
+  try { raw = persistGetRaw(STATE_KEY); } catch (e) { raw = null; }
   if (raw) {
     try { parsed = JSON.parse(raw); } catch (e) { parsed = null; }
     if (!isPlainObject(parsed)) {
@@ -558,7 +648,7 @@ function loadPersisted(){
     }
   }
   try {
-    var jraw = localStorage.getItem(JOURNAL_KEY);
+    var jraw = persistGetRaw(JOURNAL_KEY);
     if (jraw) { var j = JSON.parse(jraw); if (Array.isArray(j)) journal = j; }
   } catch (e) { /* a damaged journal never blocks the state load */ }
   return loadRecovery;
@@ -570,9 +660,14 @@ function scheduleSave(){
 }
 function saveNow(){
   if (protectCorruptSave) return; /* the damaged save stays untouched; this session runs in memory */
+  var puts = {};
+  puts[STATE_KEY] = JSON.stringify(state);
+  puts[JOURNAL_KEY] = JSON.stringify(journal);
+  var m = storageModule();
+  if (m && m.ready()) { m.stage(puts); return; }
   try {
-    localStorage.setItem(STATE_KEY, JSON.stringify(state));
-    localStorage.setItem(JOURNAL_KEY, JSON.stringify(journal));
+    localStorage.setItem(STATE_KEY, puts[STATE_KEY]);
+    localStorage.setItem(JOURNAL_KEY, puts[JOURNAL_KEY]);
   } catch (e) { /* run in memory */ }
 }
 
@@ -622,7 +717,15 @@ function saveNow(){
  *    slot is free the restore still proceeds (the visitor ordered
  *    it) but the journal entry says no safety snapshot could be
  *    taken. Data safety chose the visitor's explicit order, stated
- *    plainly, over a silent refusal they did not ask for. */
+ *    plainly, over a silent refusal they did not ask for.
+ *  - W-H4 correction (Gizmo review, 2026-12-09, Crew W1): slot
+ *    storage and restore no longer swallow write failures. The
+ *    slot commit propagates its result, so a snapshot (safety or
+ *    otherwise) is claimed only when its storage succeeded; and a
+ *    restore is planned in bytes, committed transactionally for
+ *    the managed records, rolled back on any failure, and verified
+ *    against the snapshot's bytes before it is journaled as a
+ *    restoration. A failed restore is journaled as a failure. */
 var SNAPSHOT_FORMAT = 'tensorbeing-residence-snapshot-v1';
 var SNAPSHOT_VERSION = 1;
 var SNAPSHOT_SLOTS_KEY = 'tensorbeing-snapshots-v1';
@@ -646,6 +749,23 @@ function stableStringify(v){
     return JSON.stringify(k) + ':' + stableStringify(v[k]);
   }).join(',') + '}';
 }
+/* Snapshot store access (W-H4 correction, Crew W1): a snapshot
+ * covers stores with two different homes. The managed records
+ * (state, journal) are read from TensorStorage's mirror; the
+ * module stores (knowledge, library, art studio) still live in
+ * localStorage under their own keys. snapshotTargetRaw renders a
+ * snapshot entry back to the exact bytes it represents, so a
+ * restore can plan, apply, and verify in bytes, not in objects. */
+function snapshotStoreIsManaged(k){ return managedPersistKeys().indexOf(k) >= 0; }
+function snapshotReadRaw(k){
+  if (snapshotStoreIsManaged(k)) return persistGetRaw(k);
+  try { return localStorage.getItem(k); } catch (e) { return null; }
+}
+function snapshotTargetRaw(entry){
+  if (!entry || entry.encoding === 'absent') return null;
+  if (entry.encoding === 'raw') return entry.value;
+  return JSON.stringify(entry.value);
+}
 function snapshotCore(snap){
   var core = {};
   Object.keys(snap).forEach(function(k){ if (k !== 'checksum') core[k] = snap[k]; });
@@ -656,10 +776,11 @@ async function snapshotChecksum(snap){
 }
 async function createSnapshot(name, origin){
   saveNow();
+  var sm = storageModule();
+  if (sm && sm.ready()) await sm.flush(); /* the snapshot holds committed state, not a pending stage */
   var stores = {};
   SNAPSHOT_STORE_KEYS.forEach(function(k){
-    var raw = null;
-    try { raw = localStorage.getItem(k); } catch (e) { raw = null; }
+    var raw = snapshotReadRaw(k);
     if (raw === null) { stores[k] = { encoding: 'absent' }; return; }
     try { stores[k] = { encoding: 'json', value: JSON.parse(raw) }; }
     catch (e) { stores[k] = { encoding: 'raw', value: raw }; }
@@ -693,12 +814,29 @@ async function verifySnapshot(snap){
 }
 function listSnapshotSlots(){
   try {
-    var v = JSON.parse(localStorage.getItem(SNAPSHOT_SLOTS_KEY) || '[]');
+    var v = JSON.parse(persistGetRaw(SNAPSHOT_SLOTS_KEY) || '[]');
     return Array.isArray(v) ? v : [];
   } catch (e) { return []; }
 }
-function saveSnapshotSlots(slots){
-  try { localStorage.setItem(SNAPSHOT_SLOTS_KEY, JSON.stringify(slots)); } catch (e) { /* storage full: the caller reports it */ }
+/* W-H4: the slot list write used to swallow its own failure and
+ * let the caller report success, so the page could claim a safety
+ * snapshot existed when storage had refused it. The commit now
+ * propagates: { ok: false, error } is a possible outcome and every
+ * caller must (and does) report it instead of claiming the slot. */
+async function commitSnapshotSlots(slots){
+  var raw = JSON.stringify(slots);
+  var m = storageModule();
+  try {
+    if (m && m.ready()) {
+      var puts = {}; puts[SNAPSHOT_SLOTS_KEY] = raw;
+      await m.commit(puts, []);
+    } else {
+      localStorage.setItem(SNAPSHOT_SLOTS_KEY, raw);
+    }
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, error: 'the snapshot slot list could not be stored (' + (e && e.message ? e.message : e) + '); no snapshot is claimed' };
+  }
 }
 async function storeSnapshotInSlot(name, origin){
   var slots = listSnapshotSlots();
@@ -707,7 +845,13 @@ async function storeSnapshotInSlot(name, origin){
   }
   var snap = await createSnapshot(name, origin);
   slots.push(snap);
-  saveSnapshotSlots(slots);
+  var stored = await commitSnapshotSlots(slots);
+  if (!stored.ok) {
+    xlog('session', { action: 'snapshot-store-failed', origin: origin || 'visitor',
+      snapshotId: snap.id, error: stored.error,
+      note: 'a snapshot whose slot storage failed is not claimed to exist' });
+    return { ok: false, error: stored.error };
+  }
   renderSnapshotPanel();
   return { ok: true, snapshot: snap };
 }
@@ -719,25 +863,129 @@ async function restoreSnapshot(snap, origin){
       note: 'a refused restore changes nothing' });
     return { ok: false, error: verdict.error };
   }
-  var safety = null;
-  if (listSnapshotSlots().length < SNAPSHOT_SLOT_MAX) {
-    try {
-      var made = await storeSnapshotInSlot('before-restore ' + new Date().toISOString(), origin || 'visitor');
-      if (made.ok) safety = made.snapshot.id;
-    } catch (e) { safety = null; }
-  }
-  SNAPSHOT_STORE_KEYS.forEach(function(k){
-    var entry = snap.stores[k];
-    try {
-      if (!entry || entry.encoding === 'absent') localStorage.removeItem(k);
-      else if (entry.encoding === 'raw') localStorage.setItem(k, entry.value);
-      else localStorage.setItem(k, JSON.stringify(entry.value));
-    } catch (e) { /* a refused store write leaves that store as it was; the reload below still runs */ }
+  var org = origin || 'visitor';
+  /* W-H4 correction (Gizmo review, 2026-12-09): the old restore
+   * wrote each store inside its own try/catch, ignored failures,
+   * and then journaled a successful restoration, so under storage
+   * pressure the residence could end up a mixture of current and
+   * historical state that claimed to be a restore. The restore is
+   * now planned, transactional, and verified:
+   *  - the full plan (every store's target bytes and current
+   *    bytes) is computed before anything is written, and the
+   *    snapshot was already checksum-verified above, so the whole
+   *    snapshot is validated before live state is touched;
+   *  - the module stores are written first, and any failure rolls
+   *    the touched stores back to their captured bytes;
+   *  - the managed records (state and journal) then commit in ONE
+   *    IndexedDB transaction through TensorStorage;
+   *  - every store is re-read and compared against the snapshot's
+   *    bytes before live state is reloaded, and only a verified
+   *    restore is journaled as a restoration. A failure anywhere
+   *    is journaled as a failure and reported as one. */
+  var plan = SNAPSHOT_STORE_KEYS.map(function(k){
+    return { key: k, managed: snapshotStoreIsManaged(k),
+             target: snapshotTargetRaw(snap.stores ? snap.stores[k] : null),
+             before: snapshotReadRaw(k) };
   });
+  function rollbackModuleStores(done){
+    var bad = [];
+    done.forEach(function(p){
+      try {
+        if (p.before === null) localStorage.removeItem(p.key);
+        else localStorage.setItem(p.key, p.before);
+        var now = localStorage.getItem(p.key);
+        if (now !== p.before) bad.push(p.key);
+      } catch (e) { bad.push(p.key); }
+    });
+    return bad;
+  }
+  function restoreFailed(msg){
+    xlog('session', { action: 'snapshot-restore-failed', origin: org,
+      snapshotId: snap.id, error: msg,
+      note: 'a failed restore is journaled as a failure, never as a restoration' });
+    return { ok: false, error: msg };
+  }
+  /* The safety snapshot of the pre-restore state: claimed only
+   * when its storage actually succeeded (W-H4). */
+  var safety = null, safetyNote = null;
+  if (listSnapshotSlots().length < SNAPSHOT_SLOT_MAX) {
+    var made = await storeSnapshotInSlot('before-restore ' + new Date().toISOString(), org);
+    if (made.ok) safety = made.snapshot.id;
+    else safetyNote = made.error;
+  } else {
+    safetyNote = 'the snapshot slot list is full (' + SNAPSHOT_SLOT_MAX + ' snapshots)';
+  }
+  /* Phase 1: the module stores (localStorage). */
+  var touched = [];
+  for (var i = 0; i < plan.length; i++) {
+    var p = plan[i];
+    if (p.managed) continue;
+    try {
+      if (p.target === null) localStorage.removeItem(p.key);
+      else localStorage.setItem(p.key, p.target);
+    } catch (e) {
+      var rbBad = rollbackModuleStores(touched);
+      return restoreFailed('restore failed while writing the store "' + p.key + '" ('
+        + (e && e.message ? e.message : e) + '); nothing was restored: '
+        + (rbBad.length ? 'WARNING: the rollback of ' + rbBad.join(', ') + ' could not be verified, so those stores need inspection by hand'
+                        : 'every store it had touched was rolled back to its pre-restore bytes and verified'));
+    }
+    touched.push(p);
+  }
+  /* Phase 2: the managed records commit in one transaction. */
+  var puts = {}, deletes = [];
+  plan.forEach(function(p){
+    if (!p.managed) return;
+    if (p.target === null) deletes.push(p.key); else puts[p.key] = p.target;
+  });
+  var m = storageModule();
+  try {
+    if (m && m.ready()) {
+      await m.commit(puts, deletes);
+    } else {
+      Object.keys(puts).forEach(function(k){ localStorage.setItem(k, puts[k]); });
+      deletes.forEach(function(k){ localStorage.removeItem(k); });
+    }
+  } catch (e) {
+    var rbBad2 = rollbackModuleStores(touched);
+    return restoreFailed('restore failed while committing the state and journal ('
+      + (e && e.message ? e.message : e) + '); nothing was restored: '
+      + (rbBad2.length ? 'WARNING: the rollback of ' + rbBad2.join(', ') + ' could not be verified, so those stores need inspection by hand'
+                       : 'the module stores were rolled back to their pre-restore bytes and verified'));
+  }
+  /* Phase 3: verify the stored bytes against the snapshot before
+   * live state moves or any restoration is recorded. */
+  var mismatches = [];
+  for (var j = 0; j < plan.length; j++) {
+    var q = plan[j];
+    var nowRaw = (q.managed && m && m.ready()) ? await m.readCommitted(q.key) : snapshotReadRaw(q.key);
+    if (nowRaw !== q.target) mismatches.push(q.key);
+  }
+  if (mismatches.length) {
+    var rbBad3 = rollbackModuleStores(touched);
+    var rbManagedBad = false;
+    try {
+      var rputs = {}, rdels = [];
+      plan.forEach(function(p){
+        if (!p.managed) return;
+        if (p.before === null) rdels.push(p.key); else rputs[p.key] = p.before;
+      });
+      if (m && m.ready()) await m.commit(rputs, rdels);
+      else {
+        Object.keys(rputs).forEach(function(k){ localStorage.setItem(k, rputs[k]); });
+        rdels.forEach(function(k){ localStorage.removeItem(k); });
+      }
+    } catch (e) { rbManagedBad = true; }
+    return restoreFailed('restore verification failed: the stored bytes for ' + mismatches.join(', ')
+      + ' do not match the snapshot after the commit, so the pre-restore state was rolled back'
+      + ((rbBad3.length || rbManagedBad)
+        ? ' (WARNING: part of the rollback could not be verified: ' + rbBad3.concat(rbManagedBad ? ['state/journal'] : []).join(', ') + ')'
+        : ' and verified') + '. Nothing was restored.');
+  }
+  /* Committed and verified: only now does live state move. */
   journal = [];
   loadPersisted();
   if (typeof ensureFurniture === 'function') ensureFurniture();
-  var org = origin || 'visitor';
   xlog('session', { action: 'snapshot-restored', origin: org,
     snapshotId: snap.id, snapshotName: snap.name, snapshotCreatedAt: snap.createdAt,
     safetySnapshotId: safety,
@@ -746,7 +994,7 @@ async function restoreSnapshot(snap, origin){
     + snap.createdAt + ') was restored by an explicit visitor action (origin: ' + org + '). '
     + 'This entry records a restoration, not a fresh initialization.'
     + (safety ? ' A safety snapshot of the pre-restore state was stored first (' + safety + ').'
-              : ' No safety snapshot could be stored first (the slot list was full or storage refused it).'));
+              : ' No safety snapshot could be stored first (' + (safetyNote || 'storage refused it') + ').'));
   saveNow();
   renderSnapshotPanel();
   return { ok: true, snapshotId: snap.id, safetySnapshotId: safety };
@@ -780,9 +1028,16 @@ function renderSnapshotPanel(){
     });
     row.appendChild(rb);
     var db = document.createElement('button'); db.type = 'button'; db.className = 'btn ghost'; db.textContent = 'Delete slot';
-    db.addEventListener('click', function(){
-      var cur = listSnapshotSlots(); cur.splice(idx, 1); saveSnapshotSlots(cur); renderSnapshotPanel();
+    db.addEventListener('click', async function(){
       var status = document.getElementById('snapshotStatus');
+      var cur = listSnapshotSlots(); cur.splice(idx, 1);
+      var stored = await commitSnapshotSlots(cur);
+      if (!stored.ok) {
+        if (status) status.textContent = 'Delete refused: ' + stored.error + ' The slot is still stored.';
+        renderSnapshotPanel();
+        return;
+      }
+      renderSnapshotPanel();
       if (status) status.textContent = 'Deleted the snapshot slot for "' + snap.name + '" (' + snap.id + '). Deleting a slot is permanent for that copy; exported files are unaffected.';
     });
     row.appendChild(db);
@@ -821,20 +1076,12 @@ async function verifyChain(){
   var out = document.getElementById('verifyResult');
   btn.disabled = true; btn.textContent = 'Verifying...';
   out.textContent = ''; out.className = 'jresult';
-  var detail = null, prevHash = ZERO_HASH;
-  for (var i = 0; i < journal.length; i++) {
-    var e = journal[i];
-    if (e.seq !== i + 1) { detail = 'Sequence gap at entry ' + e.seq + ': expected ' + (i + 1) + '.'; break; }
-    if (e.prevHash !== prevHash) { detail = 'Entry ' + e.seq + ' does not point at the previous hash.'; break; }
-    var h = await sha256hex(e.prevHash + e.seq + '|' + e.ts + '|' + e.type + '|' + e.text);
-    if (h !== e.hash) { detail = 'Entry ' + e.seq + ' hash mismatch: the payload does not match its hash.'; break; }
-    prevHash = e.hash;
-  }
-  if (detail === null) {
+  var verdict = await verifyJournalEntries(journal);
+  if (verdict.ok) {
     out.textContent = 'PASS: All ' + journal.length + ' entries recomputed and linked correctly.';
     out.classList.add('pass');
   } else {
-    out.textContent = 'FAIL: ' + detail;
+    out.textContent = 'FAIL: ' + verdict.detail;
     out.classList.add('fail');
   }
   btn.disabled = false; btn.textContent = 'Verify chain';
@@ -8722,7 +8969,8 @@ function buildSwatches(){
     box.appendChild(btn);
   });
 }
-function init(){
+async function init(){
+  await bootPersistence();
   loadPersisted();
   ensureFurniture();
   renderFurniture();
@@ -9005,6 +9253,18 @@ function init(){
       keptFields: loadRecovery.kept || null, droppedFields: loadRecovery.dropped || null,
       note: 'a load recovery, journaled as a recovery; not a fresh initialization' });
     journalAppend('session', 'Recovery at load (' + loadRecovery.kind + '): ' + loadRecovery.notice);
+  }
+  var sNotice = storageBootNotice();
+  if (sNotice) {
+    var sEl = document.getElementById('saveRecoveryNotice');
+    if (sEl) {
+      sEl.hidden = false;
+      sEl.textContent = (loadRecovery && loadRecovery.notice) ? sEl.textContent + ' ' + sNotice : sNotice;
+    }
+    xlog('session', { action: 'storage-boot', origin: 'system',
+      backend: storageBoot.backend, writer: storageBoot.writer, migration: storageBoot.migration,
+      note: 'the storage boot outcome, journaled as itself; not a fresh initialization' });
+    journalAppend('session', 'Storage: ' + sNotice);
   }
   renderGenBudgetStatus();
   renderSnapshotPanel();

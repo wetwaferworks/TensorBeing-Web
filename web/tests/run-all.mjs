@@ -47,7 +47,15 @@
  * 2026-12-09: the metacognate text feed: whole-string receipt
  * with no hemisphere interleave, the string overload of
  * deliberate, request evaluation against the existing activity
- * set, and the ponder on the string). They are slow on purpose
+ * set, and the ponder on the string), storage-migration (Crew
+ * W1: the localStorage to IndexedDB migration, verified against
+ * the journal chain before the legacy copies retire, refusal on
+ * a broken chain, quarantine survival, exclusive writer ownership),
+ * storage-restore-faults (Crew W1: Gizmo's W-H4 acceptance test...
+ * a storage failure injected at every write position of a
+ * snapshot restore leaves the complete original or the complete
+ * restored generation, never a mixture, and failed slot storage
+ * is never claimed as a snapshot). They are slow on purpose
  * where the page is slow: ponder and rest beats run at their real
  * lengths.
  */
@@ -87,6 +95,8 @@ const ALL = [
   ['art-a-contract', 'art-a-contract-smoke.mjs'],
   ['art-b-contract', 'art-b-contract-smoke.mjs'],
   ['house-engine-contract', 'house-engine-contract-smoke.mjs'],
+  ['storage-migration', 'storage-migration-smoke.mjs'],
+  ['storage-restore-faults', 'storage-restore-faults-smoke.mjs'],
 ];
 const wanted = process.argv.slice(2);
 const suite = wanted.length ? ALL.filter(([name]) => wanted.includes(name)) : ALL;
