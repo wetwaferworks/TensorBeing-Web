@@ -4,7 +4,7 @@
  * produces for the same op sequence), undo/redo, symbolic inspect,
  * record save and replay, the 15-slot placement registry (JD's gallery
  * ruling, 2026-12-08), display/remove/archive rules, provenance, and
- * the provisional event-code documentation.
+ * the ratified event-code documentation.
  * Run through web/tests/run-all.mjs as the "studio" battery. */
 import { createRequire } from 'node:module';
 import { readFileSync } from 'node:fs';
@@ -93,13 +93,13 @@ check(s1.display(1, 'living-room-2').ok && s1.archive(1).ok && s1.slotArtwork('l
   'gallery: archive seals the work away and clears its slot');
 check(s1.display(1, 'bedroom-1').ok === false, 'gallery: an archived work cannot be displayed');
 
-/* Provisional codes documented in the module surface. */
+/* Event codes documented in the module surface. */
 check(A.ART_EVENT_CODES.create === 48 && A.ART_EVENT_CODES.op === 49 && A.ART_EVENT_CODES.save === 52 &&
   A.ART_EVENT_CODES.archive === 55 && Object.values(A.ART_EVENT_CODES).every((c) => c >= 48),
-  'provisional codes: the studio event block starts at 48, nothing under 48 taken');
+  'event codes: the studio event block starts at 48, nothing under 48 taken');
 const inv = readFileSync(new URL('../../engine-wasm/PORT-INVENTORY.md', import.meta.url), 'utf8');
-check(inv.includes('[PROVISIONAL, pending Elfie ratification]') && inv.includes('48') && inv.includes('55'),
-  'provisional codes: PORT-INVENTORY.md records the 48..55 block as PROVISIONAL');
+check(inv.includes('ratified 48..55 for ART') && inv.includes('48') && inv.includes('55'),
+  'event codes: PORT-INVENTORY.md records the 48..55 block as ratified in the bolt ledger');
 
 /* Storage compatibility: the studio uses only its own versioned key. */
 const backing = new Map();

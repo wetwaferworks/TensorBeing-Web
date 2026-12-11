@@ -75,9 +75,9 @@ var DEFAULT_PALETTE = [0x000000, 0xFFFFFF, 0xE23B3B, 0xF28C28, 0xF2D13B, 0x3BA55
 var OP = { SELECT: 0, PIXEL: 1, LINE: 2, RECT: 3, CIRCLE: 4, FILL: 5, ERASE: 6 };
 var OP_NAMES = ['select', 'pixel', 'line', 'rect', 'circle', 'fill', 'erase'];
 var ORIGINS = ['procedural', 'visitor', 'engine-op'];
-/* Provisional event codes (art.h), flagged [PROVISIONAL, pending Elfie
- * ratification] in PORT-INVENTORY.md. The JS surface seals nothing; the
- * table documents which native event each studio act corresponds to. */
+/* Event codes (art.h), ratified Dec 10, 2026 in bolt-pch-ie's event
+ * ledger (include/pchie_c/event_ledger.h). The JS surface seals nothing;
+ * the table documents which native event each studio act corresponds to. */
 var ART_EVENT_CODES = { create: 48, op: 49, undo: 50, redo: 51, save: 52, display: 53, remove: 54, archive: 55 };
 
 /* The slot registry as DATA (mirrors SLOT_TABLE in art.c; JD's gallery

@@ -82,17 +82,18 @@ var REFLECT_EVENT_NAMES = {
   31: 'PONDER_OWED (wake-ponder citation, event 31)',
   32: 'BODY_STATE (body transition, event 32)',
   33: 'BODY_BOOTSTRAP (body bootstrap, event 33)',
-  /* Art studio codes 48..55 are a PROVISIONAL block (art.h), taken to
-   * avoid the generation campaign's allocation after 33 and flagged
-   * [PROVISIONAL, pending Elfie ratification] in PORT-INVENTORY.md. */
-  48: 'ART_CREATE (art canvas, event 48, PROVISIONAL)',
-  49: 'ART_OP (art drawing op, event 49, PROVISIONAL)',
-  50: 'ART_UNDO (art undo, event 50, PROVISIONAL)',
-  51: 'ART_REDO (art redo, event 51, PROVISIONAL)',
-  52: 'ART_SAVE (artwork record, event 52, PROVISIONAL)',
-  53: 'ART_DISPLAY (art display, event 53, PROVISIONAL)',
-  54: 'ART_REMOVE (art remove display, event 54, PROVISIONAL)',
-  55: 'ART_ARCHIVE (art archive, event 55, PROVISIONAL)'
+  /* Art studio codes 48..55 (art.h), taken to avoid the generation
+   * campaign's allocation after 33; ratified Dec 10, 2026 in bolt-pch-ie's
+   * event ledger (include/pchie_c/event_ledger.h), which also ratifies
+   * 34 for GENERATE. */
+  48: 'ART_CREATE (art canvas, event 48)',
+  49: 'ART_OP (art drawing op, event 49)',
+  50: 'ART_UNDO (art undo, event 50)',
+  51: 'ART_REDO (art redo, event 51)',
+  52: 'ART_SAVE (artwork record, event 52)',
+  53: 'ART_DISPLAY (art display, event 53)',
+  54: 'ART_REMOVE (art remove display, event 54)',
+  55: 'ART_ARCHIVE (art archive, event 55)'
 };
 
 /* Artwork origins (art.h): provenance on every record, never relabeled. */
@@ -808,7 +809,7 @@ function createEngineBridge(opts) {
     /* The session's studio (native art module): a deterministic
      * pixel-art canvas whose pixels are a pure function of its ordered
      * op list. No canvas exists until artCreate. Every drawing call
-     * seals its event (48..55, PROVISIONAL) in the engine; reads seal
+     * seals its event (48..55, ratified in the bolt ledger) in the engine; reads seal
      * nothing. Inspection is SYMBOLIC (dimensions, palette, per-row
      * color runs, named shapes), never a claim of visual perception. */
     artCreate: function (w, h) {
