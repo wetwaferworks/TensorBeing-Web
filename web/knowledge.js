@@ -429,6 +429,62 @@
     return { inFlight: brokerInFlight, maxConcurrentRequests: LIMITS.maxConcurrentRequests, offline: offlineNotified };
   }
 
+  /* readBrokerBody(resp, deadline, controller): consumes a response
+   * body under the section 11 limits, enforced DURING consumption
+   * (W-M2). The body is streamed chunk by chunk; a running byte
+   * count is checked against LIMITS.maxResponseBytes as each chunk
+   * lands, and the moment the count passes the cap the stream is
+   * cancelled and the request aborted, instead of buffering the
+   * whole body and measuring it afterwards. Every chunk read races
+   * the request deadline, and the caller keeps the abort timer
+   * armed until this returns, so a slow-drip body cannot outlive
+   * the deadline either. The cutoff errors keep the broker's
+   * established shapes ("response too large", "request timed out"),
+   * with the streaming cutoff saying so, so a caller can tell a
+   * mid-stream abort apart from the declared-length refusal above
+   * and from a body that merely arrived complete and oversize.
+   * A transport that exposes no body stream (older engines, the
+   * injected test doubles) falls back to text() raced against the
+   * same deadline, with the byte count checked the moment the text
+   * lands: the cap and the deadline bind there too; only the
+   * mid-stream cutoff needs a real stream, which every real fetch
+   * provides. */
+  async function readBrokerBody(resp, deadline, controller) {
+    var body = resp.body;
+    if (!body || typeof body.getReader !== 'function') {
+      var whole = await Promise.race([resp.text(), deadline]);
+      var wholeBytes = new TextEncoder().encode(whole).length;
+      if (wholeBytes > LIMITS.maxResponseBytes) {
+        throw new Error('knowledge broker: response too large (' + wholeBytes + ' bytes, cap ' + LIMITS.maxResponseBytes + ')');
+      }
+      return whole;
+    }
+    var reader = body.getReader();
+    var decoder = new TextDecoder();
+    var parts = [];
+    var total = 0;
+    try {
+      for (;;) {
+        var step = await Promise.race([reader.read(), deadline]);
+        if (step.done) break;
+        total += step.value.byteLength;
+        if (total > LIMITS.maxResponseBytes) {
+          if (controller) { try { controller.abort(); } catch (e) { /* the request is being dropped either way */ } }
+          throw new Error('knowledge broker: response too large (streaming cutoff: the body passed the '
+            + LIMITS.maxResponseBytes + ' byte cap mid-response, aborted at ' + total + ' bytes)');
+        }
+        parts.push(decoder.decode(step.value, { stream: true }));
+      }
+      parts.push(decoder.decode());
+      return parts.join('');
+    } catch (e) {
+      try { await reader.cancel(); } catch (e2) { /* the stream is being dropped either way */ }
+      throw e;
+    } finally {
+      try { reader.releaseLock(); } catch (e3) { /* a cancelled reader may hold no lock to release */ }
+    }
+  }
+
   /* brokerFetch(urlStr): the single network doorway. Every safeguard
    * in section 11 is enforced here, in order, before or around the
    * one GET this module ever makes. Asynchronous throughout: it never
@@ -468,7 +524,16 @@
     if (typeof fetchImpl !== 'function') throw new Error('knowledge broker: no fetch available in this context');
     var controller = (typeof AbortController !== 'undefined') ? new AbortController() : null;
     var timedOut = false;
+    /* W-M2: the abort timer and the deadline race stay armed until
+     * the response body is FULLY consumed, not just until the
+     * headers land. The timer is cleared in the finally below, on
+     * every exit path, and readBrokerBody races the same deadline
+     * for every chunk it pulls. */
     var timer = setTimeout(function () { timedOut = true; if (controller) controller.abort(); }, LIMITS.timeoutMs);
+    var deadline = sleepMs(LIMITS.timeoutMs + 50).then(function () {
+      throw new Error('knowledge broker: request timed out after ' + LIMITS.timeoutMs + ' ms');
+    });
+    deadline.catch(function () { /* the races observe the rejection; this only keeps a never-raced deadline quiet */ });
     var resp;
     try {
       var attempt = fetchImpl(v.url, {
@@ -478,43 +543,42 @@
         headers: { 'Accept': 'application/json' },
         signal: controller ? controller.signal : undefined
       });
-      var timeout = sleepMs(LIMITS.timeoutMs + 50).then(function () {
-        throw new Error('knowledge broker: request timed out after ' + LIMITS.timeoutMs + ' ms');
-      });
-      resp = await Promise.race([attempt, timeout]);
+      resp = await Promise.race([attempt, deadline]);
     } catch (e) {
       clearTimeout(timer);
       if (timedOut) throw new Error('knowledge broker: request timed out after ' + LIMITS.timeoutMs + ' ms');
       throw e;
     }
-    clearTimeout(timer);
 
-    /* Redirect validation: a redirect is followed by hand, once, and
-     * only to another allowlisted destination. */
-    if (resp.status >= 300 && resp.status < 400) {
-      if (redirects >= 1) throw new Error('knowledge broker: refused redirect: too many redirects (limit 1)');
-      var loc = resp.headers && resp.headers.get ? resp.headers.get('location') : null;
-      var rv = loc ? validateUrl(new URL(loc, v.url).toString()) : { ok: false, why: 'redirect without a location' };
-      if (!rv.ok) throw new Error('knowledge broker: refused redirect: ' + rv.why);
-      return brokerFetchInner(rv.url, redirects + 1);
-    }
-    if (!resp.ok) throw new Error('knowledge broker: HTTP ' + resp.status + ' from ' + v.url);
+    try {
+      /* Redirect validation: a redirect is followed by hand, once, and
+       * only to another allowlisted destination. */
+      if (resp.status >= 300 && resp.status < 400) {
+        if (redirects >= 1) throw new Error('knowledge broker: refused redirect: too many redirects (limit 1)');
+        var loc = resp.headers && resp.headers.get ? resp.headers.get('location') : null;
+        var rv = loc ? validateUrl(new URL(loc, v.url).toString()) : { ok: false, why: 'redirect without a location' };
+        if (!rv.ok) throw new Error('knowledge broker: refused redirect: ' + rv.why);
+        return brokerFetchInner(rv.url, redirects + 1);
+      }
+      if (!resp.ok) throw new Error('knowledge broker: HTTP ' + resp.status + ' from ' + v.url);
 
-    var ctype = resp.headers && resp.headers.get ? (resp.headers.get('content-type') || '') : '';
-    if (!/application\/json/i.test(ctype)) {
-      throw new Error('knowledge broker: unexpected content-type "' + ctype + '" (expected application/json)');
+      var ctype = resp.headers && resp.headers.get ? (resp.headers.get('content-type') || '') : '';
+      if (!/application\/json/i.test(ctype)) {
+        throw new Error('knowledge broker: unexpected content-type "' + ctype + '" (expected application/json)');
+      }
+      var declared = resp.headers && resp.headers.get ? Number(resp.headers.get('content-length') || 0) : 0;
+      if (declared && declared > LIMITS.maxResponseBytes) {
+        throw new Error('knowledge broker: response too large (' + declared + ' bytes declared, cap ' + LIMITS.maxResponseBytes + ')');
+      }
+      var text = await readBrokerBody(resp, deadline, controller);
+      try { return JSON.parse(text); }
+      catch (e) { throw new Error('knowledge broker: response was not valid JSON'); }
+    } catch (e) {
+      if (timedOut) throw new Error('knowledge broker: request timed out after ' + LIMITS.timeoutMs + ' ms');
+      throw e;
+    } finally {
+      clearTimeout(timer);
     }
-    var declared = resp.headers && resp.headers.get ? Number(resp.headers.get('content-length') || 0) : 0;
-    if (declared && declared > LIMITS.maxResponseBytes) {
-      throw new Error('knowledge broker: response too large (' + declared + ' bytes declared, cap ' + LIMITS.maxResponseBytes + ')');
-    }
-    var text = await resp.text();
-    var bytes = new TextEncoder().encode(text).length;
-    if (bytes > LIMITS.maxResponseBytes) {
-      throw new Error('knowledge broker: response too large (' + bytes + ' bytes, cap ' + LIMITS.maxResponseBytes + ')');
-    }
-    try { return JSON.parse(text); }
-    catch (e) { throw new Error('knowledge broker: response was not valid JSON'); }
   }
 
   /* Cache: normalized records keyed by a stable request key, under a
