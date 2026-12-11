@@ -34,9 +34,11 @@
  *
  * JOURNAL EVENT CODES: codes 1..33 are allocated (reflect 23..26, dream
  * 27..31, body 32..33) and the generation campaign allocates next after
- * 33. To avoid collision this module takes a PROVISIONAL block starting
- * at 48, recorded in PORT-INVENTORY.md flagged [PROVISIONAL, pending
- * Elfie ratification]. No code under 48 is taken.
+ * 33. To avoid collision this module took a block starting at 48,
+ * recorded in PORT-INVENTORY.md as [PROVISIONAL, pending ratification].
+ * RATIFIED Dec 10, 2026: bolt-pch-ie's event ledger
+ * (include/pchie_c/event_ledger.h) now carries 48..55 for ART at these
+ * exact numbers, and 34 for GENERATE. No code under 48 is taken.
  *
  * Deterministic: no clocks, no randomness. Pure C11, existing conventions.
  * MIT License, (c) 2026 Jaydee Wetwork / Wet Wafer Works. Architecture by
@@ -50,16 +52,16 @@
 #include <stdint.h>
 
 enum {
-    PCHIE_ART_EV_CREATE = 48,  /* [PROVISIONAL] u8 w | u8 h | u8 palette count */
-    PCHIE_ART_EV_OP = 49,      /* [PROVISIONAL] u8 op kind | u8 color | i32be x0 | i32be y0 |
+    PCHIE_ART_EV_CREATE = 48,  /* u8 w | u8 h | u8 palette count */
+    PCHIE_ART_EV_OP = 49,      /* u8 op kind | u8 color | i32be x0 | i32be y0 |
                                   i32be x1 | i32be y1 | i32be r | u8 filled: one drawing op */
-    PCHIE_ART_EV_UNDO = 50,    /* [PROVISIONAL] u32be op count after the undo */
-    PCHIE_ART_EV_REDO = 51,    /* [PROVISIONAL] u32be op count after the redo */
-    PCHIE_ART_EV_SAVE = 52,    /* [PROVISIONAL] u64be artwork id | hash[32] | u8 origin |
+    PCHIE_ART_EV_UNDO = 50,    /* u32be op count after the undo */
+    PCHIE_ART_EV_REDO = 51,    /* u32be op count after the redo */
+    PCHIE_ART_EV_SAVE = 52,    /* u64be artwork id | hash[32] | u8 origin |
                                   lp title: the artwork record as saved */
-    PCHIE_ART_EV_DISPLAY = 53, /* [PROVISIONAL] u64be artwork id | u8 slot (1..15) */
-    PCHIE_ART_EV_REMOVE = 54,  /* [PROVISIONAL] u64be artwork id | u8 slot (1..15) */
-    PCHIE_ART_EV_ARCHIVE = 55  /* [PROVISIONAL] u64be artwork id */
+    PCHIE_ART_EV_DISPLAY = 53, /* u64be artwork id | u8 slot (1..15) */
+    PCHIE_ART_EV_REMOVE = 54,  /* u64be artwork id | u8 slot (1..15) */
+    PCHIE_ART_EV_ARCHIVE = 55  /* u64be artwork id */
 };
 
 enum {

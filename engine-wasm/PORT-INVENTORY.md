@@ -415,12 +415,13 @@ dimensions, palette, ordered ops, content hash, description, origin,
 revision, display location), and an eight-plus gallery registry.
 
 Event codes: codes 1..33 were allocated at baseline and the generation
-campaign allocates next after 33, so this module takes codes 48..55 as
-a **[PROVISIONAL, pending Elfie ratification]** block, recorded here
-explicitly: 48 ART_CREATE, 49 ART_OP, 50 ART_UNDO, 51 ART_REDO,
-52 ART_SAVE, 53 ART_DISPLAY, 54 ART_REMOVE, 55 ART_ARCHIVE. No code
-under 48 is taken. If ratification moves the block, only art.h's enum
-and the two name tables (web/engine.js, web/artstudio.js) change.
+campaign allocates next after 33, so this module takes codes 48..55,
+recorded here explicitly: 48 ART_CREATE, 49 ART_OP, 50 ART_UNDO,
+51 ART_REDO, 52 ART_SAVE, 53 ART_DISPLAY, 54 ART_REMOVE, 55 ART_ARCHIVE.
+No code under 48 is taken. The block was [PROVISIONAL, pending
+ratification] until Dec 10, 2026, when bolt-pch-ie's event ledger
+(include/pchie_c/event_ledger.h) ratified 48..55 for ART and 34 for
+GENERATE at the numbers already in use here; the block did not move.
 
 The slot registry is a data table (SLOT_TABLE in art.c, mirrored in
 web/artstudio.js): 15 placement records owned by resident state
